@@ -71,9 +71,6 @@
     "confirm_password_label": "Confirmer le nouveau mot de passe",
     "currency_title": "Devise",
     "currency_label": "Devise préférée",
-    "currency_eur": "Euro (€)",
-    "currency_usd": "Dollar ($)",
-    "currency_gbp": "Livre sterling (£)",
     "oidc_title": "Authentification unique (SSO)",
     "oidc_linked_label": "Lié à votre fournisseur d'identité",
     "oidc_not_linked_label": "Non lié",
@@ -88,8 +85,7 @@
     "home_page_collection": "Collection",
     "home_page_wishlist": "Souhaits",
     "home_view_label": "Vue par défaut",
-    "home_view_last": "Dernière utilisée",
-    "currency_rub": "Rouble russe (₽)"
+    "home_view_last": "Dernière utilisée"
   },
   "errors": {
     "invalid_fields": "Vérifiez ces champs : {{fields}}.",
@@ -302,7 +298,8 @@
     "add_hub_photo_hint": "L'IA reconnaît l'objet",
     "add_hub_manual_hint": "Remplir la fiche soi-même",
     "paid_label": "Par rapport à ce que vous avez payé",
-    "paid_summary": "Payé {{paid}}, estimé à {{estimate}} aujourd'hui : {{difference}}. Compte les items qui ont un prix d'achat ({{count}})."
+    "paid_summary": "Payé {{paid}}, estimé à {{estimate}} aujourd'hui : {{difference}}. Compte les items qui ont un prix d'achat ({{count}}).",
+    "other_currency_skipped": "{{count}} article(s) n'ont un prix qu'en {{currencies}} et sont laissés de côté : les montants ne sont jamais convertis."
   },
   "add_vinyl": {
     "title": "Ajouter un disque",
@@ -473,7 +470,7 @@
     },
     "errors": {
       "at_least_one_module": "Au moins un module doit être actif.",
-      "missing_api_key": "Impossible d'activer ce module : la clé API est manquante.",
+      "missing_api_key": "Impossible d'activer ce module, il manque une clé : {{keys}}. Avec Docker ou Unraid, renseignez-la dans les réglages du conteneur (un fichier .env à l'intérieur du conteneur n'est jamais lu), puis redémarrez-le.",
       "help_link": "Consulter le guide de configuration"
     },
     "external_imports": {
@@ -1213,7 +1210,7 @@
     "fastAdd_desc": "Si activé, le bouton \"Ajouter un élément\" redirige directement vers le formulaire choisi, sans passer par le menu de sélection.",
     "fastAdd_disabled": "Désactivé (modal)",
     "instantAdd_title": "Mode scan",
-    "instantAdd_desc": "Un code qui désigne un article précis (un ISBN) est ajouté dès que la recherche ne renvoie qu'un seul résultat, sans passer par la page de confirmation. L'ajout revient ensuite au formulaire d'ajout plutôt qu'à la collection, prêt pour le suivant.",
+    "instantAdd_desc": "Après chaque ajout, vous revenez au formulaire d'ajout, prêt pour le suivant, et la touche Entrée ajoute l'article depuis la page de confirmation. Un code qui désigne un article précis (un ISBN, un code-barres de musique) est ajouté directement quand la recherche ne trouve que lui.",
     "card_aspect_ratio": "Rapport hauteur/largeur de la carte",
     "card_aspect_ratio_desc": "Forme des vignettes dans les grilles collection, accueil et wishlist. Chaque plugin garde son propre rapport sur ses fiches.",
     "modules": {

@@ -3,10 +3,10 @@ import { sourceFromProvider, imageSourceFrom } from '../../core/sources';
 import { DiscogsProvider } from './discogs';
 import { STANDARD_FORMAT_TERMS } from './constants';
 import { cleanName, pressingFromDiscogs } from './pressing';
-import { DISC_SIZES, RELEASE_TYPES, SPEEDS, otherMediaFromDiscogs, physicalFrom, physicalFromDiscogs, wordsOf } from './formatDetails';
+import { DISC_SIZES, RELEASE_TYPES, SPEEDS, mediaOfFormat, otherMediaFromDiscogs, physicalForMedium, physicalFrom, physicalFromDiscogs, wordsOf } from './formatDetails';
 import { musicImporters } from './importers';
 import { musicApiRoutes, discogsGalleryImages } from './apiRoutes';
-import { escapeRegExp, fetchJson, PermanentRefreshError, syncStamp } from '../../core/helpers';
+import { escapeRegExp, fetchJson, isBarcodeQuery, PermanentRefreshError, syncStamp } from '../../core/helpers';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, ne, or, textOrUnset, Filter } from '../../core/db/query';
 import { holdsFormat } from '../../core/extraFormats';
@@ -18,6 +18,9 @@ const discogsProvider = new DiscogsProvider();
 const discogs = sourceFromProvider(discogsProvider, {
   id: 'discogs',
   itemUrl: (id: string) => `https://www.discogs.com/release/${id}`,
+  // A barcode is searched as one (see DiscogsProvider.search), so a single hit is that
+  // release. Several pressings often share a code, and then the list is shown as usual.
+  exactQuery: (query: string) => isBarcodeQuery(query),
   // Everything a release holds a picture of, sleeve and labels included.
   searchImages: (query: string) => discogsGalleryImages(query)
 });
@@ -687,8 +690,8 @@ export const musicPlugin: PluginDefinition = {
     // release comes in several (a vinyl with a CD inside), else the first.
     const formats: any[] = data.formats || [];
     const media = String(item.media_type || 'vinyl').toLowerCase();
-    const own = formats.find(f => String(f.name || '').toLowerCase().includes(media === 'cd' ? 'cd' : media)) || formats[0];
-    Object.assign(updateData, physicalFromDiscogs(own), pressingFromDiscogs(data));
+    const own = formats.find(f => mediaOfFormat(f?.name) === media) || formats[0];
+    Object.assign(updateData, physicalForMedium(physicalFromDiscogs(own), media), pressingFromDiscogs(data));
     updateData.extra_formats = otherMediaFromDiscogs(formats, media);
 
     // Returned rather than written here: the caller writes it as a Music item, after
@@ -698,17 +701,18 @@ export const musicPlugin: PluginDefinition = {
 
   // Items from before the size, speed and release type were kept get them from the
   // format and edition lines they already store. Only fields never set are filled, so a
-  // value the owner cleared stays cleared; a word that is not there is not guessed (an
-  // LP is not assumed to be 12"). A label still carrying the number Discogs gives
+  // value the owner cleared stays cleared. A vinyl LP that names no size or speed is
+  // 12" at 33 ⅓, as Discogs' rules have it (see physicalFrom). A label still carrying the number Discogs gives
   // homonyms ("ADA (6)") loses it, as new ones do. A field the owner rewrote by hand
   // (core/keptFields.ts) is left exactly as they wrote it.
   async migrateItems(): Promise<number> {
     const items = await db.items.find(eq('kind', 'Music'), {
-      fields: ['format_type', 'variant_color', 'disc_size', 'speed', 'release_type', 'disc_count', 'label', 'kept_fields']
+      fields: ['media_type', 'format_type', 'variant_color', 'disc_size', 'speed', 'release_type', 'disc_count', 'label', 'kept_fields']
     });
     const changes: { id: any; patch: any }[] = [];
     for (const item of items as any[]) {
-      const found: Record<string, any> = physicalFrom(wordsOf(item.format_type, item.variant_color));
+      // A CD whose format line came from a vinyl result ("Vinyl, LP") is not given 12" at 33 1/3.
+      const found: Record<string, any> = physicalForMedium(physicalFrom(wordsOf(item.format_type, item.variant_color)), item.media_type);
       const set: Record<string, any> = {};
       for (const [field, value] of Object.entries(found)) {
         if (item[field] === undefined || item[field] === null) set[field] = value;

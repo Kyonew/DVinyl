@@ -71,9 +71,6 @@
     "confirm_password_label": "Confirm new password",
     "currency_title": "Currency",
     "currency_label": "Preferred currency",
-    "currency_eur": "Euro (€)",
-    "currency_usd": "US Dollar ($)",
-    "currency_gbp": "British Pound (£)",
     "oidc_title": "Single Sign-On",
     "oidc_linked_label": "Linked to your identity provider",
     "oidc_not_linked_label": "Not linked",
@@ -88,8 +85,7 @@
     "home_page_collection": "Collection",
     "home_page_wishlist": "Wishlist",
     "home_view_label": "Default view",
-    "home_view_last": "Last used",
-    "currency_rub": "Russian Ruble (₽)"
+    "home_view_last": "Last used"
   },
   "errors": {
     "invalid_fields": "Please check these fields: {{fields}}.",
@@ -302,7 +298,8 @@
     "add_hub_photo_hint": "AI recognises the item",
     "add_hub_manual_hint": "Fill in the details yourself",
     "paid_label": "Compared with what you paid",
-    "paid_summary": "Paid {{paid}}, estimated at {{estimate}} today: {{difference}}. Counts the items carrying a purchase price ({{count}})."
+    "paid_summary": "Paid {{paid}}, estimated at {{estimate}} today: {{difference}}. Counts the items carrying a purchase price ({{count}}).",
+    "other_currency_skipped": "{{count}} item(s) only have a price in {{currencies}} and are left out: amounts are never converted."
   },
   "add_vinyl": {
     "title": "Add a Record",
@@ -488,7 +485,7 @@
     },
     "errors": {
       "at_least_one_module": "At least one module must be active.",
-      "missing_api_key": "Unable to activate this module: the API key is missing.",
+      "missing_api_key": "Unable to activate this module, a key is missing: {{keys}}. With Docker or Unraid, set it in the container's settings (a .env file inside the container is never read), then restart it.",
       "help_link": "Consult the configuration guide"
     },
     "external_imports": {
@@ -1213,7 +1210,7 @@
     "fastAdd_desc": "If enabled, the \"Add an item\" button redirects directly to the chosen form, bypassing the selection menu.",
     "fastAdd_disabled": "Disabled (modal)",
     "instantAdd_title": "Scan mode",
-    "instantAdd_desc": "A code that names one exact item (an ISBN) is added as soon as the search returns a single match, without the confirmation page. Adding then returns to the add page instead of the collection, ready for the next item.",
+    "instantAdd_desc": "After each add you come back to the add page, ready for the next item, and Enter adds the item from the confirmation page. A code that names one exact item (an ISBN, a music barcode) is added straight away when the search finds only that one.",
     "card_aspect_ratio": "Card aspect ratio",
     "card_aspect_ratio_desc": "Shape of the tiles in the collection, home and wishlist grids. Each plugin keeps its own ratio on its item pages.",
     "modules": {

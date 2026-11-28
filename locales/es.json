@@ -97,7 +97,7 @@
     "errors": {
       "at_least_one_module": "Al menos un módulo debe estar activo.",
       "help_link": "Consulta la guía de configuración.",
-      "missing_api_key": "No se puede activar este módulo: falta la clave API."
+      "missing_api_key": "No se puede activar este módulo, falta una clave: {{keys}}. Con Docker o Unraid, añádela en los ajustes del contenedor (un archivo .env dentro del contenedor nunca se lee) y reinícialo."
     },
     "external_imports": {
       "subtitle": "Importa tu colección desde tus servicios preferidos.",
@@ -1287,7 +1287,8 @@
     "min_label": "Mínimo (G)",
     "start_btn": "Iniciar análisis",
     "paid_label": "Comparado con lo que pagaste",
-    "paid_summary": "Pagado {{paid}}, estimado hoy en {{estimate}}: {{difference}}. Cuenta los elementos con precio de compra ({{count}})."
+    "paid_summary": "Pagado {{paid}}, estimado hoy en {{estimate}}: {{difference}}. Cuenta los elementos con precio de compra ({{count}}).",
+    "other_currency_skipped": "{{count}} artículo(s) solo tienen precio en {{currencies}} y se dejan fuera: los importes nunca se convierten."
   },
   "account": {
     "appearance": "Apariencia"
@@ -1327,7 +1328,7 @@
     "fastAdd_desc": "Si está habilitado, el botón \"Agregar un elemento\" redirige directamente al formulario elegido, sin pasar por el menú de selección.",
     "fastAdd_disabled": "Deshabilitado (modal)",
     "instantAdd_title": "Modo escáner",
-    "instantAdd_desc": "Un código que identifica un artículo concreto (un ISBN) se añade en cuanto la búsqueda devuelve un único resultado, sin pasar por la página de confirmación. Después de añadir se vuelve al formulario de añadir en lugar de a la colección, listo para el siguiente.",
+    "instantAdd_desc": "Después de cada adición vuelves al formulario de añadir, listo para el siguiente, y la tecla Intro añade el artículo desde la página de confirmación. Un código que identifica un artículo concreto (un ISBN, un código de barras de música) se añade directamente cuando la búsqueda solo encuentra ese.",
     "fastAdd_title": "Agregar rápido",
     "card_aspect_ratio": "Relación de aspecto de la tarjeta",
     "card_aspect_ratio_desc": "Forma de las miniaturas en las cuadrículas de colección, inicio y lista de deseos. Cada plugin conserva su propia relación en sus fichas.",
@@ -1406,11 +1407,8 @@
     "avatar_remove_btn": "Eliminar foto",
     "avatar_remove_confirm": "¿Eliminar la foto de perfil actual?",
     "confirm_password_label": "Confirmar nueva contraseña",
-    "currency_eur": "euros (€)",
-    "currency_gbp": "Libra británica (£)",
     "currency_label": "Moneda preferida",
     "currency_title": "Divisa",
-    "currency_usd": "Dólar estadounidense ($)",
     "current_password_label": "Contraseña actual",
     "edit_photo": "Actualizar foto",
     "email_label": "Dirección de correo electrónico",
@@ -1443,8 +1441,7 @@
     "home_page_collection": "Recopilación",
     "home_page_wishlist": "Lista de deseos",
     "home_view_label": "Vista predeterminada",
-    "home_view_last": "Última utilizada",
-    "currency_rub": "Rublo ruso (₽)"
+    "home_view_last": "Última utilizada"
   },
   "setup": {
     "admin_config": "Configuración de administrador",

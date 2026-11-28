@@ -1,7 +1,7 @@
 import { SearchProvider, SearchOptions, SearchResult, ConfirmData } from '../../core/types';
-import { fetchJson } from '../../core/helpers';
+import { fetchJson, isBarcodeQuery } from '../../core/helpers';
 import { STANDARD_FORMAT_TERMS } from './constants';
-import { otherMediaFromDiscogs, physicalFromDiscogs, PhysicalDetails } from './formatDetails';
+import { mediaOfFormat, mediaTypeOfFormat, otherMediaFromDiscogs, physicalForMedium, physicalFromDiscogs, PhysicalDetails } from './formatDetails';
 import { cleanName, pressingFromDiscogs } from './pressing';
 
 export class DiscogsProvider implements SearchProvider {
@@ -25,6 +25,7 @@ export class DiscogsProvider implements SearchProvider {
     let isDirectRelease = false;
 
     const urlMatch = query.match(/discogs\.com\/(?:[a-zA-Z]{2}\/)?(release|master)\/(\d+)/);
+    const byBarcode = !urlMatch && isBarcodeQuery(query);
 
     if (urlMatch) {
       const itemType = urlMatch[1];
@@ -43,7 +44,14 @@ export class DiscogsProvider implements SearchProvider {
       if (genre_filter) advancedParams += `&genre=${encodeURIComponent(genre_filter)}`;
       if (label_filter) advancedParams += `&label=${encodeURIComponent(label_filter)}`;
 
-      if (format_filter) {
+      if (byBarcode) {
+        // A barcode names one release, whatever the format picked on the form: a CD
+        // scanned with "Vinyl" selected has to come back as the CD it is. Only a format
+        // typed in the advanced filters still narrows it down.
+        const code = query.replace(/[- ]/g, '');
+        const format = format_filter ? `&format=${encodeURIComponent(format_filter)}` : '';
+        searchUrls.push(`https://api.discogs.com/database/search?barcode=${encodeURIComponent(code)}&type=release${format}${advancedParams}&token=${token}`);
+      } else if (format_filter) {
         searchUrls.push(`https://api.discogs.com/database/search?q=${encodeURIComponent(query)}&type=release&format=${encodeURIComponent(format_filter)}${advancedParams}&token=${token}`);
       } else if (type === 'cd' && enableAdvancedCD) {
         searchUrls.push(`https://api.discogs.com/database/search?q=${encodeURIComponent(query)}&type=release&format=CD${advancedParams}&token=${token}`);
@@ -129,14 +137,19 @@ export class DiscogsProvider implements SearchProvider {
         cover_image: item.cover_image || item.thumb || '/ressources/logo.png',
         variant_info: variant_info,
         is_advanced_cd: item.is_advanced_cd,
-        country: item.country || ''
+        country: item.country || '',
+        // Tells the confirm page the format comes from the release, not from the form.
+        ...(byBarcode ? { confirmQuery: { by_barcode: '1' } } : {})
       };
     });
   }
 
   async getDetails(id: string, options: any): Promise<ConfirmData> {
     const token = process.env.DISCOGS_TOKEN;
-    const searchTypeHint = options.type;
+    // Found by its barcode: the format picked on the search form says nothing about it,
+    // except which medium to file a release that comes in several (a vinyl with its CD).
+    const byBarcode = options.by_barcode === '1';
+    const searchTypeHint = byBarcode ? '' : options.type;
     const url = `https://api.discogs.com/releases/${id}?token=${token}`;
     const data = await fetchJson(url, { headers: { 'User-Agent': 'DVinylApp/1.0' } });
 
@@ -146,12 +159,12 @@ export class DiscogsProvider implements SearchProvider {
     let physical: PhysicalDetails = {};
 
     if (data.formats && data.formats.length > 0) {
-      let bestFormat = data.formats[0];
-      if (searchTypeHint) {
-        const hint = searchTypeHint.toLowerCase();
-        const matched = data.formats.find((f: any) => f.name.toLowerCase().includes(hint));
-        if (matched) bestFormat = matched;
-      }
+      // A box set names the box first ("Box Set", "All Media"), which is none of the
+      // plugin's media: the copy is filed as the first format that is one (its CDs).
+      const hint = String(options.type || '').toLowerCase();
+      const bestFormat = (hint && data.formats.find((f: any) => mediaOfFormat(f?.name) === hint))
+        || (searchTypeHint ? null : data.formats.find((f: any) => mediaOfFormat(f?.name)))
+        || data.formats[0];
 
       formatType.push(bestFormat.name);
       physical = physicalFromDiscogs(bestFormat);
@@ -179,13 +192,12 @@ export class DiscogsProvider implements SearchProvider {
         });
       }
 
-      const rawFormat = bestFormat.name.toLowerCase();
-      if (rawFormat.includes('cassette')) { finalMediaType = 'cassette'; }
-      else if (rawFormat.includes('cd')) { finalMediaType = 'cd'; }
-      else { finalMediaType = 'vinyl'; }
+      finalMediaType = mediaTypeOfFormat(bestFormat.name);
     }
 
     if (searchTypeHint) finalMediaType = searchTypeHint;
+    // Picked as a CD but taken from a release that only names a vinyl: no 12" at 33 1/3.
+    physical = physicalForMedium(physical, finalMediaType);
 
     let barcode = '';
     if (data.identifiers && data.identifiers.length > 0) {
