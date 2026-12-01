@@ -299,7 +299,7 @@
     "add_hub_manual_hint": "Заполнить вручную",
     "paid_label": "В сравнении с ценой покупки",
     "paid_summary": "Заплачено {{paid}}, оценка на сегодня {{estimate}}: {{difference}}. Учтены записи с ценой покупки ({{count}}).",
-    "other_currency_skipped": "У {{count}} записей есть цена только в {{currencies}}, они не учтены: суммы никогда не пересчитываются."
+    "other_currency_skipped": "Записей с ценой только в {{currencies}} не учтено: {{count}}. Суммы никогда не пересчитываются."
   },
   "add_vinyl": {
     "title": "Добавить винил",
