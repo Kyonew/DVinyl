@@ -37,3 +37,10 @@ test('getProviderPreset returns undefined for an unknown id', () => {
 test('the default provider id resolves to a preset', () => {
   assert.ok(getProviderPreset(DEFAULT_PROVIDER_ID));
 });
+
+test('Anthropic defaults to claude-sonnet-5-5 and OpenAI to gpt-6-luna', () => {
+  assert.equal(getProviderPreset('anthropic')!.defaultModel, 'claude-sonnet-5-5');
+  assert.equal(getProviderPreset('anthropic')!.defaultVisionModel, 'claude-sonnet-5-5');
+  assert.equal(getProviderPreset('openai')!.defaultModel, 'gpt-6-luna');
+  assert.equal(getProviderPreset('openai')!.defaultVisionModel, 'gpt-6-luna');
+});

@@ -21,16 +21,16 @@ export const AI_PROVIDERS: AiProviderPreset[] = [
     id: 'openai',
     label: 'OpenAI',
     baseUrl: 'https://api.openai.com/v1',
-    defaultModel: 'gpt-4o-mini',
-    defaultVisionModel: 'gpt-4o-mini',
+    defaultModel: 'gpt-6-luna',
+    defaultVisionModel: 'gpt-6-luna',
     docsUrl: 'https://platform.openai.com/api-keys'
   },
   {
     id: 'anthropic',
     label: 'Anthropic',
     baseUrl: 'https://api.anthropic.com/v1',
-    defaultModel: 'claude-sonnet-4-5',
-    defaultVisionModel: 'claude-sonnet-4-5',
+    defaultModel: 'claude-sonnet-5-5',
+    defaultVisionModel: 'claude-sonnet-5-5',
     docsUrl: 'https://console.anthropic.com/settings/keys'
   },
   {

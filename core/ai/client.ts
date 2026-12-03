@@ -60,6 +60,43 @@ function providerMessage(body: any, status: number): string {
 }
 
 /**
+ * Claude 4.7 and later answer a temperature (or top_p, top_k) set to anything but its
+ * default with a 400. Their ids read claude-<family>-<major>[-<minor>][-<date>], as in
+ * claude-sonnet-5-5 or claude-opus-4-7; the older claude-3-5-sonnet form only names
+ * models from before 4, which still take one.
+ */
+function claudeRefusesTemperature(model: string): boolean {
+  const match = /^claude-[a-z]+-(\d+)(?:-(\d{1,2}))?(?:-|$)/.exec(model);
+  if (!match) return false;
+  const major = Number(match[1]);
+  const minor = Number(match[2] ?? 0);
+  return major > 4 || (major === 4 && minor >= 7);
+}
+
+/** gpt-6, gpt-6-luna... and not a later gpt-60. */
+const isGpt6 = (model: string): boolean => /^gpt-6(?!\d)/.test(model);
+
+/**
+ * The request body: the same OpenAI shape for every endpoint, except for two families on
+ * their own provider's preset, which refuse part of it with a 400.
+ * - Claude 4.7 and later on Anthropic: no temperature is sent, so the model's default applies.
+ * - GPT-6 on OpenAI: max_completion_tokens instead of max_tokens, and reasoning turned off,
+ *   the only effort at which a temperature other than 1 is taken. It is also how the
+ *   non-reasoning gpt-4o-mini it replaces as the default answered.
+ */
+function chatRequestBody(config: AiConfig, model: string, messages: AiMessage[], options: AiChatOptions) {
+  const temperature = options.temperature ?? DEFAULT_TEMPERATURE;
+  const maxTokens = options.maxTokens ?? 4096;
+  if (config.provider === 'anthropic' && claudeRefusesTemperature(model)) {
+    return { model, messages, max_tokens: maxTokens };
+  }
+  if (config.provider === 'openai' && isGpt6(model)) {
+    return { model, messages, temperature, max_completion_tokens: maxTokens, reasoning_effort: 'none' };
+  }
+  return { model, messages, temperature, max_tokens: maxTokens };
+}
+
+/**
  * One request to an OpenAI-compatible `/chat/completions` endpoint.
  *
  * Deliberately not built on fetchJson: a provider puts the sentence that explains the
@@ -76,12 +113,8 @@ export async function aiChat(
   // A local endpoint (Ollama, LM Studio) takes no key, and some reject the header outright.
   if (config.apiKey) headers['Authorization'] = `Bearer ${config.apiKey}`;
 
-  const body = {
-    model: options.model || config.model,
-    messages,
-    temperature: options.temperature ?? DEFAULT_TEMPERATURE,
-    max_tokens: options.maxTokens ?? 4096
-  };
+  const model = options.model || config.model;
+  const body = chatRequestBody(config, model, messages, options);
 
   let response: Response;
   try {
@@ -111,7 +144,7 @@ export async function aiChat(
   const refusal = choice?.message?.refusal;
   return {
     text: typeof content === 'string' ? content : '',
-    model: typeof payload?.model === 'string' ? payload.model : body.model,
+    model: typeof payload?.model === 'string' ? payload.model : model,
     finishReason: typeof choice?.finish_reason === 'string' ? choice.finish_reason : '',
     refusal: typeof refusal === 'string' ? refusal : ''
   };
