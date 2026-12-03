@@ -53,6 +53,30 @@ export const AI_PROVIDERS: AiProviderPreset[] = [
 
 export const DEFAULT_PROVIDER_ID: AiProviderId = 'openrouter';
 
+/**
+ * Model ids a provider has retired, each with the model that replaces it, per preset. A
+ * retired id is answered with a 404, so a saved setting that still names one is moved to
+ * its replacement at boot (see replaceRetiredAiModels). Only the presets: a custom
+ * endpoint may still serve an id under its own retirement schedule.
+ */
+export const RETIRED_MODELS: Partial<Record<AiProviderId, Record<string, string>>> = {
+  // Retired by Anthropic on 30 Nov 2026; the undated id went with the dated one.
+  anthropic: {
+    'claude-sonnet-4-5': 'claude-sonnet-5-5',
+    'claude-sonnet-4-5-20250929': 'claude-sonnet-5-5'
+  },
+  // The first Gemini default, retired before 3.3.0; Google's 404 named its replacement.
+  gemini: {
+    'gemini-2.0-flash': 'gemini-3.6-flash'
+  }
+};
+
+/** The model that replaces `model` when `provider` has retired it, else undefined. */
+export function replacementFor(provider: string, model: string): string | undefined {
+  const retired = RETIRED_MODELS[provider as AiProviderId];
+  return retired && Object.prototype.hasOwnProperty.call(retired, model) ? retired[model] : undefined;
+}
+
 export function getProviderPreset(id: string): AiProviderPreset | undefined {
   return AI_PROVIDERS.find(p => p.id === id);
 }

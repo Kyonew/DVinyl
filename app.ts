@@ -72,6 +72,7 @@ import { inboxCount, notifyOverdueRequests, requestsEnabled } from './core/reque
 import { checkForUpdate, UPDATE_CHECK_INTERVAL_MS } from './core/updateCheck';
 import { BACKUP_CHECK_INTERVAL_MS, runBackupIfDue } from './core/instanceBackup';
 import { scheduleImageDownloads } from './core/imageDownload';
+import { replaceRetiredAiModels } from './core/ai/instance';
 import searchRoute from './core/routes/searchRoute.js';
 import accountRoute from './core/routes/accountRoute.js';
 import manualAddRoute from './core/routes/manualAddRoute.js';
@@ -442,6 +443,13 @@ connectDB()
       await migrateExtraFieldIdentities();
     } catch (err) {
       console.error('[BOOT] Custom field identity migration failed:', err);
+    }
+    // A saved AI model the provider has retired answers every request with a 404. Never
+    // fatal either: if the swap fails, the next boot tries again.
+    try {
+      await replaceRetiredAiModels();
+    } catch (err: any) {
+      console.error('[BOOT] Retired AI model swap failed:', err?.message || err);
     }
     const sweepAbandonedItemImages = async (label: string) => {
       try {

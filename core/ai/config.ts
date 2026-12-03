@@ -1,5 +1,5 @@
 import { AiConfig, AiProviderId } from './types';
-import { getProviderPreset, DEFAULT_PROVIDER_ID } from './providers';
+import { getProviderPreset, DEFAULT_PROVIDER_ID, replacementFor } from './providers';
 import { decryptSecret } from './secret';
 
 /** The shape stored on InstanceSettings.ai. */
@@ -77,6 +77,31 @@ export function resolveAiConfig(stored: StoredAiSettings | null | undefined): Ai
     visionModel: stored?.visionModel || '',
     apiKey: decryptSecret(stored?.apiKeyEncrypted || '')
   }, stored?.enabled === true);
+}
+
+/** A saved model field that names a retired model, and the model to put in its place. */
+export interface RetiredModelSwap {
+  field: 'model' | 'visionModel';
+  retired: string;
+  replacement: string;
+}
+
+/**
+ * The saved model fields that name a model their provider has retired, each with the model
+ * that replaces it; empty when nothing needs moving. Judged on the provider the instance
+ * actually runs on (AI_PROVIDER first, as everywhere else). Pure, like resolveAiConfig:
+ * the boot pass in ./instance.ts writes what it returns.
+ */
+export function retiredModelSwaps(stored: StoredAiSettings | null | undefined): RetiredModelSwap[] {
+  if (!stored) return [];
+  const provider = resolveAiConfig(stored).provider;
+  const swaps: RetiredModelSwap[] = [];
+  for (const field of ['model', 'visionModel'] as const) {
+    const retired = stored[field] || '';
+    const replacement = replacementFor(provider, retired);
+    if (replacement) swaps.push({ field, retired, replacement });
+  }
+  return swaps;
 }
 
 /**

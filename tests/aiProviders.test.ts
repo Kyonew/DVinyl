@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AI_PROVIDERS, getProviderPreset, DEFAULT_PROVIDER_ID } from '../core/ai/providers';
+import { AI_PROVIDERS, getProviderPreset, DEFAULT_PROVIDER_ID, RETIRED_MODELS, replacementFor } from '../core/ai/providers';
 
 test('every preset has a usable id, label and default model', () => {
   assert.ok(AI_PROVIDERS.length >= 5);
@@ -43,4 +43,29 @@ test('Anthropic defaults to claude-sonnet-5-5 and OpenAI to gpt-6-luna', () => {
   assert.equal(getProviderPreset('anthropic')!.defaultVisionModel, 'claude-sonnet-5-5');
   assert.equal(getProviderPreset('openai')!.defaultModel, 'gpt-6-luna');
   assert.equal(getProviderPreset('openai')!.defaultVisionModel, 'gpt-6-luna');
+});
+
+test('no preset defaults to a model its provider has retired', () => {
+  for (const preset of AI_PROVIDERS) {
+    assert.equal(replacementFor(preset.id, preset.defaultModel), undefined, `defaultModel for ${preset.id}`);
+    assert.equal(replacementFor(preset.id, preset.defaultVisionModel), undefined, `defaultVisionModel for ${preset.id}`);
+  }
+});
+
+test('every retired model is replaced by one that is not retired itself', () => {
+  for (const [provider, retired] of Object.entries(RETIRED_MODELS)) {
+    for (const replacement of Object.values(retired)) {
+      assert.equal(replacementFor(provider, replacement), undefined, `${provider}: ${replacement}`);
+    }
+  }
+});
+
+test('replacementFor names the successor of a retired id, on its own provider only', () => {
+  assert.equal(replacementFor('anthropic', 'claude-sonnet-4-5'), 'claude-sonnet-5-5');
+  assert.equal(replacementFor('anthropic', 'claude-sonnet-4-5-20250929'), 'claude-sonnet-5-5');
+  assert.equal(replacementFor('gemini', 'gemini-2.0-flash'), 'gemini-3.6-flash');
+  assert.equal(replacementFor('anthropic', 'claude-haiku-4-5'), undefined, 'not retired');
+  assert.equal(replacementFor('custom', 'claude-sonnet-4-5'), undefined, 'a custom endpoint keeps its own schedule');
+  assert.equal(replacementFor('openrouter', 'claude-sonnet-4-5'), undefined, 'another provider');
+  assert.equal(replacementFor('anthropic', 'constructor'), undefined, 'nothing inherited counts as an entry');
 });
