@@ -40,7 +40,7 @@ const storage = multer.diskStorage({
     },
     filename: (req, file, cb) => {
         // Keep a timestamp to avoid browser cache and include user ID for clarity
-        const ext = path.extname(file.originalname);
+        const ext = EXT_BY_CONTENT_TYPE[file.mimetype] || '.jpg';
         const userId = (req as any).user ? (req as any).user._id : 'unknown'; // req.user is available via requireAuth
         cb(null, `avatar-${userId}-${Date.now()}${ext}`);
     }
