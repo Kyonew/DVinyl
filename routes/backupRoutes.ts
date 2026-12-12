@@ -7,7 +7,7 @@ import { promises as fs } from 'fs';
 import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
 import { invalidateInstanceSettingsCache } from '../utils/instanceSettings';
-import { invalidateAiConfigCache } from '../core/ai/instance';
+import { invalidateAiConfigCache, replaceRetiredAiModels } from '../core/ai/instance';
 import { invalidateVapidCache } from '../core/push';
 import { requireAuth, requireAdmin, requireCollectionRole } from '../middleware/authMiddleware';
 import { registry } from '../core/registry';
@@ -470,6 +470,13 @@ const importInstanceBackup = async (req: any, res: any) => {
             await db.instanceSettings.updateOne(eq('key', 'instance'), { set: { ...values, key: 'instance' } }, { upsert: true });
             invalidateInstanceSettingsCache();
             invalidateAiConfigCache();
+            // A dump made before a model was retired still names it: moved as at boot, and
+            // never a reason to fail the restore (the next boot tries again).
+            try {
+                await replaceRetiredAiModels();
+            } catch (err: any) {
+                console.error('[BACKUP] Retired AI model swap failed:', err?.message || err);
+            }
         }
 
         // Rebuild the multi-collection invariants (default collection, item/user/settings

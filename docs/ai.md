@@ -82,8 +82,9 @@ a form with these fields:
 - **Model:** The model ID to use (the default for each provider is already filled in, but you can
   change it to any other model the provider offers). If the saved model or vision model is one
   DVinyl knows its provider has retired, such as Anthropic's `claude-sonnet-4-5`, DVinyl replaces
-  it with the provider's successor (`claude-sonnet-5-5`) the next time it starts. A model set
-  through `AI_MODEL` is left as it is.
+  it with the provider's successor (`claude-sonnet-5-5`) the next time it starts, and when a
+  backup is restored. OpenAI's `gpt-4o-mini` moves to `gpt-6-luna` the same way, ahead of its
+  shutdown on 14 January 2027. A model set through `AI_MODEL` is left as it is.
 - **Vision model:** A text input for the model ID used for photo import (reading images). Leave it
   blank to reuse the main model above, or enter a separate model ID if your provider has a
   dedicated vision-capable model.

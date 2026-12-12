@@ -64,6 +64,9 @@ test('replacementFor names the successor of a retired id, on its own provider on
   assert.equal(replacementFor('anthropic', 'claude-sonnet-4-5'), 'claude-sonnet-5-5');
   assert.equal(replacementFor('anthropic', 'claude-sonnet-4-5-20250929'), 'claude-sonnet-5-5');
   assert.equal(replacementFor('gemini', 'gemini-2.0-flash'), 'gemini-3.6-flash');
+  assert.equal(replacementFor('openai', 'gpt-4o-mini'), 'gpt-6-luna');
+  assert.equal(replacementFor('openai', 'gpt-4o-mini-2024-07-18'), 'gpt-6-luna');
+  assert.equal(replacementFor('openrouter', 'openai/gpt-4o-mini'), undefined, 'OpenRouter keeps serving it under its own id');
   assert.equal(replacementFor('anthropic', 'claude-haiku-4-5'), undefined, 'not retired');
   assert.equal(replacementFor('custom', 'claude-sonnet-4-5'), undefined, 'a custom endpoint keeps its own schedule');
   assert.equal(replacementFor('openrouter', 'claude-sonnet-4-5'), undefined, 'another provider');

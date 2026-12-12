@@ -61,6 +61,12 @@ export const DEFAULT_PROVIDER_ID: AiProviderId = 'openrouter';
  */
 export const RETIRED_MODELS: Partial<Record<AiProviderId, Record<string, string>>> = {
   // Retired by Anthropic on 30 Nov 2026; the undated id went with the dated one.
+  // OpenAI shuts gpt-4o-mini down on 14 Jan 2027. Moved ahead of that date, so an instance
+  // updated only once before it keeps working; its successor reads images too.
+  openai: {
+    'gpt-4o-mini': 'gpt-6-luna',
+    'gpt-4o-mini-2024-07-18': 'gpt-6-luna'
+  },
   anthropic: {
     'claude-sonnet-4-5': 'claude-sonnet-5-5',
     'claude-sonnet-4-5-20250929': 'claude-sonnet-5-5'
