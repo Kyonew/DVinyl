@@ -1004,6 +1004,8 @@
   },
   "errors": {
     "invalid_fields": "Controlla questi campi: {{fields}}.",
+    "external_id_not_found": "Nessuna scheda corrisponde all'ID «{{id}}». Inserisci l'ID del sito da cui proviene l'elemento.",
+    "external_id_lookup_failed": "Al momento non è stato possibile cercare l'ID «{{id}}». Riprova più tardi o inserisci l'ID del sito da cui proviene l'elemento.",
     "unsupported_currency": "Valuta non supportata.",
     "404_desc": "La pagina che stai cercando sembra essere stata cancellata dalla raccolta oppure il modulo associato è attualmente disabilitato.",
     "404_title": "Ops! Scanalatura non trovata.",

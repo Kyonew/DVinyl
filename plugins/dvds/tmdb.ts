@@ -229,6 +229,20 @@ export class TMDBProvider implements SearchProvider {
   }
 
   /**
+   * The TMDB record an IMDB id ("tt0111161") names, as the fields that point an item at
+   * it, or null when TMDB knows none. A film is preferred over a show sharing the id.
+   */
+  async findByImdbId(imdbId: string, lang?: string): Promise<{ tmdb_id: number; media_type: 'movie' | 'tv' } | null> {
+    if (!/^tt\d+$/i.test(imdbId)) return null;
+    const found = await tmdbFetch(`find/${imdbId.toLowerCase()}`, { external_source: 'imdb_id', language: withRegion(lang) });
+    const movie = found?.movie_results?.[0];
+    if (Number.isInteger(movie?.id)) return { tmdb_id: movie.id, media_type: 'movie' };
+    const show = found?.tv_results?.[0];
+    if (Number.isInteger(show?.id)) return { tmdb_id: show.id, media_type: 'tv' };
+    return null;
+  }
+
+  /**
    * The episodes of one season, with the show's season list alongside so the page can
    * offer the others.
    *

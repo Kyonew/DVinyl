@@ -89,6 +89,8 @@
   },
   "errors": {
     "invalid_fields": "Please check these fields: {{fields}}.",
+    "external_id_not_found": "No entry matches the ID \"{{id}}\". Enter the ID from the site the item comes from.",
+    "external_id_lookup_failed": "The ID \"{{id}}\" could not be looked up right now. Try again later, or enter the ID from the site the item comes from.",
     "unsupported_currency": "Unsupported currency.",
     "username_taken": "This username is already taken.",
     "current_password_incorrect": "Current password is incorrect.",

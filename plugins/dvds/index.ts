@@ -215,6 +215,13 @@ export const dvdPlugin: PluginDefinition = {
 
   defaultCardFields: ['director'],
 
+  // IMDB ids are what most people have at hand (and what CSV exports carry), while the
+  // field holds TMDB's: an IMDB id typed in is looked up on TMDB.
+  async resolveExternalId(value: string, context: { language: string }) {
+    if (!process.env.TMDB_API_KEY) throw new Error('TMDB_API_KEY missing');
+    return tmdbProvider.findByImdbId(value.trim(), context.language);
+  },
+
   // The cast field posts its names as one comma-separated line.
   normalizeForSave(data: Record<string, any>): void {
     splitTagFields(data, ['cast']);

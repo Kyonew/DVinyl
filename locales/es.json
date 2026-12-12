@@ -1004,6 +1004,8 @@
   },
   "errors": {
     "invalid_fields": "Revisa estos campos: {{fields}}.",
+    "external_id_not_found": "Ninguna ficha coincide con el ID «{{id}}». Introduce el ID del sitio del que procede el elemento.",
+    "external_id_lookup_failed": "No se ha podido buscar el ID «{{id}}» en este momento. Inténtalo más tarde o introduce el ID del sitio del que procede el elemento.",
     "unsupported_currency": "Moneda no admitida.",
     "404_desc": "La página que busca parece haber sido eliminada de la colección o el módulo asociado está actualmente deshabilitado.",
     "404_title": "¡Ups! Surco no encontrado.",

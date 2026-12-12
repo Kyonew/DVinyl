@@ -1004,6 +1004,8 @@
   },
   "errors": {
     "invalid_fields": "Bitte prüfe diese Felder: {{fields}}.",
+    "external_id_not_found": "Kein Eintrag passt zur ID „{{id}}“. Gib die ID der Seite ein, von der der Eintrag stammt.",
+    "external_id_lookup_failed": "Die ID „{{id}}“ konnte gerade nicht nachgeschlagen werden. Versuche es später erneut oder gib die ID der Seite ein, von der der Eintrag stammt.",
     "unsupported_currency": "Nicht unterstützte Währung.",
     "404_desc": "Die von Ihnen gesuchte Seite scheint aus der Sammlung entfernt worden zu sein oder das zugehörige Modul ist derzeit deaktiviert.",
     "404_title": "Hoppla! Groove nicht gefunden.",

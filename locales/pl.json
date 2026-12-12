@@ -89,6 +89,8 @@
   },
   "errors": {
     "invalid_fields": "Sprawdź następujące pola: {{fields}}.",
+    "external_id_not_found": "Żaden wpis nie pasuje do ID „{{id}}”. Wpisz ID ze strony, z której pochodzi element.",
+    "external_id_lookup_failed": "Nie udało się teraz wyszukać ID „{{id}}”. Spróbuj później lub wpisz ID ze strony, z której pochodzi element.",
     "unsupported_currency": "Nieobsługiwana waluta.",
     "username_taken": "Ta nazwa użytkownika jest już zajęta.",
     "current_password_incorrect": "Obecne hasło jest nieprawidłowe.",

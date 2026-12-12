@@ -89,6 +89,8 @@
   },
   "errors": {
     "invalid_fields": "Vérifiez ces champs : {{fields}}.",
+    "external_id_not_found": "Aucune fiche ne correspond à l'identifiant « {{id}} ». Saisissez l'identifiant du site d'où vient l'élément.",
+    "external_id_lookup_failed": "L'identifiant « {{id}} » n'a pas pu être recherché pour le moment. Réessayez plus tard, ou saisissez l'identifiant du site d'où vient l'élément.",
     "unsupported_currency": "Devise non prise en charge.",
     "username_taken": "Ce pseudo est déjà utilisé.",
     "current_password_incorrect": "Le mot de passe actuel est incorrect.",

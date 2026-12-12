@@ -772,6 +772,27 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         }
       }
 
+      // An id the field cannot hold as typed (an IMDB "tt..." in a field of TMDB numbers)
+      // is turned into the plugin's own by the plugin when it knows how. One nothing
+      // matches is said plainly, instead of failing the save on the field's type.
+      const idField = plugin.externalIdField;
+      const typedId = idField && typeof updateData[idField] === 'string' ? updateData[idField].trim() : '';
+      if (idField && typedId && plugin.storedFields?.[idField]?.type === 'number' && !/^\d+$/.test(typedId)) {
+        let patch: Record<string, any> | null = null;
+        if (typeof plugin.resolveExternalId === 'function') {
+          try {
+            patch = await plugin.resolveExternalId(typedId, { language: metadataLanguage(req) });
+          } catch (err: any) {
+            // The lookup never ran: saying no entry matches would send the owner hunting
+            // for a better id when theirs may be right.
+            console.error(`[ERR] Resolving the id typed for ${plugin.id}:`, err?.message || err);
+            return res.status(502).send(req.t('errors.external_id_lookup_failed', { id: typedId }));
+          }
+        }
+        if (!patch) return res.status(400).send(req.t('errors.external_id_not_found', { id: typedId }));
+        Object.assign(updateData, patch);
+      }
+
       // Which database this save came from. Not a plugin schema path (every item carries
       // the pair, whatever its plugin), so the loop above does not pick it up. Taken only
       // when the form actually posts it: a manual add posts neither, and must not blank
@@ -1023,6 +1044,13 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           max: MAX_ITEM_IMAGES,
           maxMb: Math.floor(MAX_ITEM_IMAGE_BYTES / (1024 * 1024))
         }));
+      }
+      if (err?.name === 'CastError' && typeof err.path === 'string') {
+        // A value of the wrong type in a field the form does not show by label (a hand-typed
+        // id): named all the same, rather than failing as a server error.
+        const field = plugin.formFields.find(f => f.name === err.path);
+        const label = field ? req.t(field.label) : err.path === plugin.externalIdField ? req.t('common.external_id_label') : err.path;
+        return res.status(400).send(req.t('errors.invalid_fields', { fields: label }));
       }
       if (isValidationError(err)) {
         // A required field left empty or a value of the wrong type: named for the person

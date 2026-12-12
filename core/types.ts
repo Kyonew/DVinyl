@@ -262,6 +262,13 @@ export interface PluginDefinition {
   // (e.g. books keep `isbn` and `barcode` in sync). Runs for both create and edit.
   normalizeForSave?(data: Record<string, any>): void;
 
+  // An id typed by hand into the external id field that the field cannot hold as it is,
+  // such as an IMDB id on a field of TMDB ids: the patch that points the item at the
+  // matching record (the plugin's own id, plus whatever has to change with it), or null
+  // when nothing matches. Throws when the lookup could not be made at all (a source down,
+  // a key missing). Asked before a create or an edit is saved; may reach the network.
+  resolveExternalId?(value: string, context: { language: string }): Promise<Record<string, any> | null>;
+
   // How to word, in one short line, what an item holds: a show says which seasons are
   // owned. Returns a translation key and its parameters, since a plugin cannot translate,
   // or null when the contents need no mention. Shown on the collection card and on the
