@@ -101,6 +101,66 @@ test('returns an empty string when the provider sends no choices', async () => {
   assert.equal(result.text, '');
 });
 
+/** The body aiChat sends for `config`, with `options`, to a stubbed endpoint. */
+async function sentBody(cfg: AiConfig, options = {}): Promise<any> {
+  let sent: any = null;
+  stubFetch((_url, init) => {
+    sent = JSON.parse(init.body);
+    return { body: { choices: [{ message: { content: 'ok' } }] } };
+  });
+  await aiChat(cfg, [{ role: 'user', content: 'hi' }], options);
+  return sent;
+}
+
+test('sends a temperature and max_tokens, unchanged, to every other provider and model', async () => {
+  const cases: AiConfig[] = [
+    config,
+    { ...config, provider: 'openrouter', model: 'openai/gpt-6-luna' },
+    { ...config, provider: 'openrouter', model: 'anthropic/claude-sonnet-5.5' },
+    { ...config, provider: 'custom', baseUrl: 'http://localhost:11434/v1', model: 'gpt-6-luna' },
+    { ...config, provider: 'custom', model: 'claude-sonnet-5-5' },
+    { ...config, provider: 'gemini', model: 'gemini-3.6-flash' },
+    { ...config, provider: 'openai', model: 'gpt-4o-mini' },
+    { ...config, provider: 'openai', model: 'gpt-4.1-mini' }
+  ];
+  for (const cfg of cases) {
+    assert.deepEqual(await sentBody(cfg, { maxTokens: 200 }), {
+      model: cfg.model, messages: [{ role: 'user', content: 'hi' }], temperature: 0.2, max_tokens: 200
+    }, `${cfg.provider} ${cfg.model}`);
+  }
+});
+
+test('sends no temperature to Claude 4.7 and later on Anthropic', async () => {
+  for (const model of ['claude-sonnet-5-5', 'claude-opus-4-7', 'claude-opus-4-7-20260101', 'claude-opus-5']) {
+    assert.deepEqual(await sentBody({ ...config, provider: 'anthropic', model }, { maxTokens: 200 }), {
+      model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 200
+    }, model);
+  }
+});
+
+test('still sends a temperature to Claude models before 4.7 on Anthropic', async () => {
+  for (const model of ['claude-haiku-4-5', 'claude-sonnet-4-5-20250929', 'claude-sonnet-4-20250514', 'claude-3-7-sonnet-latest']) {
+    const sent = await sentBody({ ...config, provider: 'anthropic', model });
+    assert.equal(sent.temperature, 0.2, model);
+    assert.equal(sent.max_tokens, 4096, model);
+  }
+});
+
+test('judges the model of the request, so a vision model passed in options is covered too', async () => {
+  const sent = await sentBody({ ...config, provider: 'anthropic', model: 'claude-haiku-4-5' }, { model: 'claude-sonnet-5-5' });
+  assert.equal(sent.model, 'claude-sonnet-5-5');
+  assert.equal('temperature' in sent, false);
+});
+
+test('sends GPT-6 on OpenAI max_completion_tokens and reasoning off instead of max_tokens', async () => {
+  for (const model of ['gpt-6-luna', 'gpt-6']) {
+    assert.deepEqual(await sentBody({ ...config, provider: 'openai', model }, { maxTokens: 200 }), {
+      model, messages: [{ role: 'user', content: 'hi' }], temperature: 0.2,
+      max_completion_tokens: 200, reasoning_effort: 'none'
+    }, model);
+  }
+});
+
 test('sends multimodal content parts unchanged', async () => {
   let sent: any = null;
   stubFetch((_url, init) => {

@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { eq } from '../db/query';
 import { AiConfig } from './types';
-import { resolveAiConfig, normalizeStoredBaseUrl, isAiConfigured, storedKeyFollows, StoredAiSettings } from './config';
+import { resolveAiConfig, normalizeStoredBaseUrl, isAiConfigured, storedKeyFollows, retiredModelSwaps, StoredAiSettings } from './config';
 import { encryptSecret } from './secret';
 
 /**
@@ -91,4 +91,23 @@ export async function saveAiSettings(input: AiSettingsInput): Promise<void> {
 
   await db.instanceSettings.updateOne(eq('key', 'instance'), { set: update }, { upsert: true });
   invalidateAiConfigCache();
+}
+
+/**
+ * Moves a saved model that its provider has retired to the model that replaces it (see
+ * RETIRED_MODELS), so an instance set up on an older default keeps working after the
+ * upgrade without a visit to the admin panel. Run at boot; a second run finds nothing left
+ * to move. Only the two model ids are logged, both from that list.
+ */
+export async function replaceRetiredAiModels(): Promise<void> {
+  const swaps = retiredModelSwaps(await getStoredAiSettings());
+  if (swaps.length === 0) return;
+
+  const set: Record<string, string> = {};
+  for (const swap of swaps) set[`ai.${swap.field}`] = swap.replacement;
+  await db.instanceSettings.updateOne(eq('key', 'instance'), { set });
+  invalidateAiConfigCache();
+  for (const swap of swaps) {
+    console.log(`[MIGRATION] AI ${swap.field} ${swap.retired} is retired, replaced by ${swap.replacement}.`);
+  }
 }

@@ -9,10 +9,11 @@ let resolveTestConfig: (typeof import('../core/ai/config'))['resolveTestConfig']
 let isAiConfigured: (typeof import('../core/ai/config'))['isAiConfigured'];
 let normalizeStoredBaseUrl: (typeof import('../core/ai/config'))['normalizeStoredBaseUrl'];
 let storedKeyFollows: (typeof import('../core/ai/config'))['storedKeyFollows'];
+let retiredModelSwaps: (typeof import('../core/ai/config'))['retiredModelSwaps'];
 
 before(async () => {
   ({ encryptSecret } = await import('../core/ai/secret'));
-  ({ resolveAiConfig, resolveTestConfig, isAiConfigured, normalizeStoredBaseUrl, storedKeyFollows } = await import('../core/ai/config'));
+  ({ resolveAiConfig, resolveTestConfig, isAiConfigured, normalizeStoredBaseUrl, storedKeyFollows, retiredModelSwaps } = await import('../core/ai/config'));
 });
 
 const AI_ENV = ['AI_API_KEY', 'AI_BASE_URL', 'AI_MODEL', 'AI_PROVIDER'];
@@ -202,4 +203,40 @@ test('storedKeyFollows keeps the key only while the endpoint stays the same', ()
   const custom = { ...stored, provider: 'custom', baseUrl: 'http://localhost:11434/v1' };
   assert.equal(storedKeyFollows(custom, { provider: 'custom', baseUrl: 'http://localhost:11434/v1/' }), true, 'trailing slash');
   assert.equal(storedKeyFollows(custom, { provider: 'custom', baseUrl: 'http://other:11434/v1' }), false, 'another host');
+});
+
+test('retiredModelSwaps moves a saved retired model and vision model to their replacement', () => {
+  const swaps = retiredModelSwaps({
+    enabled: true, provider: 'anthropic', baseUrl: '', model: 'claude-sonnet-4-5',
+    visionModel: 'claude-sonnet-4-5-20250929', apiKeyEncrypted: encryptSecret('sk-x')
+  });
+  assert.deepEqual(swaps, [
+    { field: 'model', retired: 'claude-sonnet-4-5', replacement: 'claude-sonnet-5-5' },
+    { field: 'visionModel', retired: 'claude-sonnet-4-5-20250929', replacement: 'claude-sonnet-5-5' }
+  ]);
+});
+
+test('retiredModelSwaps leaves a model that is not retired, or not set, untouched', () => {
+  assert.deepEqual(retiredModelSwaps({
+    enabled: true, provider: 'anthropic', baseUrl: '', model: 'claude-haiku-4-5',
+    visionModel: '', apiKeyEncrypted: ''
+  }), []);
+  assert.deepEqual(retiredModelSwaps({
+    enabled: true, provider: 'anthropic', baseUrl: '', model: 'claude-opus-4-7',
+    visionModel: 'claude-sonnet-4-5', apiKeyEncrypted: ''
+  }), [{ field: 'visionModel', retired: 'claude-sonnet-4-5', replacement: 'claude-sonnet-5-5' }], 'only the retired field moves');
+  assert.deepEqual(retiredModelSwaps(null), [], 'nothing stored');
+});
+
+test('retiredModelSwaps judges the provider the instance runs on, and spares a custom endpoint', () => {
+  const stored = {
+    enabled: true, provider: 'custom', baseUrl: 'http://gateway.local/v1', model: 'claude-sonnet-4-5',
+    visionModel: '', apiKeyEncrypted: ''
+  };
+  assert.deepEqual(retiredModelSwaps(stored), [], 'a custom endpoint may still serve it');
+
+  process.env.AI_PROVIDER = 'anthropic';
+  assert.deepEqual(retiredModelSwaps(stored), [
+    { field: 'model', retired: 'claude-sonnet-4-5', replacement: 'claude-sonnet-5-5' }
+  ], 'AI_PROVIDER wins, as it does for every request');
 });
