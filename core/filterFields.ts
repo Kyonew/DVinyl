@@ -135,3 +135,19 @@ export function sanitizeFilterSelection(candidates: FilterCandidate[], enabledId
   }
   return out;
 }
+
+/**
+ * The values of a filter that matches without regard to case or surrounding spaces, one
+ * entry per value it would tell apart: "Xbox One" and "xbox one " are one console there,
+ * so they are one line in the menu, under the first tidy spelling met.
+ */
+export function oneSpellingEach(values: any[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const value of values) {
+    if (typeof value !== 'string') continue;
+    const tidy = value.replace(/\s+/g, ' ').trim();
+    const key = tidy.toLowerCase();
+    if (tidy && !byKey.has(key)) byKey.set(key, tidy);
+  }
+  return [...byKey.values()];
+}

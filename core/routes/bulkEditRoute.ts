@@ -98,7 +98,14 @@ router.post('/api/collection/edit-selected', ...editor, async (req: any, res: an
     for (const { item, plugin } of selection.items) {
       const id = eq('_id', idOf(item._id));
       const current = field.extraField ? item.extra?.[field.name] : item[field.name];
-      const next = field.type === 'tags' ? tagsFor(current, value, mode) : value;
+      let next = field.type === 'tags' ? tagsFor(current, value, mode) : value;
+      // Tidied by the plugin the way its edit form is (a console name loses its spaces).
+      // Only the field being set is taken back from it.
+      if (!field.extraField && next !== null && typeof plugin.normalizeForSave === 'function') {
+        const probe: Record<string, any> = { [field.name]: next };
+        plugin.normalizeForSave(probe);
+        next = probe[field.name];
+      }
       const set: Record<string, any> = { ...editStamp(req.user._id) };
       const unset: string[] = [];
       if (next === null) unset.push(path); else set[path] = next;

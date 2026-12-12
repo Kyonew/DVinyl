@@ -555,6 +555,22 @@ export const gamesPlugin: PluginDefinition = {
     };
   },
 
+  // A console name with a space around it ("Xbox One ") reads as another console in the
+  // filter menu, and the filter, which trims what it is asked, never finds it.
+  normalizeForSave(data: Record<string, any>): void {
+    if (typeof data.platform === 'string') data.platform = cleanPlatform(data.platform) || 'other';
+  },
+
+  // The same for the games saved before, typed in, imported or restored.
+  async migrateItems(): Promise<number> {
+    const items = await db.items.find(eq('kind', 'Game'), { fields: ['platform'] });
+    const changes = (items as any[])
+      .filter(item => typeof item.platform === 'string' && cleanPlatform(item.platform) !== item.platform)
+      .map(item => ({ id: item._id, patch: { set: { platform: cleanPlatform(item.platform) || 'other' } } }));
+    if (changes.length > 0) await db.items.updateEach(changes);
+    return changes.length;
+  },
+
   getManualDefaults(): Record<string, any> {
     return {
       title: '',
@@ -580,3 +596,8 @@ export const gamesPlugin: PluginDefinition = {
 };
 
 export default gamesPlugin;
+
+/** A console name without spaces around it, and single spaces inside it. */
+export function cleanPlatform(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}

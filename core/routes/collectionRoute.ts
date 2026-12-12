@@ -20,7 +20,7 @@ import {
   getExtraFields, extraSearchConditions,buildExtraFieldConditions, parseExtraSort, extraSortKey,
   filterParam, filterPath, isFilterable, isRangeFilter, isPickerFilter, EXTRA_ANY, EXTRA_NONE
 } from '../pluginExtraFields';
-import { filterCandidates, filterOverrides, activeFilters, CORE_FILTER_IDS } from '../filterFields';
+import { filterCandidates, filterOverrides, activeFilters, CORE_FILTER_IDS, oneSpellingEach } from '../filterFields';
 import { isTranslationKey } from '../cardFields';
 import { canonicalQuery, MAX_SAVED_FILTERS, newSavedFilter, savedFiltersOf } from '../savedFilters';
 import { anyTypeMovesItems, outByItem, outItemIds, requestsEnabled } from '../requests';
@@ -488,7 +488,7 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
     styles.sort();
 
     const platforms = filterShown(CORE_FILTER_IDS.platform)
-      ? await db.items.distinct('platform', and(typeScope(), notIn('platform', ['', null, 'other'])))
+      ? oneSpellingEach(await db.items.distinct('platform', and(typeScope(), notIn('platform', ['', null, 'other']))))
       : [];
     platforms.sort();
 
