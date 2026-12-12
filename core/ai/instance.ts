@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { eq } from '../db/query';
 import { AiConfig } from './types';
-import { resolveAiConfig, normalizeStoredBaseUrl, isAiConfigured, storedKeyFollows, retiredModelSwaps, StoredAiSettings } from './config';
+import { resolveAiConfig, normalizeStoredBaseUrl, normalizeRetries, isAiConfigured, storedKeyFollows, retiredModelSwaps, StoredAiSettings } from './config';
 import { encryptSecret } from './secret';
 
 /**
@@ -57,6 +57,8 @@ export interface AiSettingsInput {
   visionModel: string;
   /** Absent or empty leaves the stored key untouched; '__clear__' removes it. */
   apiKey?: string;
+  /** Anything normalizeRetries accepts; absent means the default. */
+  retries?: unknown;
 }
 
 export async function saveAiSettings(input: AiSettingsInput): Promise<void> {
@@ -64,9 +66,12 @@ export async function saveAiSettings(input: AiSettingsInput): Promise<void> {
 
   // While AI_* variables are in charge the panel locks every field but the switch, and
   // the server holds to the same rule: otherwise a request could point an environment
-  // key at an endpoint of its choosing.
+  // key at an endpoint of its choosing. The retry count sends nothing anywhere new, so it
+  // stays editable.
   if (resolveAiConfig(stored).fromEnv) {
-    await db.instanceSettings.updateOne(eq('key', 'instance'), { set: { 'ai.enabled': input.enabled } }, { upsert: true });
+    await db.instanceSettings.updateOne(eq('key', 'instance'), {
+      set: { 'ai.enabled': input.enabled, 'ai.retries': normalizeRetries(input.retries) }
+    }, { upsert: true });
     invalidateAiConfigCache();
     return;
   }
@@ -76,7 +81,8 @@ export async function saveAiSettings(input: AiSettingsInput): Promise<void> {
     'ai.provider': input.provider,
     'ai.baseUrl': normalizeStoredBaseUrl(input.provider, input.baseUrl),
     'ai.model': input.model.trim(),
-    'ai.visionModel': input.visionModel.trim()
+    'ai.visionModel': input.visionModel.trim(),
+    'ai.retries': normalizeRetries(input.retries)
   };
 
   // An untouched key field must not wipe the stored key: the panel never renders it back,

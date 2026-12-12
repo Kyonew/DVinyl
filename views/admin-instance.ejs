@@ -298,6 +298,12 @@
                                     <p class="text-sm opacity-60 mt-2"><%= t('ai.vision_model_hint') %></p>
                                 </div>
 
+                                <div>
+                                    <label for="aiRetries" class="<%= fieldLabel %>"><%= t('ai.retries') %></label>
+                                    <input type="number" id="aiRetries" min="0" max="5" step="1" inputmode="numeric" class="<%= textInput %>">
+                                    <p class="text-sm opacity-60 mt-2"><%= t('ai.retries_hint') %></p>
+                                </div>
+
                                 <div class="sm:col-span-2">
                                     <label for="aiApiKey" class="<%= fieldLabel %>"><%= t('ai.api_key') %></label>
                                     <div class="relative">
@@ -1185,6 +1191,7 @@
                 const baseUrlEl = document.getElementById('aiBaseUrl');
                 const modelEl = document.getElementById('aiModel');
                 const visionModelEl = document.getElementById('aiVisionModel');
+                const retriesEl = document.getElementById('aiRetries');
                 const apiKeyEl = document.getElementById('aiApiKey');
                 const keySetLine = document.getElementById('aiKeySetLine');
                 const keyHintText = document.getElementById('aiKeyHintText');
@@ -1198,6 +1205,7 @@
 
                 let providers = [];
                 let pendingClear = false;
+                let lockedByEnv = false;
 
                 function setDisabled(disabled) {
                     // enabledEl is deliberately excluded: even when the rest of the panel is
@@ -1205,7 +1213,8 @@
                     // key-less local-endpoint env config (no AI_API_KEY) can still be turned
                     // on by hand: resolveCandidate() only force-enables when an env key is
                     // present, so without this the toggle would be the only way to flip
-                    // `enabled` and it would be stuck disabled.
+                    // `enabled` and it would be stuck disabled. The retry count stays open
+                    // too: it sends nothing anywhere new.
                     [providerEl, baseUrlEl, modelEl, visionModelEl, apiKeyEl, clearKeyBtn, saveBtn, testBtn]
                         .forEach(el => { if (el) el.disabled = disabled; });
                 }
@@ -1240,6 +1249,7 @@
                     baseUrlEl.value = data.baseUrl || '';
                     modelEl.value = data.model || '';
                     visionModelEl.value = data.visionModel || '';
+                    retriesEl.value = String(data.retries ?? '');
                     apiKeyEl.value = '';
 
                     if (data.hasKey) {
@@ -1251,7 +1261,8 @@
 
                     syncProviderFields();
                     fromEnvNotice.classList.toggle('hidden', !data.fromEnv);
-                    setDisabled(data.fromEnv);
+                    lockedByEnv = Boolean(data.fromEnv);
+                    setDisabled(lockedByEnv);
                 }
 
                 providerEl.addEventListener('change', () => {
@@ -1290,6 +1301,7 @@
                                 baseUrl: baseUrlEl.value,
                                 model: modelEl.value,
                                 visionModel: visionModelEl.value,
+                                retries: retriesEl.value,
                                 apiKey: pendingClear ? '__clear__' : apiKeyEl.value
                             })
                         });
@@ -1309,6 +1321,8 @@
                 // moment they flip it, without a separate Save click; every other field
                 // still needs Save since typing a key/model is not itself a decision to commit.
                 enabledEl.addEventListener('change', persistAiSettings);
+                // With the Save button locked by AI_* variables, the retry count saves itself.
+                retriesEl.addEventListener('change', () => { if (lockedByEnv) persistAiSettings(); });
 
                 testBtn.addEventListener('click', async () => {
                     testBtn.disabled = true;
@@ -1326,6 +1340,7 @@
                                 baseUrl: baseUrlEl.value,
                                 model: modelEl.value,
                                 visionModel: visionModelEl.value,
+                                retries: retriesEl.value,
                                 apiKey: pendingClear ? '' : apiKeyEl.value
                             })
                         });

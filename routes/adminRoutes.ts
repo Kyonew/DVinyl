@@ -406,6 +406,7 @@ router.get("/instance/ai", requireAuth, requireAdmin, async (_req: any, res: any
     baseUrl: config.baseUrl,
     model: config.model,
     visionModel: config.visionModel,
+    retries: config.retries,
     hasKey: Boolean(config.apiKey),
     keyHint: keyHint(config.apiKey),
     // The panel greys its inputs out when the environment is in charge, so nobody edits
@@ -428,7 +429,8 @@ router.post("/instance/ai", requireAuth, requireAdmin, async (req: any, res: any
       baseUrl: String(req.body?.baseUrl || ''),
       model: String(req.body?.model || ''),
       visionModel: String(req.body?.visionModel || ''),
-      apiKey: typeof req.body?.apiKey === 'string' ? req.body.apiKey : ''
+      apiKey: typeof req.body?.apiKey === 'string' ? req.body.apiKey : '',
+      retries: req.body?.retries
     });
     res.json({ success: true });
   } catch (err: any) {
@@ -447,7 +449,8 @@ router.post("/instance/ai/test", requireAuth, requireAdmin, async (req: any, res
     baseUrl: String(req.body?.baseUrl || ''),
     model: String(req.body?.model || ''),
     visionModel: String(req.body?.visionModel || ''),
-    apiKey: typeof req.body?.apiKey === 'string' ? req.body.apiKey.trim() : ''
+    apiKey: typeof req.body?.apiKey === 'string' ? req.body.apiKey.trim() : '',
+    retries: req.body?.retries
   }, stored);
   if (!isAiConfigured(config)) {
     // A hosted provider other than the saved one is tested with a key typed for it: the

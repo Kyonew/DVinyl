@@ -526,6 +526,8 @@
     "model": "Modello",
     "vision_model": "Modello visivo",
     "vision_model_hint": "Usato per l'importazione da foto. Lascia vuoto per usare il modello sopra.",
+    "retries": "Nuovi tentativi se occupato",
+    "retries_hint": "I modelli gratuiti sono spesso saturi. Una richiesta rifiutata viene inviata di nuovo questo numero di volte (da 0 a 5), aspettando un po' di più ogni volta.",
     "api_key": "Chiave API",
     "api_key_hint": "Salvata cifrata. Lascia vuoto per mantenere la chiave attuale.",
     "api_key_set": "Una chiave è salvata ({{hint}})",

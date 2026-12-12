@@ -803,6 +803,8 @@
     "model": "Model",
     "vision_model": "Vision model",
     "vision_model_hint": "Used for photo import. Leave empty to reuse the model above.",
+    "retries": "Retries when busy",
+    "retries_hint": "Free models are often busy. A request they turn away is sent again this many times (0 to 5), waiting a little longer each time.",
     "api_key": "API key",
     "api_key_hint": "Stored encrypted. Leave empty to keep the current key.",
     "api_key_set": "A key is saved ({{hint}})",

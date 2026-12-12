@@ -88,6 +88,10 @@ a form with these fields:
 - **Vision model:** A text input for the model ID used for photo import (reading images). Leave it
   blank to reuse the main model above, or enter a separate model ID if your provider has a
   dedicated vision-capable model.
+- **Retries when busy:** How many more times (0 to 5, 2 by default) a request is sent when the
+  provider answers that it is busy or overloaded, as free models often do. Each retry waits a
+  little longer than the one before, and all of them fit within the request's usual time limit.
+  This field stays editable when the other values come from `AI_*` variables.
 - **API key:** Paste the key you got from your provider (ignored if using a local endpoint).
 
 There is also a **Test connection** button so you can verify your setup works before saving.

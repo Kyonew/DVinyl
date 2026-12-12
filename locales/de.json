@@ -526,6 +526,8 @@
     "model": "Modell",
     "vision_model": "Bildmodell",
     "vision_model_hint": "Wird für den Fotoimport genutzt. Leer lassen, um das Modell oben zu verwenden.",
+    "retries": "Wiederholungen bei Überlastung",
+    "retries_hint": "Kostenlose Modelle sind oft überlastet. Eine abgewiesene Anfrage wird so oft erneut gesendet (0 bis 5), mit jeweils etwas längerer Wartezeit.",
     "api_key": "API-Schlüssel",
     "api_key_hint": "Verschlüsselt gespeichert. Leer lassen, um den aktuellen Schlüssel zu behalten.",
     "api_key_set": "Ein Schlüssel ist gespeichert ({{hint}})",

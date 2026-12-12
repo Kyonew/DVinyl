@@ -805,6 +805,8 @@
     "model": "Model",
     "vision_model": "Model do analizy obrazów",
     "vision_model_hint": "Używany do importu ze zdjęć. Pozostaw puste, aby użyć modelu wybranego powyżej.",
+    "retries": "Ponowienia przy przeciążeniu",
+    "retries_hint": "Darmowe modele są często przeciążone. Odrzucone zapytanie zostanie wysłane ponownie tyle razy (od 0 do 5), za każdym razem z nieco dłuższym oczekiwaniem.",
     "api_key": "Klucz API",
     "api_key_hint": "Przechowywany w postaci zaszyfrowanej. Pozostaw puste, aby zachować obecny klucz.",
     "api_key_set": "Klucz jest zapisany ({{hint}})",

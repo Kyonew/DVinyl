@@ -803,6 +803,8 @@
     "model": "Modèle",
     "vision_model": "Modèle vision",
     "vision_model_hint": "Utilisé pour l'import photo. Laissez vide pour réutiliser le modèle ci-dessus.",
+    "retries": "Nouvelles tentatives si occupé",
+    "retries_hint": "Les modèles gratuits sont souvent saturés. Une requête refusée est renvoyée ce nombre de fois (0 à 5), en attendant un peu plus à chaque essai.",
     "api_key": "Clé API",
     "api_key_hint": "Stockée chiffrée. Laissez vide pour conserver la clé actuelle.",
     "api_key_set": "Une clé est enregistrée ({{hint}})",

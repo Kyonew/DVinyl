@@ -526,6 +526,8 @@
     "model": "Modelo",
     "vision_model": "Modelo de visión",
     "vision_model_hint": "Se usa para importar fotos. Déjalo vacío para usar el modelo de arriba.",
+    "retries": "Reintentos si está ocupado",
+    "retries_hint": "Los modelos gratuitos suelen estar saturados. Una petición rechazada se vuelve a enviar este número de veces (0 a 5), esperando un poco más cada vez.",
     "api_key": "Clave API",
     "api_key_hint": "Se guarda cifrada. Déjalo vacío para conservar la clave actual.",
     "api_key_set": "Hay una clave guardada ({{hint}})",
