@@ -4,8 +4,9 @@
 
     Nothing here reloads the page: every edition's fields are already on the page, so
     switching just writes them into the inputs below (publisher, year, ISBN, pages,
-    language, format when the edition's own format maps cleanly onto ours, and the main
-    cover through the image manager's own swap hook when the edition has one of its own). %>
+    language, format when the edition's own format maps cleanly onto ours, the title of a
+    print that has its own, and the main cover through the image manager's own swap hook
+    when the edition has one of its own). %>
 <% if (Array.isArray(item.editions) && item.editions.length > 1) { %>
     <%
         const editions = item.editions;
@@ -60,6 +61,9 @@
             // it, otherwise stays null until an edition with its own cover is picked, so a
             // book whose editions have no cover art of their own never touches the gallery.
             let lastAppliedCover = <%- JSON.stringify(initialCover).replace(/</g, '\\u003c') %>;
+            // The title the page or this picker last wrote. One typed by hand since is the
+            // owner's, and a switch leaves it alone.
+            let lastAppliedTitle = <%- JSON.stringify(item.title || '').replace(/</g, '\\u003c') %>;
 
             function applyEdition(edition) {
                 if (!edition) return;
@@ -83,6 +87,12 @@
                 // other, leaving the two out of sync.
                 setOrClear('barcode', edition.isbn);
                 setOrClear('isbn', edition.isbn);
+
+                const titleField = fieldByName('title');
+                if (titleField && edition.title && titleField.value === lastAppliedTitle) {
+                    titleField.value = edition.title;
+                    lastAppliedTitle = edition.title;
+                }
 
                 const physical = String(edition.physical_format || '').toLowerCase();
                 const match = FORMAT_MATCHERS.find(([needle]) => physical.includes(needle));

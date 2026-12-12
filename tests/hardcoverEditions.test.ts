@@ -100,3 +100,55 @@ test('the edition picker cannot be broken out of its script tag by edition data'
   assert.equal(html.includes('<script>window.pwned'), false);
   assert.match(html, /\\u003c\/script>/);
 });
+
+test('the print searched by its ISBN gives its own title, the other prints keep theirs or the book\'s', async () => {
+  const book: any = baseBook();
+  book.editions[0].title = 'The Shining (Anniversary)';
+  book.picked = [edition(3, '9788499898810', 'Debolsillo', { title: 'El resplandor' })];
+  const mock = mockHardcover(book);
+  try {
+    const details: any = await new HardcoverProvider().getDetails('280359', { isbn: '9788499898810' });
+    assert.equal(details.title, 'El resplandor');
+    assert.deepEqual(details.editions.map((e: any) => e.title), ['El resplandor', 'The Shining (Anniversary)', 'The Shining']);
+  } finally {
+    mock.restore();
+  }
+});
+
+test('without an ISBN the book\'s own title stays, whatever the most read print is called', async () => {
+  const book: any = baseBook();
+  book.editions[0].title = 'The Shining (Anniversary)';
+  const mock = mockHardcover(book);
+  try {
+    const details: any = await new HardcoverProvider().getDetails('280359', {});
+    assert.equal(details.title, 'The Shining');
+  } finally {
+    mock.restore();
+  }
+});
+
+test('an ISBN search lists the print under its own title and cover', async () => {
+  const original = globalThis.fetch;
+  const previous = process.env.HARDCOVER_API_KEY;
+  process.env.HARDCOVER_API_KEY = 'test';
+  globalThis.fetch = (async () => new Response(JSON.stringify({ data: { editions: [
+    { ...edition(5, '9788499898810', 'Debolsillo', { pages: 432, release_date: '2004-05-01' }),
+      title: 'Cartas en el asunto', image: { url: 'https://example.test/cartas.jpg' },
+      book: { id: 7, title: 'Going Postal', image: { url: 'https://example.test/going.jpg' } } },
+    { title: null, image: null, book: { id: 8, title: 'Other book', image: { url: 'https://example.test/other.jpg' } } }
+  ] } }), { status: 200 })) as any;
+  try {
+    const results: any[] = await new HardcoverProvider().search('9788499898810', {} as any);
+    assert.equal(results[0].title, 'Cartas en el asunto');
+    assert.equal(results[0].cover_image, 'https://example.test/cartas.jpg');
+    assert.equal(results[0].pages, 432);
+    assert.equal(results[0].publisher, 'Debolsillo');
+    assert.equal(results[0].isbn, '9788499898810');
+    assert.equal(results[1].title, 'Other book');
+    assert.equal(results[1].cover_image, 'https://example.test/other.jpg');
+  } finally {
+    globalThis.fetch = original;
+    if (previous === undefined) delete process.env.HARDCOVER_API_KEY;
+    else process.env.HARDCOVER_API_KEY = previous;
+  }
+});
