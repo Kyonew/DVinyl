@@ -3,7 +3,7 @@
     const pages = Math.max(1, Math.ceil(total / pageSize));
     const linkTo = (changes) => {
         const params = new URLSearchParams();
-        const next = { platform: browse.platform, region: browse.region, sort: browse.sort, q: browse.q, hide_owned: browse.hideOwned ? '1' : '', page: browse.page, ...changes };
+        const next = { platform: browse.platform, region: browse.region, sort: browse.sort, q: browse.q, hide_owned: browse.hideOwned ? '1' : '', hide_wished: browse.hideWished ? '1' : '', page: browse.page, ...changes };
         for (const [key, value] of Object.entries(next)) {
             if (value === null || value === undefined || value === '' || (key === 'page' && Number(value) === 1)) continue;
             params.set(key, String(value));
@@ -77,15 +77,29 @@
                     <option value="<%= s %>" <%= browse.sort === s ? 'selected' : '' %>><%= t('browse_games.sort_' + s) %></option>
                 <% }) %>
             </select>
-            <label class="inline-flex items-center gap-2 text-sm font-bold cursor-pointer select-none px-2">
-                <input type="checkbox" name="hide_owned" value="1" <%= browse.hideOwned ? 'checked' : '' %>>
-                <%= t('browse_games.hide_owned') %>
-            </label>
+            <%# Two switches, each leaving its own games out of the list; the form sends itself
+                on change, like the selects. %>
+            <% [['hide_owned', browse.hideOwned, 'browse_games.hide_owned', 'fa-circle-check', 'peer-checked:bg-emerald-600'],
+                ['hide_wished', browse.hideWished, 'browse_games.hide_wished', 'fa-heart', 'peer-checked:bg-pink-500']].forEach(([name, on, label, icon, color]) => { %>
+                <label class="cursor-pointer select-none">
+                    <input type="checkbox" name="<%= name %>" value="1" class="peer sr-only" <%= on ? 'checked' : '' %>>
+                    <span class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-full text-sm font-bold transition-colors bg-black/5 dark:bg-white/10 <%= color %> peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-primary-theme">
+                        <span class="relative inline-block w-8 h-5 rounded-full <%= on ? 'bg-white/40' : 'bg-black/20 dark:bg-white/20' %>">
+                            <span class="absolute top-0.5 <%= on ? 'left-[0.875rem]' : 'left-0.5' %> w-4 h-4 rounded-full bg-white shadow transition-all"></span>
+                        </span>
+                        <i class="fa-solid <%= icon %>"></i>
+                        <%= t(label) %>
+                    </span>
+                </label>
+            <% }) %>
         </form>
 
         <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
             <p class="text-sm font-bold">
                 <span class="text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-circle-check"></i> <%= t('browse_games.owned_count', { count: ownedHere }) %></span>
+                <% if (locals.wishedHere > 0) { %>
+                    <span class="text-pink-600 dark:text-pink-400"> · <i class="fa-solid fa-heart"></i> <%= t('browse_games.wished_count', { count: wishedHere }) %></span>
+                <% } %>
                 <span class="opacity-50"> · <%= t('browse_games.total_count', { count: total }) %></span>
             </p>
             <p class="text-[11px] opacity-40"><%= t('browse_games.approx_note') %></p>

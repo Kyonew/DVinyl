@@ -19,6 +19,8 @@ export interface BrowseQuery {
   q: string;
   /** Leave out the games already owned on this platform. */
   hideOwned: boolean;
+  /** Leave out the games already on the collection's wishlist for this platform. */
+  hideWished: boolean;
   page: number;
 }
 
@@ -56,6 +58,7 @@ export function parseBrowseQuery(query: Record<string, unknown>): BrowseQuery {
     sort: pick(query.sort, ['popular', 'az', 'date'] as const, 'popular'),
     q: one(query.q).trim().slice(0, 100),
     hideOwned: one(query.hide_owned) === '1',
+    hideWished: one(query.hide_wished) === '1',
     page
   };
 }
@@ -64,7 +67,7 @@ export function parseBrowseQuery(query: Record<string, unknown>): BrowseQuery {
 const quoted = (value: string) => `"${value.replace(/[\\"]/g, '\\$&')}"`;
 
 /** The where clause of a browse. Every value in it is a number checked above or a quoted string. */
-export function buildGamesWhere(b: BrowseQuery, excludeIds: number[]): string {
+export function buildGamesWhere(b: BrowseQuery, ownedIds: number[], wishedIds: number[] = []): string {
   const platform = Number(b.platform);
   const parts = [`platforms = (${platform})`, `game_type = (${GAME_TYPES.join(',')})`];
   if (b.region !== 'all') {
@@ -73,13 +76,15 @@ export function buildGamesWhere(b: BrowseQuery, excludeIds: number[]): string {
     parts.push(`release_dates.platform = ${platform} & release_dates.release_region = (${REGIONS[b.region]},${WORLDWIDE})`);
   }
   if (b.q) parts.push(`name ~ *${quoted(b.q)}*`);
-  const ids = excludeIds.filter(id => Number.isInteger(id) && id > 0);
-  if (b.hideOwned && ids.length > 0) parts.push(`id != (${ids.join(',')})`);
+  // What each toggle leaves out, once each, whichever both name.
+  const ids = [...new Set([...(b.hideOwned ? ownedIds : []), ...(b.hideWished ? wishedIds : [])])]
+    .filter(id => Number.isInteger(id) && id > 0);
+  if (ids.length > 0) parts.push(`id != (${ids.join(',')})`);
   return `where ${parts.join(' & ')};`;
 }
 
-export function buildGamesQuery(b: BrowseQuery, excludeIds: number[]): string {
-  return `${buildGamesWhere(b, excludeIds)} ${FIELDS} sort ${SORTS[b.sort]}; limit ${PAGE_SIZE}; offset ${(b.page - 1) * PAGE_SIZE};`;
+export function buildGamesQuery(b: BrowseQuery, ownedIds: number[], wishedIds: number[] = []): string {
+  return `${buildGamesWhere(b, ownedIds, wishedIds)} ${FIELDS} sort ${SORTS[b.sort]}; limit ${PAGE_SIZE}; offset ${(b.page - 1) * PAGE_SIZE};`;
 }
 
 /** Whether one of the game's releases on this very platform came out in the region. */
@@ -106,11 +111,11 @@ const provider = new IGDBProvider();
 const PLATFORM_FIELDS = 'fields name, abbreviation, alternative_name, slug, platform_logo.url;';
 
 /** One page of a platform's games, as search results, and how many there are in all. */
-export async function browseGames(b: BrowseQuery, excludeIds: number[]): Promise<{ games: any[]; total: number }> {
+export async function browseGames(b: BrowseQuery, ownedIds: number[], wishedIds: number[] = []): Promise<{ games: any[]; total: number }> {
   if (!b.platform) return { games: [], total: 0 };
   const [found, count] = await Promise.all([
-    igdbRequest('games', buildGamesQuery(b, excludeIds)),
-    igdbRequest('games/count', buildGamesWhere(b, excludeIds))
+    igdbRequest('games', buildGamesQuery(b, ownedIds, wishedIds)),
+    igdbRequest('games/count', buildGamesWhere(b, ownedIds, wishedIds))
   ]);
   const games = (Array.isArray(found) ? found : [])
     .filter((g: any) => releasedIn(g, b.platform!, b.region))

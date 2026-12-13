@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import { parseBrowseQuery, buildGamesQuery, buildGamesWhere, releasedIn, onPlatform } from '../plugins/games/igdbBrowse';
 
 test('the address is read into a browse, anything odd falling back to the defaults', () => {
-  assert.deepEqual(parseBrowseQuery({}), { platform: null, region: 'eu', sort: 'popular', q: '', hideOwned: false, page: 1 });
+  assert.deepEqual(parseBrowseQuery({}), { platform: null, region: 'eu', sort: 'popular', q: '', hideOwned: false, hideWished: false, page: 1 });
   assert.deepEqual(
-    parseBrowseQuery({ platform: '8', region: 'jp', sort: 'az', q: '  Ico ', hide_owned: '1', page: '3' }),
-    { platform: 8, region: 'jp', sort: 'az', q: 'Ico', hideOwned: true, page: 3 }
+    parseBrowseQuery({ platform: '8', region: 'jp', sort: 'az', q: '  Ico ', hide_owned: '1', hide_wished: '1', page: '3' }),
+    { platform: 8, region: 'jp', sort: 'az', q: 'Ico', hideOwned: true, hideWished: true, page: 3 }
   );
   const odd = parseBrowseQuery({ platform: '8; fields *', region: 'mars', sort: 'drop', page: '-2', q: ['a', 'b'] });
   assert.equal(odd.platform, null, 'a platform that is not a plain number asks for nothing');
@@ -36,6 +36,27 @@ test('the games owned can be left out, and a title is matched without breaking t
   assert.match(where, /& name ~ \*"Tom \\"Raider\\" \\\\"\*/);
   assert.doesNotMatch(buildGamesWhere(b, []), /id !=/, 'nothing owned, nothing to leave out');
   assert.doesNotMatch(buildGamesWhere({ ...b, hideOwned: false }, [12]), /id !=/);
+});
+
+test('the games wished can be left out too, on their own or with the owned ones', () => {
+  const b = parseBrowseQuery({ platform: '8' });
+  assert.doesNotMatch(buildGamesWhere(b, [12], [56]), /id !=/, 'neither toggle on');
+  assert.match(buildGamesWhere({ ...b, hideWished: true }, [12], [56]), /& id != \(56\);/);
+  assert.match(buildGamesWhere({ ...b, hideOwned: true }, [12], [56]), /& id != \(12\);/);
+  assert.match(buildGamesWhere({ ...b, hideOwned: true, hideWished: true }, [12, 56], [56, 78]), /& id != \(12,56,78\);/);
+});
+
+test('the wishes that count for a console: on it, or on no console in particular', async () => {
+  const { wishedIds } = await import('../plugins/games/browseRoute');
+  const ps2 = { name: 'PlayStation 2', abbreviation: 'PS2' };
+  assert.deepEqual(wishedIds([
+    { title: 'Okami', source: 'igdb', source_id: '77', platform: 'PlayStation 2' },
+    { title: 'Ico', igdb_id: 5, platform: 'other' },
+    { title: 'Rez', igdb_id: 9 },
+    { title: 'Okami HD', source: 'igdb', source_id: '78', platform: 'PS4' },
+    { title: 'Kuon', platform: 'PS2' },
+    { title: 'PS2 Fat', item_kind: 'console', source: 'igdb', source_id: '8', platform: 'PS2' }
+  ], ps2), [77, 5, 9]);
 });
 
 test('a game counts as released in a region only by a release on that very platform', () => {

@@ -72,6 +72,22 @@ export function ownedIndex(items: any[], platform: { name: string; abbreviation?
 }
 
 /**
+ * The IGDB ids on the collection's wishlist that count for this console: a wish for it,
+ * or a wish for the game on no console in particular. A wish for another console is
+ * another game to look for, and a wish entered by hand has no id to leave out.
+ */
+export function wishedIds(wishes: any[], platform: { name: string; abbreviation?: string; alternative_name?: string }): number[] {
+  const ids = new Set<number>();
+  for (const wish of wishes) {
+    if (wish.item_kind === 'console' || wish.item_kind === 'accessory') continue;
+    const id = igdbIdOf(wish);
+    const anyConsole = !wish.platform || wish.platform === 'other';
+    if (id && (anyConsole || onPlatform(wish.platform, platform))) ids.add(id);
+  }
+  return [...ids];
+}
+
+/**
  * The page of the list being looked at, for an add started from it to come back to (scan
  * mode), so the next game goes in from where the last one was. The notice of the last add
  * is dropped: the add coming back sets its own.
@@ -104,7 +120,7 @@ export function browseRoute(plugin: PluginDefinition) {
 
     const view: Record<string, any> = {
       plugin, browse, pageSize: PAGE_SIZE, currentType: `add-${plugin.id}`,
-      consoles: [], platformResults: [], platform: null, games: [], total: 0, ownedHere: 0,
+      consoles: [], platformResults: [], platform: null, games: [], total: 0, ownedHere: 0, wishedHere: 0,
       platformQuery: typeof req.query.pq === 'string' ? req.query.pq.trim().slice(0, 60) : '',
       // What the add this page was returned to saved, as on the add page.
       addedTitle: typeof req.query.added === 'string' ? req.query.added : '',
@@ -130,7 +146,20 @@ export function browseRoute(plugin: PluginDefinition) {
       if (platform) {
         const from = encodeURIComponent(browseReturnPath(req.originalUrl));
         const { ownedFor, idsHere, countHere } = ownedIndex(items, platform);
-        const { games, total } = await browseGames(browse, idsHere);
+        // The collection's own wishlist only, as the owned are its own shelf.
+        const wishlist: any[] = collectionId ? await db.items.find(and(
+          shelfFilter({
+            collectionId,
+            inWishlist: true,
+            isAdmin: res.locals.collectionRole === 'admin',
+            settings: res.locals.settings,
+            keepInside: true
+          }),
+          eq('kind', plugin.kind)
+        )) : [];
+        const wished = wishedIds(wishlist, platform);
+        view.wishedHere = wished.length;
+        const { games, total } = await browseGames(browse, idsHere, wished);
         const wishes = await memberWishesFor(plugin, req.user?._id, games);
         games.forEach((game: any, index: number) => {
           game.owned = ownedFor(game);
