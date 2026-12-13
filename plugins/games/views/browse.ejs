@@ -197,15 +197,7 @@
 </script>
 
 <%- include('../../../views/partials/toast') %>
-<% if (locals.platform) { %>
-<script>
-    <%# The quick adds, made without leaving the list: the game's confirm page is fetched as
-        it would open, its form sent as is (the add to the collection or to the wishlist,
-        whichever button), and the card says what it now is. Anything off (no script, an
-        answer that is not the save's redirect) and the button is the plain link it is, the
-        page saving itself and coming back here. %>
-    (() => {
-        const TEXT = <%- JSON.stringify({
+<% if (locals.platform) { const quickText = {
             added: t('add.added', { title: '__TITLE__', interpolation: { escapeValue: false } }),
             addedWish: t('browse_games.added_wish', { title: '__TITLE__', interpolation: { escapeValue: false } }),
             ownedOne: t('owned.badge', { count: 1 }),
@@ -213,10 +205,18 @@
             wished: t('wishes.badge_self'),
             conditionUnset: t('browse_games.condition_unset'),
             conditionRate: t('browse_games.condition_rate')
-        }).replace(/</g, '\\u003c') %>;
+        }; %>
+<script>
+    <%# The quick adds, made without leaving the list: the game's confirm page is fetched as
+        it would open, its form sent as is (the add to the collection or to the wishlist,
+        whichever button), and the card says what it now is. Anything off (no script, an
+        answer that is not the save's redirect) and the button is the plain link it is, the
+        page saving itself and coming back here. %>
+    (() => {
+        const TEXT = <%- JSON.stringify(quickText).replace(/</g, '\\u003c') %>;
         const PLATFORM = <%= Number(platform.id) %>;
         const HIDE = { collection: <%= browse.hideOwned ? 'true' : 'false' %>, wishlist: <%= browse.hideWished ? 'true' : 'false' %> };
-        const ADDED_URL = <%- JSON.stringify(baseUrl + '/browse-games/added') %>;
+        const ADDED_URL = <%- JSON.stringify(baseUrl + '/browse-games/added').replace(/</g, '\\u003c') %>;
 
         async function save(card, choice) {
             const page = await fetch(card.dataset.confirm, { credentials: 'same-origin' });
