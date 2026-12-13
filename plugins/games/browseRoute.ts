@@ -132,6 +132,43 @@ export function browseReturnPath(originalUrl: string): string {
   return rest ? `${base}?${rest}` : base;
 }
 
+/**
+ * What a card needs after a quick add made without leaving the list: how many copies of
+ * the game are now on this console, and the new copy's edit page when there is a
+ * condition to rate.
+ */
+export function quickAddResult(items: any[], game: { id: unknown; title: string }, platform: { name: string; abbreviation?: string; alternative_name?: string }, routePrefix: string, ratesCondition: boolean) {
+  const owned = ownedIndex(items, platform).ownedFor(game);
+  return {
+    here: owned ? owned.here : 0,
+    exact: owned ? owned.exact : false,
+    editPath: ratesCondition ? justAddedEditPath(items, game.title, platform, routePrefix) : ''
+  };
+}
+
+/** GET /browse-games/added: quickAddResult() for the list's own script, as JSON. */
+export function browseAddedRoute(plugin: PluginDefinition) {
+  return async (req: any, res: any) => {
+    const collectionId = res.locals.activeCollectionId;
+    const title = typeof req.query.title === 'string' ? req.query.title.slice(0, 300) : '';
+    const platform = await platformById(parseInt(String(req.query.platform), 10)).catch(() => null);
+    if (!collectionId || !title || !platform) return res.status(400).json({ error: 'bad_request' });
+    const items: any[] = await db.items.find(and(
+      shelfFilter({
+        collectionId,
+        inWishlist: false,
+        isAdmin: res.locals.collectionRole === 'admin',
+        settings: res.locals.settings,
+        keepInside: true
+      }),
+      eq('kind', plugin.kind)
+    ));
+    const ratesCondition = plugin.formFields.some(field => field.name === 'condition');
+    const result = quickAddResult(items, { id: req.query.id, title }, platform, plugin.routePrefix, ratesCondition);
+    res.json({ ...result, editPath: result.editPath ? `${res.locals.baseUrl || ''}${result.editPath}` : '' });
+  };
+}
+
 /** GET /browse-games: one console's games on IGDB, against what the collection holds. */
 export function browseRoute(plugin: PluginDefinition) {
   return async (req: any, res: any) => {

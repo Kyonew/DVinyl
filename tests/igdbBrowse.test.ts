@@ -160,3 +160,15 @@ test('after a quick add to the collection, the copy just added is found to rate 
   assert.equal(justAddedEditPath(items, 'VectorMan', md, '/game'), '/game/edit/new');
   assert.equal(justAddedEditPath(items, 'Kid Chameleon', md, '/game'), '');
 });
+
+test('after a quick add made in the background, the card learns how many copies it now has here', async () => {
+  const { quickAddResult } = await import('../plugins/games/browseRoute');
+  const md = { name: 'Sega Mega Drive/Genesis', abbreviation: 'Genesis/MegaDrive' };
+  const items = [
+    { _id: 'a', title: 'VectorMan', source: 'igdb', source_id: '16033', platform: 'Sega Mega Drive/Genesis', quantity: 1, added_at: new Date('2026-01-01') },
+    { _id: 'b', title: 'VectorMan', source: 'igdb', source_id: '16033', platform: 'Sega Mega Drive/Genesis', quantity: 1, added_at: new Date('2026-12-13') }
+  ];
+  assert.deepEqual(quickAddResult(items, { id: '16033', title: 'VectorMan' }, md, '/game', true), { here: 2, exact: true, editPath: '/game/edit/b' });
+  assert.deepEqual(quickAddResult(items, { id: '16033', title: 'VectorMan' }, md, '/game', false), { here: 2, exact: true, editPath: '' }, 'no condition to rate, no link');
+  assert.deepEqual(quickAddResult([], { id: '1', title: 'Ico' }, md, '/game', true), { here: 0, exact: false, editPath: '' });
+});

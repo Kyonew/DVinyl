@@ -118,7 +118,7 @@
                 <% games.forEach(game => { %>
                     <%# The card opens the game's page; its foot holds the two quick adds, which save
                         it at once and come back here (a link cannot hold links, hence the split). %>
-                    <div class="card-theme rounded-xl overflow-hidden hover:border-primary-theme transition-all group flex flex-col hover:shadow-lg hover:-translate-y-1 <%= game.owned && game.owned.here > 0 ? 'ring-2 ring-emerald-500/60' : '' %>">
+                    <div data-game-card data-game-id="<%= game.id %>" data-title="<%= game.title %>" data-confirm="<%= baseUrl %><%= game.confirmPath %>" class="card-theme rounded-xl overflow-hidden hover:border-primary-theme transition-all group flex flex-col hover:shadow-lg hover:-translate-y-1 <%= game.owned && game.owned.here > 0 ? 'ring-2 ring-emerald-500/60' : '' %>">
                     <a href="<%= baseUrl %><%= game.confirmPath %>" class="flex flex-col flex-grow">
                         <div class="relative aspect-[3/4] bg-black/5 dark:bg-white/5">
                             <% if (game.cover_image && !game.cover_image.includes('logo.png')) { %>
@@ -130,35 +130,39 @@
                         <div class="p-2.5 flex flex-col flex-grow">
                             <h3 class="font-bold text-sm leading-tight mb-1 line-clamp-2"><%= game.title %></h3>
                             <p class="opacity-40 text-[10px] mb-1.5 line-clamp-1"><%= [game.developer || game.publisher, game.year].filter(Boolean).join(' • ') %></p>
+                            <div data-owned-badge>
                             <% if (game.owned && game.owned.here > 0) { %>
                                 <div class="flex items-center gap-1 mb-1 text-[10px] font-bold <%= game.owned.exact ? 'text-emerald-600 dark:text-emerald-400' : 'text-emerald-600/70 dark:text-emerald-400/70' %>">
                                     <i class="fa-<%= game.owned.exact ? 'solid' : 'regular' %> fa-circle-check text-[9px]"></i>
                                     <span class="truncate"><%= t('owned.badge', { count: game.owned.here }) %></span>
                                 </div>
                             <% } %>
+                            </div>
                             <% if (game.owned && game.owned.elsewhere.length > 0) { %>
                                 <div class="flex items-center gap-1 mb-1 text-[10px] font-bold opacity-50" title="<%= game.owned.elsewhere.join('\n') %>">
                                     <i class="fa-regular fa-circle-check text-[9px]"></i>
                                     <span class="truncate"><%= t('browse_games.elsewhere', { platforms: game.owned.elsewhere.join(', '), interpolation: { escapeValue: false } }) %></span>
                                 </div>
                             <% } %>
+                            <div data-wish-badge>
                             <% if (game.memberWishes && game.memberWishes.length > 0) { const first = game.memberWishes[0]; %>
                                 <div class="flex items-center gap-1 text-[10px] font-bold text-pink-500">
                                     <i class="fa-solid fa-heart text-[9px]"></i>
                                     <span class="truncate"><%= first.member ? t('wishes.badge_member', { member: first.member, interpolation: { escapeValue: false } }) : t('wishes.badge_self') %></span>
                                 </div>
                             <% } %>
+                            </div>
                         </div>
                     </a>
                     <% if (game.quickPaths) { %>
                         <div class="flex gap-1.5 px-2.5 pb-2.5">
-                            <a href="<%= baseUrl %><%= game.quickPaths.wishlist %>" data-quick-add
+                            <a href="<%= baseUrl %><%= game.quickPaths.wishlist %>" data-quick-add="wishlist"
                                 title="<%= t('confirm_' + plugin.i18nKey + '.btn_wishlist', { defaultValue: t('confirm_vinyl.btn_wishlist') }) %>"
                                 aria-label="<%= t('confirm_' + plugin.i18nKey + '.btn_wishlist', { defaultValue: t('confirm_vinyl.btn_wishlist') }) %> : <%= game.title %>"
                                 class="flex-shrink-0 border border-pink-500/60 text-pink-600 dark:text-pink-400 hover:bg-pink-500 hover:text-white rounded-lg text-xs px-2.5 py-1.5 transition-colors flex items-center justify-center">
                                 <i class="fa-solid fa-gift"></i>
                             </a>
-                            <a href="<%= baseUrl %><%= game.quickPaths.collection %>" data-quick-add
+                            <a href="<%= baseUrl %><%= game.quickPaths.collection %>" data-quick-add="collection"
                                 title="<%= t('confirm_' + plugin.i18nKey + '.btn_collection', { defaultValue: t('confirm_vinyl.btn_collection') }) %>"
                                 aria-label="<%= t('confirm_' + plugin.i18nKey + '.btn_collection', { defaultValue: t('confirm_vinyl.btn_collection') }) %> : <%= game.title %>"
                                 class="flex-1 min-w-0 text-white bg-primary-theme hover:brightness-110 font-bold rounded-lg text-xs px-2 py-1.5 transition flex items-center justify-center gap-1.5 shadow shadow-primary-theme/20">
@@ -193,6 +197,114 @@
 </script>
 
 <%- include('../../../views/partials/toast') %>
+<% if (locals.platform) { %>
+<script>
+    <%# The quick adds, made without leaving the list: the game's confirm page is fetched as
+        it would open, its form sent as is (the add to the collection or to the wishlist,
+        whichever button), and the card says what it now is. Anything off (no script, an
+        answer that is not the save's redirect) and the button is the plain link it is, the
+        page saving itself and coming back here. %>
+    (() => {
+        const TEXT = <%- JSON.stringify({
+            added: t('add.added', { title: '__TITLE__', interpolation: { escapeValue: false } }),
+            addedWish: t('browse_games.added_wish', { title: '__TITLE__', interpolation: { escapeValue: false } }),
+            ownedOne: t('owned.badge', { count: 1 }),
+            ownedMany: t('owned.badge', { count: 987 }).replace('987', '__N__'),
+            wished: t('wishes.badge_self'),
+            conditionUnset: t('browse_games.condition_unset'),
+            conditionRate: t('browse_games.condition_rate')
+        }).replace(/</g, '\\u003c') %>;
+        const PLATFORM = <%= Number(platform.id) %>;
+        const HIDE = { collection: <%= browse.hideOwned ? 'true' : 'false' %>, wishlist: <%= browse.hideWished ? 'true' : 'false' %> };
+        const ADDED_URL = <%- JSON.stringify(baseUrl + '/browse-games/added') %>;
+
+        async function save(card, choice) {
+            const page = await fetch(card.dataset.confirm, { credentials: 'same-origin' });
+            if (!page.ok) throw new Error('confirm ' + page.status);
+            const doc = new DOMParser().parseFromString(await page.text(), 'text/html');
+            const form = doc.getElementById('confirm-form');
+            if (!form) throw new Error('no form');
+            const data = new URLSearchParams(new FormData(form));
+            data.set('in_wishlist', choice === 'wishlist' ? 'true' : 'false');
+            // The save answers an add with a redirect; not following it keeps the list where
+            // it is, and anything else (the form sent back with an error) is not an add.
+            const sent = await fetch(form.getAttribute('action'), { method: 'POST', body: data, credentials: 'same-origin', redirect: 'manual' });
+            if (sent.type !== 'opaqueredirect') throw new Error('save ' + sent.status);
+        }
+
+        function badge(html) {
+            const div = document.createElement('div');
+            div.innerHTML = html;
+            return div.firstElementChild;
+        }
+
+        async function after(card, choice) {
+            const title = card.dataset.title;
+            if (choice === 'wishlist') {
+                const slot = card.querySelector('[data-wish-badge]');
+                if (slot && !slot.children.length) {
+                    const line = badge('<div class="flex items-center gap-1 text-[10px] font-bold text-pink-500"><i class="fa-solid fa-heart text-[9px]"></i><span class="truncate"></span></div>');
+                    line.querySelector('span').textContent = TEXT.wished;
+                    slot.appendChild(line);
+                }
+                window.showToast && window.showToast(TEXT.addedWish.replace('__TITLE__', title));
+                return;
+            }
+            let result = { here: 0, editPath: '' };
+            try {
+                const url = ADDED_URL + '?' + new URLSearchParams({ platform: PLATFORM, id: card.dataset.gameId, title });
+                const answer = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+                if (answer.ok) result = await answer.json();
+            } catch (e) {}
+            const slot = card.querySelector('[data-owned-badge]');
+            if (slot && result.here > 0) {
+                const line = badge('<div class="flex items-center gap-1 mb-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-circle-check text-[9px]"></i><span class="truncate"></span></div>');
+                line.querySelector('span').textContent = result.here > 1 ? TEXT.ownedMany.replace('__N__', result.here) : TEXT.ownedOne;
+                slot.replaceChildren(line);
+                card.classList.add('ring-2', 'ring-emerald-500/60');
+            }
+            const message = TEXT.added.replace('__TITLE__', title);
+            if (!window.showToast) return;
+            if (result.editPath) window.showToast(message + '\n' + TEXT.conditionUnset, { link: { label: TEXT.conditionRate, href: result.editPath }, durationMs: 9000 });
+            else window.showToast(message);
+        }
+
+        document.addEventListener('click', async (event) => {
+            const button = event.target.closest('a[data-quick-add]');
+            if (!button || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            const card = button.closest('[data-game-card]');
+            if (!card || !window.fetch || !window.DOMParser) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (card.dataset.busy) return;
+            card.dataset.busy = '1';
+            const choice = button.dataset.quickAdd;
+            const icon = button.querySelector('i');
+            const iconClass = icon ? icon.className : '';
+            if (icon) icon.className = 'fa-solid fa-spinner fa-spin';
+            card.querySelectorAll('a[data-quick-add]').forEach(a => a.classList.add('pointer-events-none', 'opacity-60'));
+            try {
+                await save(card, choice);
+            } catch (e) {
+                // Not saved this way: the button's own link does it the long way round.
+                window.location.href = button.href;
+                return;
+            }
+            if (icon) icon.className = iconClass;
+            card.querySelectorAll('a[data-quick-add]').forEach(a => a.classList.remove('pointer-events-none', 'opacity-60'));
+            delete card.dataset.busy;
+            await after(card, choice);
+            // What a switch hides goes, as it would on the next load of the list.
+            if (HIDE[choice]) {
+                card.style.transition = 'opacity .3s, transform .3s';
+                card.style.opacity = '0';
+                card.style.transform = 'scale(.95)';
+                setTimeout(() => card.remove(), 300);
+            }
+        }, true);
+    })();
+</script>
+<% } %>
 <%
     const addedMessage = !locals.addedTitle ? '' : locals.addedToWishlist
         ? t('browse_games.added_wish', { title: addedTitle, interpolation: { escapeValue: false } })
