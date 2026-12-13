@@ -1,0 +1,158 @@
+<%- include('../../../views/partials/header') %>
+<%
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const linkTo = (changes) => {
+        const params = new URLSearchParams();
+        const next = { platform: browse.platform, region: browse.region, sort: browse.sort, q: browse.q, hide_owned: browse.hideOwned ? '1' : '', page: browse.page, ...changes };
+        for (const [key, value] of Object.entries(next)) {
+            if (value === null || value === undefined || value === '' || (key === 'page' && Number(value) === 1)) continue;
+            params.set(key, String(value));
+        }
+        return `${baseUrl}/browse-games?${params.toString()}`;
+    };
+    const selectClass = 'bg-black/5 dark:bg-white/5 border border-transparent text-sm rounded-lg p-2 outline-none cursor-pointer focus:ring-2 focus:ring-primary-theme';
+    const pill = (active) => `inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-bold transition-colors ${active ? 'bg-primary-theme text-white' : 'bg-black/5 dark:bg-white/10 hover:bg-primary-theme/20'}`;
+%>
+
+<div class="max-w-screen-lg mx-auto pb-20 px-4 max-sm:px-2">
+
+    <div class="pt-4 md:pt-8 mb-6">
+        <a href="<%= baseUrl %>/add-<%= plugin.id %>" class="text-sm opacity-60 hover:opacity-100 inline-flex items-center gap-2 mb-4">
+            <i class="fa-solid fa-arrow-left"></i> <%= t('browse_games.back') %>
+        </a>
+        <h1 class="text-3xl md:text-4xl font-black flex items-center gap-3">
+            <i class="fa-solid fa-layer-group text-primary-theme"></i>
+            <%= platform ? platform.name : t('browse_games.title') %>
+        </h1>
+        <p class="opacity-60 mt-2"><%= t('browse_games.desc') %></p>
+    </div>
+
+    <%# The console to browse: those on the shelf in one tap, any other one by name. %>
+    <section class="card-theme rounded-2xl p-4 mb-6">
+        <h2 class="text-xs font-bold uppercase opacity-50 mb-3"><%= t('browse_games.your_consoles') %></h2>
+        <% if (consoles.length > 0) { %>
+            <div class="flex flex-wrap gap-2 mb-4">
+                <% consoles.forEach(c => { %>
+                    <a href="<%= linkTo({ platform: c.id, page: 1, q: '' }) %>" class="<%= pill(platform && platform.id === c.id) %>"><%= c.name %></a>
+                <% }) %>
+            </div>
+        <% } else { %>
+            <p class="text-sm opacity-60 mb-4"><%= t('browse_games.no_consoles') %></p>
+        <% } %>
+        <form action="<%= baseUrl %>/browse-games" method="GET" class="flex gap-2">
+            <input type="search" name="pq" value="<%= platformQuery %>" placeholder="<%= t('browse_games.search_platform') %>"
+                class="flex-1 min-w-0 bg-black/5 dark:bg-white/5 border border-transparent text-sm rounded-lg p-2 outline-none focus:ring-2 focus:ring-primary-theme">
+            <button class="px-4 rounded-lg bg-primary-theme text-white text-sm font-bold"><i class="fa-solid fa-magnifying-glass"></i></button>
+        </form>
+        <% if (platformQuery) { %>
+            <div class="flex flex-wrap gap-2 mt-3">
+                <% if (platformResults.length === 0) { %>
+                    <p class="text-sm opacity-60"><%= t('browse_games.no_platform') %></p>
+                <% } %>
+                <% platformResults.forEach(p => { %>
+                    <a href="<%= linkTo({ platform: p.id, page: 1, q: '' }) %>" class="<%= pill(false) %>"><%= p.name %></a>
+                <% }) %>
+            </div>
+        <% } %>
+    </section>
+
+    <% if (error) { %>
+        <div role="status" class="p-4 mb-6 rounded-2xl bg-amber-500/10 border border-amber-500/40 text-amber-700 dark:text-amber-400 text-sm font-bold">
+            <i class="fa-solid fa-triangle-exclamation mr-2"></i><%= error %>
+        </div>
+    <% } %>
+
+    <% if (platform) { %>
+        <form action="<%= baseUrl %>/browse-games" method="GET" id="browse-filters" class="flex flex-wrap items-center gap-2 mb-4">
+            <input type="hidden" name="platform" value="<%= platform.id %>">
+            <input type="search" name="q" value="<%= browse.q %>" placeholder="<%= t('browse_games.filter_title') %>"
+                class="flex-1 min-w-[10rem] bg-black/5 dark:bg-white/5 border border-transparent text-sm rounded-lg p-2 outline-none focus:ring-2 focus:ring-primary-theme">
+            <select name="region" class="<%= selectClass %>" aria-label="<%= t('browse_games.region') %>">
+                <% ['eu', 'na', 'jp', 'all'].forEach(r => { %>
+                    <option value="<%= r %>" <%= browse.region === r ? 'selected' : '' %>><%= t('browse_games.region_' + r) %></option>
+                <% }) %>
+            </select>
+            <select name="sort" class="<%= selectClass %>" aria-label="<%= t('browse_games.sort') %>">
+                <% ['popular', 'az', 'date'].forEach(s => { %>
+                    <option value="<%= s %>" <%= browse.sort === s ? 'selected' : '' %>><%= t('browse_games.sort_' + s) %></option>
+                <% }) %>
+            </select>
+            <label class="inline-flex items-center gap-2 text-sm font-bold cursor-pointer select-none px-2">
+                <input type="checkbox" name="hide_owned" value="1" <%= browse.hideOwned ? 'checked' : '' %>>
+                <%= t('browse_games.hide_owned') %>
+            </label>
+        </form>
+
+        <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+            <p class="text-sm font-bold">
+                <span class="text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-circle-check"></i> <%= t('browse_games.owned_count', { count: ownedHere }) %></span>
+                <span class="opacity-50"> · <%= t('browse_games.total_count', { count: total }) %></span>
+            </p>
+            <p class="text-[11px] opacity-40"><%= t('browse_games.approx_note') %></p>
+        </div>
+
+        <% if (games.length === 0 && !error) { %>
+            <div class="text-center py-12 card-theme rounded-xl border-dashed opacity-70">
+                <i class="fa-solid fa-ghost text-4xl mb-3 opacity-50"></i>
+                <p><%= t('browse_games.no_results') %></p>
+            </div>
+        <% } else { %>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                <% games.forEach(game => { %>
+                    <a href="<%= baseUrl %><%= game.confirmPath %>" class="card-theme rounded-xl overflow-hidden hover:border-primary-theme transition-all group flex flex-col hover:shadow-lg hover:-translate-y-1 <%= game.owned && game.owned.here > 0 ? 'ring-2 ring-emerald-500/60' : '' %>">
+                        <div class="relative aspect-[3/4] bg-black/5 dark:bg-white/5">
+                            <% if (game.cover_image && !game.cover_image.includes('logo.png')) { %>
+                                <img src="<%= game.cover_image %>" loading="lazy" onerror="this.onerror=null; this.src='<%= baseUrl %>/ressources/logo.png';" class="w-full h-full object-cover">
+                            <% } else { %>
+                                <div class="w-full h-full flex items-center justify-center opacity-30"><i class="fa-solid fa-gamepad text-3xl"></i></div>
+                            <% } %>
+                        </div>
+                        <div class="p-2.5 flex flex-col flex-grow">
+                            <h3 class="font-bold text-sm leading-tight mb-1 line-clamp-2"><%= game.title %></h3>
+                            <p class="opacity-40 text-[10px] mb-1.5 line-clamp-1"><%= [game.developer || game.publisher, game.year].filter(Boolean).join(' • ') %></p>
+                            <% if (game.owned && game.owned.here > 0) { %>
+                                <div class="flex items-center gap-1 mb-1 text-[10px] font-bold <%= game.owned.exact ? 'text-emerald-600 dark:text-emerald-400' : 'text-emerald-600/70 dark:text-emerald-400/70' %>">
+                                    <i class="fa-<%= game.owned.exact ? 'solid' : 'regular' %> fa-circle-check text-[9px]"></i>
+                                    <span class="truncate"><%= t('owned.badge', { count: game.owned.here }) %></span>
+                                </div>
+                            <% } %>
+                            <% if (game.owned && game.owned.elsewhere.length > 0) { %>
+                                <div class="flex items-center gap-1 mb-1 text-[10px] font-bold opacity-50" title="<%= game.owned.elsewhere.join('\n') %>">
+                                    <i class="fa-regular fa-circle-check text-[9px]"></i>
+                                    <span class="truncate"><%= t('browse_games.elsewhere', { platforms: game.owned.elsewhere.join(', '), interpolation: { escapeValue: false } }) %></span>
+                                </div>
+                            <% } %>
+                            <% if (game.memberWishes && game.memberWishes.length > 0) { const first = game.memberWishes[0]; %>
+                                <div class="flex items-center gap-1 text-[10px] font-bold text-pink-500">
+                                    <i class="fa-solid fa-heart text-[9px]"></i>
+                                    <span class="truncate"><%= first.member ? t('wishes.badge_member', { member: first.member, interpolation: { escapeValue: false } }) : t('wishes.badge_self') %></span>
+                                </div>
+                            <% } %>
+                        </div>
+                    </a>
+                <% }) %>
+            </div>
+
+            <nav class="flex items-center justify-center gap-3 mt-8" aria-label="pagination">
+                <% if (browse.page > 1) { %>
+                    <a href="<%= linkTo({ page: browse.page - 1 }) %>" class="<%= pill(false) %>"><i class="fa-solid fa-chevron-left"></i> <%= t('browse_games.prev') %></a>
+                <% } %>
+                <span class="text-sm opacity-60"><%= t('browse_games.page', { page: browse.page, pages }) %></span>
+                <% if (browse.page < pages) { %>
+                    <a href="<%= linkTo({ page: browse.page + 1 }) %>" class="<%= pill(false) %>"><%= t('browse_games.next') %> <i class="fa-solid fa-chevron-right"></i></a>
+                <% } %>
+            </nav>
+        <% } %>
+    <% } %>
+</div>
+
+<script>
+    // The filters apply as soon as they change; the title waits for Enter.
+    (() => {
+        const form = document.getElementById('browse-filters');
+        if (!form) return;
+        form.querySelectorAll('select, input[type="checkbox"]').forEach(el => el.addEventListener('change', () => form.submit()));
+    })();
+</script>
+
+<%- include('../../../views/partials/footer') %>

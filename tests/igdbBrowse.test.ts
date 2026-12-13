@@ -56,3 +56,21 @@ test('a copy is on the platform whatever name it was filed under', () => {
   assert.equal(onPlatform('', ps2), false);
   assert.equal(onPlatform(undefined, ps2), false);
 });
+
+test('the shelf is sorted out for the console browsed: copies here, and the other consoles a game is on', async () => {
+  const { ownedIndex } = await import('../plugins/games/browseRoute');
+  const ps2 = { name: 'PlayStation 2', abbreviation: 'PS2' };
+  const { ownedFor, idsHere, countHere } = ownedIndex([
+    { title: 'Final Fantasy X', source: 'igdb', source_id: '1234', platform: 'PlayStation 2', quantity: 2 },
+    { title: 'Final Fantasy X', igdb_id: 1234, platform: 'PS3' },
+    { title: 'Okami', source: 'igdb', source_id: '77', platform: 'Wii' },
+    { title: 'Ico', sort_title: 'ico', platform: 'ps2' },
+    { title: 'PlayStation 2 Slim', item_kind: 'console', source: 'igdb', source_id: '8', platform: 'PlayStation 2' }
+  ], ps2);
+  assert.deepEqual(idsHere, [1234], 'only what is on this console is left out when hiding the owned');
+  assert.equal(countHere, 2, 'Final Fantasy X and Ico, the copy entered by hand counted by its title');
+  assert.deepEqual(ownedFor({ id: '1234', title: 'Final Fantasy X' }), { here: 2, exact: true, elsewhere: ['PS3'] });
+  assert.deepEqual(ownedFor({ id: '77', title: 'Okami' }), { here: 0, exact: false, elsewhere: ['Wii'] });
+  assert.deepEqual(ownedFor({ id: '5', title: 'ICO' }), { here: 1, exact: false, elsewhere: [] }, 'entered by hand: by title');
+  assert.equal(ownedFor({ id: '8', title: 'PlayStation 2 Slim' }), null, 'a console is not a game');
+});

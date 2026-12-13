@@ -89,6 +89,13 @@ export class IGDBProvider implements SearchProvider {
 
     Object.assign(formatted, completionTimes);
 
+    // Reached from the "browse a console" page: the copy is for the console browsed, so
+    // its platform is filled in, as long as IGDB does list the game on it.
+    const platform = typeof options?.platform === 'string' ? options.platform.trim() : '';
+    if (platform && (formatted.platforms || []).some((p: any) => p?.name === platform)) {
+      formatted.platform = platform;
+    }
+
     return formatted;
   }
 

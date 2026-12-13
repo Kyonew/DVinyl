@@ -1,0 +1,130 @@
+import path from 'node:path';
+import { db } from '../../core/db';
+import { and, eq } from '../../core/db/query';
+import { buildSortTitle, confirmPathFor } from '../../core/helpers';
+import { memberWishesFor } from '../../core/memberWishes';
+import { PluginDefinition } from '../../core/types';
+import { shelfFilter } from '../../utils/visibilityHelper';
+import { browseGames, onPlatform, parseBrowseQuery, platformById, platformsBySlugs, searchPlatforms, PAGE_SIZE } from './igdbBrowse';
+
+const VIEW = path.join(__dirname, 'views', 'browse.ejs');
+
+/** What the shelf holds of one IGDB game: copies on the console browsed, and the other consoles it is on. */
+export interface BrowseOwned {
+  here: number;
+  /** True when a copy on this console names the very game (IGDB id), not just its title. */
+  exact: boolean;
+  elsewhere: string[];
+}
+
+const igdbIdOf = (item: any): number | null => {
+  const raw = item.source === 'igdb' ? item.source_id : item.igdb_id;
+  const n = parseInt(String(raw ?? ''), 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+const quantityOf = (value: unknown) => {
+  const n = parseInt(String(value ?? ''), 10);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+};
+
+/**
+ * The games on the shelf, sorted out for one console: by IGDB id, and by title for the
+ * copies entered by hand. Consoles and accessories are left out: they are not games.
+ */
+export function ownedIndex(items: any[], platform: { name: string; abbreviation?: string; alternative_name?: string }) {
+  const byId = new Map<number, any[]>();
+  const byTitle = new Map<string, any[]>();
+  const idsHere = new Set<number>();
+  const titlesHere = new Set<string>();
+  for (const item of items) {
+    if (item.item_kind === 'console' || item.item_kind === 'accessory') continue;
+    const id = igdbIdOf(item);
+    if (id) {
+      byId.set(id, [...(byId.get(id) || []), item]);
+      if (onPlatform(item.platform, platform)) idsHere.add(id);
+    } else {
+      const key = item.sort_title || buildSortTitle(item.title);
+      if (key) byTitle.set(key, [...(byTitle.get(key) || []), item]);
+      if (key && onPlatform(item.platform, platform)) titlesHere.add(key);
+    }
+  }
+
+  const ownedFor = (game: { id: unknown; title: string }): BrowseOwned | null => {
+    const id = parseInt(String(game.id), 10);
+    const exact = byId.get(id) || [];
+    const near = byTitle.get(buildSortTitle(game.title)) || [];
+    const copies = [...exact.map(item => ({ item, exact: true })), ...near.map(item => ({ item, exact: false }))];
+    if (copies.length === 0) return null;
+    const here = copies.filter(c => onPlatform(c.item.platform, platform));
+    const elsewhere = [...new Set(copies
+      .filter(c => !onPlatform(c.item.platform, platform))
+      .map(c => String(c.item.platform || '').trim())
+      .filter(name => name && name !== 'other'))];
+    return {
+      here: here.reduce((sum, c) => sum + quantityOf(c.item.quantity), 0),
+      exact: here.some(c => c.exact),
+      elsewhere
+    };
+  };
+
+  // Games owned on this console, each counted once: by IGDB id, or by title when entered by hand.
+  return { ownedFor, idsHere: [...idsHere], countHere: idsHere.size + titlesHere.size };
+}
+
+/** GET /browse-games: one console's games on IGDB, against what the collection holds. */
+export function browseRoute(plugin: PluginDefinition) {
+  return async (req: any, res: any) => {
+    const browse = parseBrowseQuery(req.query);
+    const collectionId = res.locals.activeCollectionId;
+    const shelf = and(
+      shelfFilter({
+        collectionId,
+        inWishlist: false,
+        isAdmin: res.locals.collectionRole === 'admin',
+        settings: res.locals.settings,
+        keepInside: true
+      }),
+      eq('kind', plugin.kind)
+    );
+
+    const view: Record<string, any> = {
+      plugin, browse, pageSize: PAGE_SIZE, currentType: `add-${plugin.id}`,
+      consoles: [], platformResults: [], platform: null, games: [], total: 0, ownedHere: 0,
+      platformQuery: typeof req.query.pq === 'string' ? req.query.pq.trim().slice(0, 60) : '',
+      error: ''
+    };
+
+    try {
+      const items: any[] = collectionId ? await db.items.find(shelf) : [];
+
+      // The consoles on the shelf, as IGDB knows them, to pick from in one tap.
+      const slugs = items
+        .filter(i => i.item_kind === 'console' && typeof i.igdb_platform_slug === 'string')
+        .map(i => i.igdb_platform_slug);
+      const [consoles, platformResults, platform] = await Promise.all([
+        platformsBySlugs(slugs),
+        view.platformQuery ? searchPlatforms(view.platformQuery) : Promise.resolve([]),
+        browse.platform ? platformById(browse.platform) : Promise.resolve(null)
+      ]);
+      Object.assign(view, { consoles, platformResults, platform });
+
+      if (platform) {
+        const { ownedFor, idsHere, countHere } = ownedIndex(items, platform);
+        const { games, total } = await browseGames(browse, idsHere);
+        const wishes = await memberWishesFor(plugin, req.user?._id, games);
+        games.forEach((game: any, index: number) => {
+          game.owned = ownedFor(game);
+          game.memberWishes = wishes[index];
+          const confirm = confirmPathFor(plugin.id, game);
+          game.confirmPath = confirm ? `${confirm}${confirm.includes('?') ? '&' : '?'}platform=${encodeURIComponent(platform.name)}` : '';
+        });
+        Object.assign(view, { games, total, ownedHere: countHere });
+      }
+    } catch (err: any) {
+      console.error('Browse games error:', err.message);
+      view.error = req.t('browse_games.error');
+    }
+
+    res.render(VIEW, view);
+  };
+}
