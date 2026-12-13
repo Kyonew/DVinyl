@@ -27,6 +27,21 @@
         <p class="opacity-60 mt-2"><%= t('browse_games.desc') %></p>
     </div>
 
+    <%# The game an add in scan mode just saved, since it came back here and not to the add page. %>
+    <% if (locals.addedTitle) { %>
+        <div role="status"
+            class="mb-6 p-4 rounded-2xl bg-green-500/10 text-green-700 dark:text-green-400 text-sm font-bold flex items-center gap-3">
+            <i class="fa-solid fa-circle-check text-base"></i>
+            <span>
+                <% if (locals.addedQuantity > 1) { %>
+                    <%= t('add.added_again', { title: addedTitle, quantity: addedQuantity, interpolation: { escapeValue: false } }) %>
+                <% } else { %>
+                    <%= t('add.added', { title: addedTitle, interpolation: { escapeValue: false } }) %>
+                <% } %>
+            </span>
+        </div>
+    <% } %>
+
     <%# The console to browse: those on the shelf in one tap, any other one by name. %>
     <section class="card-theme rounded-2xl p-4 mb-6">
         <h2 class="text-xs font-bold uppercase opacity-50 mb-3"><%= t('browse_games.your_consoles') %></h2>

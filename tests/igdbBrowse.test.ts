@@ -74,3 +74,13 @@ test('the shelf is sorted out for the console browsed: copies here, and the othe
   assert.deepEqual(ownedFor({ id: '5', title: 'ICO' }), { here: 1, exact: false, elsewhere: [] }, 'entered by hand: by title');
   assert.equal(ownedFor({ id: '8', title: 'PlayStation 2 Slim' }), null, 'a console is not a game');
 });
+
+test('an add started from the list comes back to that very page, without the last add notice', async () => {
+  const { browseReturnPath } = await import('../plugins/games/browseRoute');
+  assert.equal(
+    browseReturnPath('/browse-games?platform=8&region=eu&page=3&added=Ico&qty=2'),
+    '/browse-games?platform=8&region=eu&page=3'
+  );
+  assert.equal(browseReturnPath('/dvinyl/browse-games?platform=8'), '/dvinyl/browse-games?platform=8');
+  assert.equal(browseReturnPath('/browse-games'), '/browse-games');
+});

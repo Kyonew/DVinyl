@@ -473,7 +473,10 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           // reached by a scan that resolved to one exact item and needs no clicking, which
           // only its own one-time token can say.
           scanMode: res.locals.settings?.instantAdd === true,
-          instantAdd: res.locals.settings?.instantAdd === true && consumeInstantAddToken(req, plugin.id, req.query.instant)
+          instantAdd: res.locals.settings?.instantAdd === true && consumeInstantAddToken(req, plugin.id, req.query.instant),
+          // A list the item was picked from (a console's games): back goes there, and so
+          // does an add in scan mode, ready for the next one from the same page.
+          listReturn: safeReturnPath(req.query.from, req.get('host'))
         });
       } catch (err: any) {
         console.error(`Details fetch error for ${plugin.id} ID ${externalId}:`, err.message);

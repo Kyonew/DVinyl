@@ -71,6 +71,20 @@ export function ownedIndex(items: any[], platform: { name: string; abbreviation?
   return { ownedFor, idsHere: [...idsHere], countHere: idsHere.size + titlesHere.size };
 }
 
+/**
+ * The page of the list being looked at, for an add started from it to come back to (scan
+ * mode), so the next game goes in from where the last one was. The notice of the last add
+ * is dropped: the add coming back sets its own.
+ */
+export function browseReturnPath(originalUrl: string): string {
+  const [base = '', query] = String(originalUrl || '').split('?');
+  const params = new URLSearchParams(query || '');
+  params.delete('added');
+  params.delete('qty');
+  const rest = params.toString();
+  return rest ? `${base}?${rest}` : base;
+}
+
 /** GET /browse-games: one console's games on IGDB, against what the collection holds. */
 export function browseRoute(plugin: PluginDefinition) {
   return async (req: any, res: any) => {
@@ -91,6 +105,9 @@ export function browseRoute(plugin: PluginDefinition) {
       plugin, browse, pageSize: PAGE_SIZE, currentType: `add-${plugin.id}`,
       consoles: [], platformResults: [], platform: null, games: [], total: 0, ownedHere: 0,
       platformQuery: typeof req.query.pq === 'string' ? req.query.pq.trim().slice(0, 60) : '',
+      // What the add this page was returned to saved, as on the add page.
+      addedTitle: typeof req.query.added === 'string' ? req.query.added : '',
+      addedQuantity: parseInt(String(req.query.qty || ''), 10) || 0,
       error: ''
     };
 
@@ -109,6 +126,7 @@ export function browseRoute(plugin: PluginDefinition) {
       Object.assign(view, { consoles, platformResults, platform });
 
       if (platform) {
+        const from = encodeURIComponent(browseReturnPath(req.originalUrl));
         const { ownedFor, idsHere, countHere } = ownedIndex(items, platform);
         const { games, total } = await browseGames(browse, idsHere);
         const wishes = await memberWishesFor(plugin, req.user?._id, games);
@@ -116,7 +134,7 @@ export function browseRoute(plugin: PluginDefinition) {
           game.owned = ownedFor(game);
           game.memberWishes = wishes[index];
           const confirm = confirmPathFor(plugin.id, game);
-          game.confirmPath = confirm ? `${confirm}${confirm.includes('?') ? '&' : '?'}platform=${encodeURIComponent(platform.name)}` : '';
+          game.confirmPath = confirm ? `${confirm}${confirm.includes('?') ? '&' : '?'}platform=${encodeURIComponent(platform.name)}&from=${from}` : '';
         });
         Object.assign(view, { games, total, ownedHere: countHere });
       }
