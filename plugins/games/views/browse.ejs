@@ -27,21 +27,6 @@
         <p class="opacity-60 mt-2"><%= t('browse_games.desc') %></p>
     </div>
 
-    <%# The game an add in scan mode just saved, since it came back here and not to the add page. %>
-    <% if (locals.addedTitle) { %>
-        <div role="status"
-            class="mb-6 p-4 rounded-2xl bg-green-500/10 text-green-700 dark:text-green-400 text-sm font-bold flex items-center gap-3">
-            <i class="fa-solid fa-circle-check text-base"></i>
-            <span>
-                <% if (locals.addedQuantity > 1) { %>
-                    <%= t('add.added_again', { title: addedTitle, quantity: addedQuantity, interpolation: { escapeValue: false } }) %>
-                <% } else { %>
-                    <%= t('add.added', { title: addedTitle, interpolation: { escapeValue: false } }) %>
-                <% } %>
-            </span>
-        </div>
-    <% } %>
-
     <%# The console to browse: those on the shelf in one tap, any other one by name. %>
     <section class="card-theme rounded-2xl p-4 mb-6">
         <h2 class="text-xs font-bold uppercase opacity-50 mb-3"><%= t('browse_games.your_consoles') %></h2>
@@ -167,6 +152,47 @@
         const form = document.getElementById('browse-filters');
         if (!form) return;
         form.querySelectorAll('select, input[type="checkbox"]').forEach(el => el.addEventListener('change', () => form.submit()));
+    })();
+</script>
+
+<%- include('../../../views/partials/toast') %>
+<%
+    const addedMessage = !locals.addedTitle ? '' : (locals.addedQuantity > 1
+        ? t('add.added_again', { title: addedTitle, quantity: addedQuantity, interpolation: { escapeValue: false } })
+        : t('add.added', { title: addedTitle, interpolation: { escapeValue: false } }));
+%>
+<script>
+    <%# Scan mode brings an add back to this page (see browseReturnPath). The page is a fresh
+        load, so where the list was scrolled to is kept at the click on a game and put back
+        here, only for the very page it was kept on; the notice floats, since the top of the
+        page where a banner would sit is out of sight. The cards keep their shape before
+        their covers load, so the height is right at once. %>
+    (() => {
+        const KEY = 'dvinyl:browse-scroll';
+        const listPath = () => {
+            const url = new URL(location.href);
+            url.searchParams.delete('added');
+            url.searchParams.delete('qty');
+            return url.pathname + url.search;
+        };
+        document.addEventListener('click', (event) => {
+            if (!event.target.closest('a[href*="/confirm-"]')) return;
+            try { sessionStorage.setItem(KEY, JSON.stringify({ path: listPath(), y: window.scrollY })); } catch (e) {}
+        });
+
+        const added = <%- JSON.stringify(addedMessage).replace(/</g, '\\u003c') %>;
+        if (!added) return;
+        try {
+            const kept = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+            sessionStorage.removeItem(KEY);
+            if (kept && kept.path === listPath() && Number.isFinite(kept.y)) {
+                if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+                window.scrollTo(0, kept.y);
+            }
+        } catch (e) {}
+        // A reload or a later back shows the list, not this add's notice again.
+        history.replaceState(history.state, '', listPath());
+        if (window.showToast) window.showToast(added);
     })();
 </script>
 
