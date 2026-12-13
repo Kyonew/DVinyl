@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { PluginDefinition } from '../types';
 import { BASE_URL } from '../../config/constants';
 import { requireAuth, requireAuthOrShareView, requireCollectionRole } from '../../middleware/authMiddleware';
+import { quickAddChoice } from '../quickAdd';
 import { parseGenresAndStyles, isBarcodeQuery, lookupBarcodeTitle, searchWithTitleFallback, searchWithGuess, editStamp, syncStamp, safeReturnPath, confirmPathFor, getPublicProtocol, generateBarcodeDataUrl, isItemSubPage, buildCopySeed } from '../helpers';
 import { DEFAULT_PLACEHOLDER_IMAGE } from '../placeholderImage';
 import { alignImagesAfterRefresh, imagesForItem, imagesFromForm, ItemImageValidationError, MAX_ITEM_IMAGES, MAX_ITEM_IMAGE_BYTES } from '../itemImages';
@@ -459,6 +460,13 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
 
         const [memberWishes] = await memberWishesFor(plugin, req.user?._id, [details]);
 
+        // A list the item was picked from (a console's games): back goes there, and so
+        // does an add in scan mode, ready for the next one from the same page. One of the
+        // list's quick-add buttons makes this page save itself and come back there too,
+        // the list told it was a quick add (to say what is left to fill in).
+        const listReturn = safeReturnPath(req.query.from, req.get('host'));
+        const quick = quickAddChoice(req.session, req.query, listReturn);
+
         res.render('confirm', {
           item: details,
           user: res.locals.user,
@@ -473,11 +481,10 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           // was finished by hand here; `instantAdd` is the search route saying this page was
           // reached by a scan that resolved to one exact item and needs no clicking, which
           // only its own one-time token can say.
-          scanMode: res.locals.settings?.instantAdd === true,
-          instantAdd: res.locals.settings?.instantAdd === true && consumeInstantAddToken(req, plugin.id, req.query.instant),
-          // A list the item was picked from (a console's games): back goes there, and so
-          // does an add in scan mode, ready for the next one from the same page.
-          listReturn: safeReturnPath(req.query.from, req.get('host'))
+          scanMode: res.locals.settings?.instantAdd === true || quick !== null,
+          instantAdd: (res.locals.settings?.instantAdd === true && consumeInstantAddToken(req, plugin.id, req.query.instant)) || quick !== null,
+          quickWish: quick === 'wishlist',
+          listReturn: quick ? `${listReturn}${listReturn.includes('?') ? '&' : '?'}quick=1` : listReturn
         });
       } catch (err: any) {
         console.error(`Details fetch error for ${plugin.id} ID ${externalId}:`, err.message);

@@ -323,7 +323,9 @@
             // Which button submits matters: "add to collection" and "add to wishlist" are two
             // submitters on this one form, and a submit with neither would post no in_wishlist
             // at all. Named explicitly rather than left to a default.
-            const submitter = form && form.querySelector('button[name="in_wishlist"][value="false"]');
+            // A quick add from a list's wishlist button saves to the wishlist; anything else
+            // that submits itself is an add to the collection.
+            const submitter = form && form.querySelector('button[name="in_wishlist"][value="<%= locals.quickWish ? 'true' : 'false' %>"]');
             if (!form || !submitter) return;
 
             // Coming back with Back, or reloading, re-runs the script on a page that already

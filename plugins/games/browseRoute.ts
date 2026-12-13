@@ -3,6 +3,7 @@ import { db } from '../../core/db';
 import { and, eq } from '../../core/db/query';
 import { buildSortTitle, confirmPathFor } from '../../core/helpers';
 import { memberWishesFor } from '../../core/memberWishes';
+import { issueQuickAddToken } from '../../core/quickAdd';
 import { PluginDefinition } from '../../core/types';
 import { shelfFilter } from '../../utils/visibilityHelper';
 import { browseGames, countInList, idsForTitles, onPlatform, parseBrowseQuery, platformById, platformsBySlugs, searchPlatforms, PAGE_SIZE } from './igdbBrowse';
@@ -105,6 +106,17 @@ export function wishedTitles(wishes: any[], platform: { name: string; abbreviati
 }
 
 /**
+ * The edit page of the copy a quick add just put on the shelf, to rate its condition: the
+ * newest owned copy of that title on this console. Empty when it cannot be told.
+ */
+export function justAddedEditPath(items: any[], title: string, platform: { name: string; abbreviation?: string; alternative_name?: string }, routePrefix: string): string {
+  const newest = items
+    .filter(item => !item.in_wishlist && item.title === title && onPlatform(item.platform, platform))
+    .sort((a, b) => new Date(b.added_at || 0).getTime() - new Date(a.added_at || 0).getTime())[0];
+  return newest?._id ? `${routePrefix}/edit/${newest._id}` : '';
+}
+
+/**
  * The page of the list being looked at, for an add started from it to come back to (scan
  * mode), so the next game goes in from where the last one was. The notice of the last add
  * is dropped: the add coming back sets its own.
@@ -115,6 +127,7 @@ export function browseReturnPath(originalUrl: string): string {
   params.delete('added');
   params.delete('qty');
   params.delete('wish');
+  params.delete('quick');
   const rest = params.toString();
   return rest ? `${base}?${rest}` : base;
 }
@@ -143,6 +156,9 @@ export function browseRoute(plugin: PluginDefinition) {
       addedTitle: typeof req.query.added === 'string' ? req.query.added : '',
       addedQuantity: parseInt(String(req.query.qty || ''), 10) || 0,
       addedToWishlist: req.query.wish === '1',
+      // A quick add to the collection skips the form: when this plugin rates the condition
+      // of a copy, the notice says it is not rated and offers the copy's edit page.
+      addedEditPath: '',
       error: ''
     };
 
@@ -162,6 +178,11 @@ export function browseRoute(plugin: PluginDefinition) {
 
       if (platform) {
         const from = encodeURIComponent(browseReturnPath(req.originalUrl));
+        const quickToken = issueQuickAddToken(req.session);
+        const ratesCondition = plugin.formFields.some(field => field.name === 'condition');
+        if (ratesCondition && req.query.quick === '1' && view.addedTitle && !view.addedToWishlist) {
+          view.addedEditPath = justAddedEditPath(items, view.addedTitle, platform, plugin.routePrefix);
+        }
         const { ownedFor, idsHere, countHere, titlesHere } = ownedIndex(items, platform);
         // The collection's own wishlist only, as the owned are its own shelf.
         const wishlist: any[] = collectionId ? await db.items.find(and(
@@ -199,6 +220,11 @@ export function browseRoute(plugin: PluginDefinition) {
           game.memberWishes = wishes[index];
           const confirm = confirmPathFor(plugin.id, game);
           game.confirmPath = confirm ? `${confirm}${confirm.includes('?') ? '&' : '?'}platform=${encodeURIComponent(platform.name)}&from=${from}` : '';
+          // The two quick-add buttons: the same page, saving itself (see core/quickAdd.ts).
+          game.quickPaths = game.confirmPath ? {
+            collection: `${game.confirmPath}&quick=collection&qt=${quickToken}`,
+            wishlist: `${game.confirmPath}&quick=wishlist&qt=${quickToken}`
+          } : null;
         });
         Object.assign(view, { games, total, ownedHere: countHere });
       }

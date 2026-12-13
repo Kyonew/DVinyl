@@ -116,7 +116,10 @@
         <% } else { %>
             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
                 <% games.forEach(game => { %>
-                    <a href="<%= baseUrl %><%= game.confirmPath %>" class="card-theme rounded-xl overflow-hidden hover:border-primary-theme transition-all group flex flex-col hover:shadow-lg hover:-translate-y-1 <%= game.owned && game.owned.here > 0 ? 'ring-2 ring-emerald-500/60' : '' %>">
+                    <%# The card opens the game's page; its foot holds the two quick adds, which save
+                        it at once and come back here (a link cannot hold links, hence the split). %>
+                    <div class="card-theme rounded-xl overflow-hidden hover:border-primary-theme transition-all group flex flex-col hover:shadow-lg hover:-translate-y-1 <%= game.owned && game.owned.here > 0 ? 'ring-2 ring-emerald-500/60' : '' %>">
+                    <a href="<%= baseUrl %><%= game.confirmPath %>" class="flex flex-col flex-grow">
                         <div class="relative aspect-[3/4] bg-black/5 dark:bg-white/5">
                             <% if (game.cover_image && !game.cover_image.includes('logo.png')) { %>
                                 <img src="<%= game.cover_image %>" loading="lazy" onerror="this.onerror=null; this.src='<%= baseUrl %>/ressources/logo.png';" class="w-full h-full object-cover">
@@ -147,6 +150,23 @@
                             <% } %>
                         </div>
                     </a>
+                    <% if (game.quickPaths) { %>
+                        <div class="flex gap-1.5 px-2.5 pb-2.5">
+                            <a href="<%= baseUrl %><%= game.quickPaths.wishlist %>" data-quick-add
+                                title="<%= t('confirm_' + plugin.i18nKey + '.btn_wishlist', { defaultValue: t('confirm_vinyl.btn_wishlist') }) %>"
+                                aria-label="<%= t('confirm_' + plugin.i18nKey + '.btn_wishlist', { defaultValue: t('confirm_vinyl.btn_wishlist') }) %> : <%= game.title %>"
+                                class="flex-shrink-0 border border-pink-500/60 text-pink-600 dark:text-pink-400 hover:bg-pink-500 hover:text-white rounded-lg text-xs px-2.5 py-1.5 transition-colors flex items-center justify-center">
+                                <i class="fa-solid fa-gift"></i>
+                            </a>
+                            <a href="<%= baseUrl %><%= game.quickPaths.collection %>" data-quick-add
+                                title="<%= t('confirm_' + plugin.i18nKey + '.btn_collection', { defaultValue: t('confirm_vinyl.btn_collection') }) %>"
+                                aria-label="<%= t('confirm_' + plugin.i18nKey + '.btn_collection', { defaultValue: t('confirm_vinyl.btn_collection') }) %> : <%= game.title %>"
+                                class="flex-1 min-w-0 text-white bg-primary-theme hover:brightness-110 font-bold rounded-lg text-xs px-2 py-1.5 transition flex items-center justify-center gap-1.5 shadow shadow-primary-theme/20">
+                                <i class="fa-solid fa-check"></i><span class="truncate"><%= t('browse_games.quick_add') %></span>
+                            </a>
+                        </div>
+                    <% } %>
+                    </div>
                 <% }) %>
             </div>
 
@@ -193,6 +213,7 @@
             url.searchParams.delete('added');
             url.searchParams.delete('qty');
             url.searchParams.delete('wish');
+            url.searchParams.delete('quick');
             return url.pathname + url.search;
         };
         document.addEventListener('click', (event) => {
@@ -212,7 +233,11 @@
         } catch (e) {}
         // A reload or a later back shows the list, not this add's notice again.
         history.replaceState(history.state, '', listPath());
-        if (window.showToast) window.showToast(added);
+        <%# A quick add to the collection skipped the form, condition included: said so, with
+            the way to the copy's edit page (only when the plugin rates the condition). %>
+        const editPath = <%- JSON.stringify(locals.addedEditPath ? baseUrl + addedEditPath : '').replace(/</g, '\\u003c') %>;
+        if (window.showToast) window.showToast(editPath ? added + '\n' + <%- JSON.stringify(t('browse_games.condition_unset')).replace(/</g, '\\u003c') %> : added,
+            editPath ? { link: { label: <%- JSON.stringify(t('browse_games.condition_rate')).replace(/</g, '\\u003c') %>, href: editPath }, durationMs: 9000 } : {});
     })();
 </script>
 

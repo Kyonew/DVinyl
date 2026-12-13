@@ -106,6 +106,7 @@ test('an add started from the list comes back to that very page, without the las
   assert.equal(browseReturnPath('/dvinyl/browse-games?platform=8'), '/dvinyl/browse-games?platform=8');
   assert.equal(browseReturnPath('/browse-games'), '/browse-games');
   assert.equal(browseReturnPath('/browse-games?platform=8&added=Ico&wish=1'), '/browse-games?platform=8');
+  assert.equal(browseReturnPath('/browse-games?platform=8&added=Ico&quick=1'), '/browse-games?platform=8');
 });
 
 test('a wish entered by hand counts by its title, on this console or on none', async () => {
@@ -145,4 +146,17 @@ test('the owned games the list does not show are counted with the same filters, 
   const where = buildInListWhere(b, [1652, 16033, 3166, 1652]);
   assert.match(where, /^where platforms = \(29\) & .*release_region = \(1,8\).* & name ~ \*"rage"\* & id = \(1652,16033,3166\);$/);
   assert.doesNotMatch(where, /id !=/, 'the switches do not hide what is being counted');
+});
+
+test('after a quick add to the collection, the copy just added is found to rate its condition', async () => {
+  const { justAddedEditPath } = await import('../plugins/games/browseRoute');
+  const md = { name: 'Sega Mega Drive/Genesis', abbreviation: 'Genesis/MegaDrive' };
+  const items = [
+    { _id: 'old', title: 'VectorMan', platform: 'Sega Mega Drive/Genesis', added_at: new Date('2026-01-01') },
+    { _id: 'new', title: 'VectorMan', platform: 'Sega Mega Drive/Genesis', added_at: new Date('2026-12-13') },
+    { _id: 'snes', title: 'VectorMan', platform: 'SNES', added_at: new Date('2026-12-14') },
+    { _id: 'wish', title: 'VectorMan', platform: 'Sega Mega Drive/Genesis', in_wishlist: true, added_at: new Date('2026-12-15') }
+  ];
+  assert.equal(justAddedEditPath(items, 'VectorMan', md, '/game'), '/game/edit/new');
+  assert.equal(justAddedEditPath(items, 'Kid Chameleon', md, '/game'), '');
 });
