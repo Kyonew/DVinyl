@@ -5,7 +5,7 @@ import { buildSortTitle, confirmPathFor } from '../../core/helpers';
 import { memberWishesFor } from '../../core/memberWishes';
 import { PluginDefinition } from '../../core/types';
 import { shelfFilter } from '../../utils/visibilityHelper';
-import { browseGames, onPlatform, parseBrowseQuery, platformById, platformsBySlugs, searchPlatforms, PAGE_SIZE } from './igdbBrowse';
+import { browseGames, idsForTitles, onPlatform, parseBrowseQuery, platformById, platformsBySlugs, searchPlatforms, PAGE_SIZE } from './igdbBrowse';
 
 const VIEW = path.join(__dirname, 'views', 'browse.ejs');
 
@@ -36,6 +36,7 @@ export function ownedIndex(items: any[], platform: { name: string; abbreviation?
   const byTitle = new Map<string, any[]>();
   const idsHere = new Set<number>();
   const titlesHere = new Set<string>();
+  const handTitles = new Map<string, string>();
   for (const item of items) {
     if (item.item_kind === 'console' || item.item_kind === 'accessory') continue;
     const id = igdbIdOf(item);
@@ -45,7 +46,10 @@ export function ownedIndex(items: any[], platform: { name: string; abbreviation?
     } else {
       const key = item.sort_title || buildSortTitle(item.title);
       if (key) byTitle.set(key, [...(byTitle.get(key) || []), item]);
-      if (key && onPlatform(item.platform, platform)) titlesHere.add(key);
+      if (key && onPlatform(item.platform, platform)) {
+        titlesHere.add(key);
+        if (!handTitles.has(key)) handTitles.set(key, String(item.title || '').trim());
+      }
     }
   }
 
@@ -68,7 +72,8 @@ export function ownedIndex(items: any[], platform: { name: string; abbreviation?
   };
 
   // Games owned on this console, each counted once: by IGDB id, or by title when entered by hand.
-  return { ownedFor, idsHere: [...idsHere], countHere: idsHere.size + titlesHere.size };
+  // The copies entered by hand have no IGDB id: hiding them takes looking them up by title.
+  return { ownedFor, idsHere: [...idsHere], countHere: idsHere.size + titlesHere.size, titlesHere: [...handTitles.values()].filter(Boolean) };
 }
 
 /**
@@ -85,6 +90,18 @@ export function wishedIds(wishes: any[], platform: { name: string; abbreviation?
     if (id && (anyConsole || onPlatform(wish.platform, platform))) ids.add(id);
   }
   return [...ids];
+}
+
+/** The wishes entered by hand that count for this console, by title, to be looked up on IGDB. */
+export function wishedTitles(wishes: any[], platform: { name: string; abbreviation?: string; alternative_name?: string }): string[] {
+  const titles = new Set<string>();
+  for (const wish of wishes) {
+    if (wish.item_kind === 'console' || wish.item_kind === 'accessory' || igdbIdOf(wish)) continue;
+    const anyConsole = !wish.platform || wish.platform === 'other';
+    const title = String(wish.title || '').trim();
+    if (title && (anyConsole || onPlatform(wish.platform, platform))) titles.add(title);
+  }
+  return [...titles];
 }
 
 /**
@@ -145,7 +162,7 @@ export function browseRoute(plugin: PluginDefinition) {
 
       if (platform) {
         const from = encodeURIComponent(browseReturnPath(req.originalUrl));
-        const { ownedFor, idsHere, countHere } = ownedIndex(items, platform);
+        const { ownedFor, idsHere, countHere, titlesHere } = ownedIndex(items, platform);
         // The collection's own wishlist only, as the owned are its own shelf.
         const wishlist: any[] = collectionId ? await db.items.find(and(
           shelfFilter({
@@ -158,8 +175,18 @@ export function browseRoute(plugin: PluginDefinition) {
           eq('kind', plugin.kind)
         )) : [];
         const wished = wishedIds(wishlist, platform);
-        view.wishedHere = wished.length;
-        const { games, total } = await browseGames(browse, idsHere, wished);
+        const wishedByTitle = wishedTitles(wishlist, platform);
+        view.wishedHere = wished.length + wishedByTitle.length;
+        // What was entered by hand is found on IGDB by title, only when its switch is on.
+        // A failed lookup leaves those games in the list rather than the page broken.
+        const byTitle = async (on: boolean, titles: string[]) => on && titles.length > 0
+          ? idsForTitles(platform.id, titles).catch(() => [] as number[])
+          : [];
+        const [ownedByTitle, wishedFound] = await Promise.all([
+          byTitle(browse.hideOwned, titlesHere),
+          byTitle(browse.hideWished, wishedByTitle)
+        ]);
+        const { games, total } = await browseGames(browse, [...idsHere, ...ownedByTitle], [...wished, ...wishedFound]);
         const wishes = await memberWishesFor(plugin, req.user?._id, games);
         games.forEach((game: any, index: number) => {
           game.owned = ownedFor(game);

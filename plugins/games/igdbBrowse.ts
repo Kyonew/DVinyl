@@ -1,5 +1,6 @@
 import { igdbRequest } from './igdbHelper';
 import { IGDBProvider } from './igdb';
+import { buildSortTitle } from '../../core/helpers';
 
 /**
  * Browsing one platform's games on IGDB, a page at a time: what the "browse a console"
@@ -65,6 +66,36 @@ export function parseBrowseQuery(query: Record<string, unknown>): BrowseQuery {
 
 // A string inside an APICalypse query: quotes and backslashes escaped, nothing else read.
 const quoted = (value: string) => `"${value.replace(/[\\"]/g, '\\$&')}"`;
+
+/**
+ * The IGDB games of one platform whose name holds one of these titles, as typed or as its
+ * sort title: the copies entered by hand have no IGDB id to leave out, so they are found by
+ * name, then kept by idsMatchingTitles() only when the title is the very same.
+ */
+export function buildTitleLookup(platform: number, titles: string[]): string {
+  const names = [...new Set(titles.flatMap(title => [title.trim(), buildSortTitle(title)]))].filter(Boolean);
+  return `fields name; where platforms = (${Number(platform)}) & (${names.map(name => `name ~ *${quoted(name)}*`).join(' | ')}); limit 500;`;
+}
+
+/** The ids of the games found whose title reads as one of these, as the "Owned" badge reads it. */
+export function idsMatchingTitles(found: { id: unknown; name?: string }[], titles: string[]): number[] {
+  const keys = new Set(titles.map(title => buildSortTitle(title)).filter(Boolean));
+  return found
+    .filter(game => keys.has(buildSortTitle(game.name)))
+    .map(game => parseInt(String(game.id), 10))
+    .filter(id => Number.isInteger(id) && id > 0);
+}
+
+/** The IGDB ids of these titles on this platform, a few titles per request. */
+export async function idsForTitles(platform: number, titles: string[]): Promise<number[]> {
+  const ids = new Set<number>();
+  for (let i = 0; i < titles.length; i += 20) {
+    const chunk = titles.slice(i, i + 20);
+    const found = await igdbRequest('games', buildTitleLookup(platform, chunk));
+    for (const id of idsMatchingTitles(Array.isArray(found) ? found : [], chunk)) ids.add(id);
+  }
+  return [...ids];
+}
 
 /** The where clause of a browse. Every value in it is a number checked above or a quoted string. */
 export function buildGamesWhere(b: BrowseQuery, ownedIds: number[], wishedIds: number[] = []): string {

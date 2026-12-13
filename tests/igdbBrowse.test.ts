@@ -81,7 +81,7 @@ test('a copy is on the platform whatever name it was filed under', () => {
 test('the shelf is sorted out for the console browsed: copies here, and the other consoles a game is on', async () => {
   const { ownedIndex } = await import('../plugins/games/browseRoute');
   const ps2 = { name: 'PlayStation 2', abbreviation: 'PS2' };
-  const { ownedFor, idsHere, countHere } = ownedIndex([
+  const { ownedFor, idsHere, countHere, titlesHere } = ownedIndex([
     { title: 'Final Fantasy X', source: 'igdb', source_id: '1234', platform: 'PlayStation 2', quantity: 2 },
     { title: 'Final Fantasy X', igdb_id: 1234, platform: 'PS3' },
     { title: 'Okami', source: 'igdb', source_id: '77', platform: 'Wii' },
@@ -90,6 +90,7 @@ test('the shelf is sorted out for the console browsed: copies here, and the othe
   ], ps2);
   assert.deepEqual(idsHere, [1234], 'only what is on this console is left out when hiding the owned');
   assert.equal(countHere, 2, 'Final Fantasy X and Ico, the copy entered by hand counted by its title');
+  assert.deepEqual(titlesHere, ['Ico'], 'the copy entered by hand, to be found on IGDB by its title when hiding the owned');
   assert.deepEqual(ownedFor({ id: '1234', title: 'Final Fantasy X' }), { here: 2, exact: true, elsewhere: ['PS3'] });
   assert.deepEqual(ownedFor({ id: '77', title: 'Okami' }), { here: 0, exact: false, elsewhere: ['Wii'] });
   assert.deepEqual(ownedFor({ id: '5', title: 'ICO' }), { here: 1, exact: false, elsewhere: [] }, 'entered by hand: by title');
@@ -105,4 +106,35 @@ test('an add started from the list comes back to that very page, without the las
   assert.equal(browseReturnPath('/dvinyl/browse-games?platform=8'), '/dvinyl/browse-games?platform=8');
   assert.equal(browseReturnPath('/browse-games'), '/browse-games');
   assert.equal(browseReturnPath('/browse-games?platform=8&added=Ico&wish=1'), '/browse-games?platform=8');
+});
+
+test('a wish entered by hand counts by its title, on this console or on none', async () => {
+  const { wishedTitles } = await import('../plugins/games/browseRoute');
+  const ps2 = { name: 'PlayStation 2', abbreviation: 'PS2' };
+  assert.deepEqual(wishedTitles([
+    { title: 'Kuon', platform: 'PS2' },
+    { title: 'Rule of Rose' },
+    { title: 'Okami', source: 'igdb', source_id: '77', platform: 'PS2' },
+    { title: 'Bayonetta', platform: 'PS3' },
+    { title: 'PS2 Slim', item_kind: 'console', platform: 'PS2' }
+  ], ps2), ['Kuon', 'Rule of Rose']);
+});
+
+test('the games entered by hand are looked up on IGDB by title, on the console browsed', async () => {
+  const { buildTitleLookup, idsMatchingTitles } = await import('../plugins/games/igdbBrowse');
+  assert.equal(
+    buildTitleLookup(29, ['Vectorman', 'The Lion King', 'Say "hi"']),
+    'fields name; where platforms = (29) & (name ~ *"Vectorman"* | name ~ *"vectorman"* | name ~ *"The Lion King"* | name ~ *"lion king"* | name ~ *"Say \\"hi\\""* | name ~ *"say \\"hi\\""*); limit 500;'
+  );
+  assert.deepEqual(
+    idsMatchingTitles([
+      { id: 1, name: 'Vectorman' },
+      { id: 2, name: 'Vectorman 2' },
+      { id: 3, name: 'Lion King, The' },
+      { id: 4, name: 'The Lion King' },
+      { id: 5, name: 'ALTERED BEAST' }
+    ], ['Vectorman', 'The Lion King', 'Altered Beast']),
+    [1, 4, 5],
+    'the same title as the "Owned" badge reads, not a sequel that starts the same'
+  );
 });
