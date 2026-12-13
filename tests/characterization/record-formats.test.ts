@@ -60,4 +60,29 @@ describe('record sizes, speeds and release types, and saved views', { skip: !bac
     assert.equal(reply.status, 200);
     assert.equal((await exportInstance(admin)).settings[0].savedFilters.length, 0);
   });
+
+  it('puts a saved view in the navbar, and takes it out when the view goes', async () => {
+    let reply = await admin.postJson('/collection/saved-filters', { name: '<b>Singles</b>', query: 'type=music&nf_speed=45+RPM' });
+    const id = reply.json().filter.id;
+
+    const studio = (await admin.get('/admin/personnalisation')).text;
+    assert.match(studio, new RegExp(`value="view_${id}"`), 'the studio offers the view as a shortcut');
+    assert.match(studio, /&lt;b&gt;Singles&lt;\/b&gt;/, 'under its name, escaped');
+
+    reply = await admin.postForm('/admin/personnalisation/save', {
+      navbarShortcuts: ['global_home', `view_${id}`], statsWidgets: 'total', aspectRatioClass: 'aspect-square', fastAdd: ''
+    });
+    assert.equal(reply.status, 302);
+
+    // Shown with the filters in another order and a page number: still the view's page.
+    const shown = (await admin.get('/collection?page=1&nf_speed=45%20RPM&type=music')).text;
+    assert.match(shown, /href="\/collection\?nf_speed=45\+RPM&amp;type=music"\s+aria-current="page"/);
+    assert.doesNotMatch(shown, /<b>Singles<\/b>/);
+    // Any other page of the type is not that view.
+    assert.doesNotMatch((await admin.get('/collection?type=music')).text, /href="\/collection\?nf_speed=45\+RPM&amp;type=music"\s+aria-current/);
+
+    reply = await admin.postJson(`/collection/saved-filters/${id}/delete`, {});
+    assert.equal(reply.status, 200);
+    assert.deepEqual((await exportInstance(admin)).settings[0].navbarShortcuts, ['global_home']);
+  });
 });
