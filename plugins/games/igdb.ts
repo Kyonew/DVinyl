@@ -4,7 +4,7 @@ import { igdbRequest } from './igdbHelper';
 export class IGDBProvider implements SearchProvider {
   name = 'IGDB';
 
-  private formatIGDBResult(game: any): any {
+  formatIGDBResult(game: any): any {
     if (!game || !game.id) return null;
 
     let cover = '/ressources/logo.png';
