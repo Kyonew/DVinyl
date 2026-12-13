@@ -160,6 +160,10 @@
                             handler for a collection add only: "add to wishlist" is a
                             deliberate detour and lands on the wishlist, as it always has. %>
                         <input type="hidden" name="after_add" value="<%= locals.listReturn || (baseUrl + '/add-' + plugin.id) %>">
+                        <% if (locals.listReturn) { %>
+                            <%# From a console's list, "add to wishlist" goes back to it as well. %>
+                            <input type="hidden" name="wish_return" value="<%= listReturn %>">
+                        <% } %>
                     <% } %>
                     <%
                     // Everything the API provided must reach the save handler, even without a visible input:

@@ -81,6 +81,7 @@ export function browseReturnPath(originalUrl: string): string {
   const params = new URLSearchParams(query || '');
   params.delete('added');
   params.delete('qty');
+  params.delete('wish');
   const rest = params.toString();
   return rest ? `${base}?${rest}` : base;
 }
@@ -108,6 +109,7 @@ export function browseRoute(plugin: PluginDefinition) {
       // What the add this page was returned to saved, as on the add page.
       addedTitle: typeof req.query.added === 'string' ? req.query.added : '',
       addedQuantity: parseInt(String(req.query.qty || ''), 10) || 0,
+      addedToWishlist: req.query.wish === '1',
       error: ''
     };
 

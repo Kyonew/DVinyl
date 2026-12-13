@@ -157,7 +157,9 @@
 
 <%- include('../../../views/partials/toast') %>
 <%
-    const addedMessage = !locals.addedTitle ? '' : (locals.addedQuantity > 1
+    const addedMessage = !locals.addedTitle ? '' : locals.addedToWishlist
+        ? t('browse_games.added_wish', { title: addedTitle, interpolation: { escapeValue: false } })
+        : (locals.addedQuantity > 1
         ? t('add.added_again', { title: addedTitle, quantity: addedQuantity, interpolation: { escapeValue: false } })
         : t('add.added', { title: addedTitle, interpolation: { escapeValue: false } }));
 %>
@@ -173,6 +175,7 @@
             const url = new URL(location.href);
             url.searchParams.delete('added');
             url.searchParams.delete('qty');
+            url.searchParams.delete('wish');
             return url.pathname + url.search;
         };
         document.addEventListener('click', (event) => {

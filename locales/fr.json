@@ -2810,6 +2810,7 @@
     "sort_az": "A → Z",
     "sort_date": "Plus récents",
     "hide_owned": "Masquer ceux que je possède",
+    "added_wish": "« {{title}} » ajouté à la liste de souhaits.",
     "owned_count_one": "{{count}} possédé",
     "owned_count_other": "{{count}} possédés",
     "total_count_one": "{{count}} jeu",

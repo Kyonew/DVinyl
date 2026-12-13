@@ -83,4 +83,5 @@ test('an add started from the list comes back to that very page, without the las
   );
   assert.equal(browseReturnPath('/dvinyl/browse-games?platform=8'), '/dvinyl/browse-games?platform=8');
   assert.equal(browseReturnPath('/browse-games'), '/browse-games');
+  assert.equal(browseReturnPath('/browse-games?platform=8&added=Ico&wish=1'), '/browse-games?platform=8');
 });

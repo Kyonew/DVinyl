@@ -49,11 +49,12 @@ import { trackImport } from '../importJobs';
  * `qty` rides along only when the add landed on an item already there, which while working
  * through a stack is the thing worth noticing.
  */
-function withAddedNotice(path: string, title: string, mergedQuantity: number | null): string {
+function withAddedNotice(path: string, title: string, mergedQuantity: number | null, toWishlist = false): string {
   const [base, existingQuery] = path.split('?');
   const params = new URLSearchParams(existingQuery || '');
   params.set('added', title || '');
   if (mergedQuantity && mergedQuantity > 1) params.set('qty', String(mergedQuantity));
+  if (toWishlist) params.set('wish', '1');
   return `${base}?${params.toString()}`;
 }
 
@@ -661,6 +662,9 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
       // by a form, and left out of the wishlist and edit cases, which have their own
       // destination and did not come from a scan.
       const afterAdd = safeReturnPath(req.body.after_add, req.get('host'));
+      // Scan mode from a console's list: a wish goes back to that list too, like an add,
+      // and not to the wishlist. Only the confirm page opened from the list sends it.
+      const wishReturn = safeReturnPath(req.body.wish_return, req.get('host'));
       const isBarcodeLocked = barcode_locked === 'on' || barcode_locked === 'true' || barcode_locked === true;
 
       const { genres: parsedGenres, styles: parsedStyles } = parseGenresAndStyles(genres, styles);
@@ -837,7 +841,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           }
           if (isWishlist) {
             void noticeWish({ collection: res.locals.activeCollection, actor: req.user, item: { title: updateData.title, cover_image: updateData.cover_image }, itemPath: plugin.routePrefix });
-            return res.redirect('/wishlist');
+            return res.redirect(wishReturn ? withAddedNotice(wishReturn, updateData.title, null, true) : '/wishlist');
           }
           return res.redirect(afterAdd
             ? withAddedNotice(afterAdd, updateData.title, null)
@@ -1041,7 +1045,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         const nextPath = await nextEditPath(req.body.next_id, res);
         res.redirect(`${nextPath || `${plugin.routePrefix}/${existingItem._id}`}${origin}`);
       } else if (isWishlist) {
-        res.redirect('/wishlist');
+        res.redirect(wishReturn ? withAddedNotice(wishReturn, updateData.title, null, true) : '/wishlist');
       } else if (afterAdd) {
         // Scan mode: back to the add page, which is where the next item is going in, with
         // what just landed named in the query string since this page shows no list.
