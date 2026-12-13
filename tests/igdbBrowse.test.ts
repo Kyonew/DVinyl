@@ -138,3 +138,11 @@ test('the games entered by hand are looked up on IGDB by title, on the console b
     'the same title as the "Owned" badge reads, not a sequel that starts the same'
   );
 });
+
+test('the owned games the list does not show are counted with the same filters, switches aside', async () => {
+  const { buildInListWhere } = await import('../plugins/games/igdbBrowse');
+  const b = { ...parseBrowseQuery({ platform: '29', region: 'eu', q: 'rage' }), hideOwned: true, hideWished: true };
+  const where = buildInListWhere(b, [1652, 16033, 3166, 1652]);
+  assert.match(where, /^where platforms = \(29\) & .*release_region = \(1,8\).* & name ~ \*"rage"\* & id = \(1652,16033,3166\);$/);
+  assert.doesNotMatch(where, /id !=/, 'the switches do not hide what is being counted');
+});

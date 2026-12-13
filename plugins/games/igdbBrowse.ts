@@ -86,6 +86,23 @@ export function idsMatchingTitles(found: { id: unknown; name?: string }[], title
     .filter(id => Number.isInteger(id) && id > 0);
 }
 
+/**
+ * Which of these games the list shows, its filters kept and its switches aside: the owned
+ * games it leaves out by IGDB's own data (no release known in the region, say) are told
+ * apart from those it shows.
+ */
+export function buildInListWhere(b: BrowseQuery, ids: number[]): string {
+  const clean = [...new Set(ids)].filter(id => Number.isInteger(id) && id > 0);
+  return buildGamesWhere({ ...b, hideOwned: false, hideWished: false }, [], []).replace(/;$/, ` & id = (${clean.join(',')});`);
+}
+
+/** How many of these games the list shows, null when IGDB could not say. */
+export async function countInList(b: BrowseQuery, ids: number[]): Promise<number | null> {
+  if (!b.platform || ids.length === 0) return 0;
+  const found = await igdbRequest('games/count', buildInListWhere(b, ids));
+  return typeof found?.count === 'number' ? found.count : null;
+}
+
 /** The IGDB ids of these titles on this platform, a few titles per request. */
 export async function idsForTitles(platform: number, titles: string[]): Promise<number[]> {
   const ids = new Set<number>();

@@ -5,7 +5,7 @@ import { buildSortTitle, confirmPathFor } from '../../core/helpers';
 import { memberWishesFor } from '../../core/memberWishes';
 import { PluginDefinition } from '../../core/types';
 import { shelfFilter } from '../../utils/visibilityHelper';
-import { browseGames, idsForTitles, onPlatform, parseBrowseQuery, platformById, platformsBySlugs, searchPlatforms, PAGE_SIZE } from './igdbBrowse';
+import { browseGames, countInList, idsForTitles, onPlatform, parseBrowseQuery, platformById, platformsBySlugs, searchPlatforms, PAGE_SIZE } from './igdbBrowse';
 
 const VIEW = path.join(__dirname, 'views', 'browse.ejs');
 
@@ -137,7 +137,7 @@ export function browseRoute(plugin: PluginDefinition) {
 
     const view: Record<string, any> = {
       plugin, browse, pageSize: PAGE_SIZE, currentType: `add-${plugin.id}`,
-      consoles: [], platformResults: [], platform: null, games: [], total: 0, ownedHere: 0, wishedHere: 0,
+      consoles: [], platformResults: [], platform: null, games: [], total: 0, ownedHere: 0, ownedOutside: 0, wishedHere: 0,
       platformQuery: typeof req.query.pq === 'string' ? req.query.pq.trim().slice(0, 60) : '',
       // What the add this page was returned to saved, as on the add page.
       addedTitle: typeof req.query.added === 'string' ? req.query.added : '',
@@ -186,7 +186,13 @@ export function browseRoute(plugin: PluginDefinition) {
           byTitle(browse.hideOwned, titlesHere),
           byTitle(browse.hideWished, wishedByTitle)
         ]);
-        const { games, total } = await browseGames(browse, [...idsHere, ...ownedByTitle], [...wished, ...wishedFound]);
+        // The owned games IGDB does not put in this list (no release known in the region,
+        // a title filter...), so the counter does not promise more than the list can hide.
+        const [{ games, total }, ownedInList] = await Promise.all([
+          browseGames(browse, [...idsHere, ...ownedByTitle], [...wished, ...wishedFound]),
+          countInList(browse, idsHere).catch(() => null)
+        ]);
+        view.ownedOutside = ownedInList === null ? 0 : Math.max(0, idsHere.length - ownedInList);
         const wishes = await memberWishesFor(plugin, req.user?._id, games);
         games.forEach((game: any, index: number) => {
           game.owned = ownedFor(game);

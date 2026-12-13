@@ -99,7 +99,7 @@
 
         <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
             <p class="text-sm font-bold">
-                <span class="text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-circle-check"></i> <%= t('browse_games.owned_count', { count: ownedHere }) %></span>
+                <span class="text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-circle-check"></i> <%= t('browse_games.owned_count', { count: ownedHere }) %><% if (locals.ownedOutside > 0) { %><span class="opacity-70 font-normal" title="<%= t('browse_games.owned_outside_hint') %>">, <%= t('browse_games.owned_outside', { count: ownedOutside }) %></span><% } %></span>
                 <% if (locals.wishedHere > 0) { %>
                     <span class="text-pink-600 dark:text-pink-400"> · <i class="fa-solid fa-heart"></i> <%= t('browse_games.wished_count', { count: wishedHere }) %></span>
                 <% } %>
