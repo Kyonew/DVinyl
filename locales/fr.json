@@ -2811,6 +2811,8 @@
     "sort_date": "Plus récents",
     "hide_owned": "Masquer les possédés",
     "hide_wished": "Masquer les souhaités",
+    "hide_owned_short": "Sans possédés",
+    "hide_wished_short": "Sans souhaités",
     "added_wish": "« {{title}} » ajouté à la liste de souhaits.",
     "owned_count_one": "{{count}} possédé",
     "owned_count_other": "{{count}} possédés",
