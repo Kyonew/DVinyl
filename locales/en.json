@@ -2770,6 +2770,9 @@
     "badge_member": "Wished by {{member}}",
     "badge_self": "On your wishlist"
   },
+  "owned": {
+    "badge": "Owned ×{{count}}"
+  },
   "release_types": {
     "single": "Single",
     "maxi_single": "Maxi-single",

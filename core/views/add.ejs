@@ -208,6 +208,15 @@
                                 often several results that only this tells apart. %>
                             <p class="opacity-40 text-[10px] mb-2 transition-colors line-clamp-1"><%= [item.country || item.platforms_text, item.year].filter(Boolean).join(' • ') %></p>
 
+                            <%# Already in the collection being added to: how many copies, and
+                                which ones in the tooltip. Faded when only the title matches. %>
+                            <% if (item.owned) { %>
+                                <div class="flex items-center gap-1 mb-1 text-[10px] font-bold <%= item.owned.exact ? 'text-emerald-600 dark:text-emerald-400' : 'text-emerald-600/70 dark:text-emerald-400/70' %>" title="<%= item.owned.copies.map(c => (c.label || item.title) + (c.quantity > 1 ? ' ×' + c.quantity : '')).join('\n') %>">
+                                    <i class="fa-<%= item.owned.exact ? 'solid' : 'regular' %> fa-circle-check text-[9px]"></i>
+                                    <span class="truncate"><%= t('owned.badge', { count: item.owned.total }) %></span>
+                                </div>
+                            <% } %>
+
                             <%# Someone in the reader's collections wishes for it. The first wish
                                 is named, the rest counted; all of them in the tooltip. %>
                             <% if (item.memberWishes && item.memberWishes.length > 0) {

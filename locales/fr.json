@@ -2770,6 +2770,9 @@
     "badge_member": "Souhaité par {{member}}",
     "badge_self": "Dans vos souhaits"
   },
+  "owned": {
+    "badge": "Possédé ×{{count}}"
+  },
   "release_types": {
     "single": "Single",
     "maxi_single": "Maxi-single",

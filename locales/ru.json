@@ -2792,6 +2792,9 @@
     "badge_member": "Хочет {{member}}",
     "badge_self": "В желаемом"
   },
+  "owned": {
+    "badge": "В коллекции ×{{count}}"
+  },
   "release_types": {
     "single": "Сингл",
     "maxi_single": "Макси-сингл",
