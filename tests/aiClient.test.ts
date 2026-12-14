@@ -95,6 +95,41 @@ test('an aggregator\'s generic error carries the upstream reason, whatever shape
   }
 });
 
+// Reported in #273: Anthropic answers 400 "`temperature` is deprecated for this model" for
+// claude-sonnet-5-5, which made "Test connection" fail.
+test('retries once without temperature when the provider rejects it', async () => {
+  const sentBodies: any[] = [];
+  stubFetch((_url, init) => {
+    const sent = JSON.parse(init.body);
+    sentBodies.push(sent);
+    if ('temperature' in sent) {
+      return { status: 400, body: { error: { type: 'invalid_request_error', message: '`temperature` is deprecated for this model.' } } };
+    }
+    return { body: { choices: [{ message: { content: 'ok' } }], model: 'claude-sonnet-5-5' } };
+  });
+
+  const result = await aiChat(config, [{ role: 'user', content: 'hi' }]);
+
+  assert.equal(result.text, 'ok');
+  assert.equal(sentBodies.length, 2);
+  assert.equal(sentBodies[0].temperature, 0.2);
+  assert.equal('temperature' in sentBodies[1], false);
+  assert.equal(sentBodies[1].max_tokens, 4096);
+});
+
+test('does not retry a 400 that is not about temperature', async () => {
+  let calls = 0;
+  stubFetch(() => {
+    calls++;
+    return { status: 400, body: { error: { message: 'model not found' } } };
+  });
+  await assert.rejects(
+    () => aiChat(config, [{ role: 'user', content: 'hi' }]),
+    (err: AiError) => { assert.equal(err.status, 400); assert.match(err.message, /model not found/); return true; }
+  );
+  assert.equal(calls, 1);
+});
+
 test('returns an empty string when the provider sends no choices', async () => {
   stubFetch(() => ({ body: { choices: [] } }));
   const result = await aiChat(config, [{ role: 'user', content: 'hi' }]);

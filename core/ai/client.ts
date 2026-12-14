@@ -76,30 +76,45 @@ export async function aiChat(
   // A local endpoint (Ollama, LM Studio) takes no key, and some reject the header outright.
   if (config.apiKey) headers['Authorization'] = `Bearer ${config.apiKey}`;
 
-  const body = {
-    model: options.model || config.model,
+  const model = options.model || config.model;
+  const body: Record<string, unknown> = {
+    model,
     messages,
     temperature: options.temperature ?? DEFAULT_TEMPERATURE,
     max_tokens: options.maxTokens ?? 4096
   };
 
-  let response: Response;
-  try {
-    response = await fetch(`${config.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS)
-    });
-  } catch (err: any) {
-    throw new AiError(err?.name === 'TimeoutError' ? 'AI request timed out' : `AI request failed: ${err?.message || err}`);
-  }
+  const post = async (requestBody: Record<string, unknown>): Promise<{ response: Response; payload: any }> => {
+    let response: Response;
+    try {
+      response = await fetch(`${config.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS)
+      });
+    } catch (err: any) {
+      throw new AiError(err?.name === 'TimeoutError' ? 'AI request timed out' : `AI request failed: ${err?.message || err}`);
+    }
 
-  let payload: any = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
+    let payload: any = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+    return { response, payload };
+  };
+
+  let { response, payload } = await post(body);
+
+  // Newer Claude models and OpenAI reasoning models refuse `temperature` with a 400
+  // ("`temperature` is deprecated for this model"); one retry without it keeps older
+  // models on the low default. Matching the message rather than a model-name list
+  // avoids a list that goes stale with every release.
+  if (response.status === 400 && /temperature/i.test(providerMessage(payload, response.status))) {
+    const { temperature: _rejected, ...withoutTemperature } = body;
+    ({ response, payload } = await post(withoutTemperature));
   }
 
   if (!response.ok) {
@@ -111,7 +126,7 @@ export async function aiChat(
   const refusal = choice?.message?.refusal;
   return {
     text: typeof content === 'string' ? content : '',
-    model: typeof payload?.model === 'string' ? payload.model : body.model,
+    model: typeof payload?.model === 'string' ? payload.model : model,
     finishReason: typeof choice?.finish_reason === 'string' ? choice.finish_reason : '',
     refusal: typeof refusal === 'string' ? refusal : ''
   };
