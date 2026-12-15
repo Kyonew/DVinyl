@@ -47,10 +47,12 @@ export const LANGUAGE_NAMES: Record<SupportedLanguage, string> = {
  * labelled by currencyLabel, in the reader's language.
  */
 // The currencies Discogs prices records in (its curr_abbr), so a music estimate always
-// comes back in the one picked. The card sources only answer in US dollars or euros: an
-// amount in any other currency is left out of a total rather than converted or mislabeled.
-// Not the ruble, which Discogs refuses.
-export const SUPPORTED_CURRENCIES = ['EUR', 'USD', 'GBP', 'AUD', 'BRL', 'CAD', 'CHF', 'JPY', 'MXN', 'NZD', 'SEK', 'ZAR'] as const;
+// comes back in the one picked, and the ruble. Discogs refuses curr_abbr=RUB, so a reader on
+// it gets no music estimate at all; an amount in any other currency is left out of a total
+// rather than converted or mislabeled, and the page says how many items were skipped. The
+// card sources only answer in US dollars or euros, which is why those cards are the ones a
+// ruble reader usually sees counted there.
+export const SUPPORTED_CURRENCIES = ['EUR', 'USD', 'GBP', 'AUD', 'BRL', 'CAD', 'CHF', 'JPY', 'MXN', 'NZD', 'SEK', 'ZAR', 'RUB'] as const;
 
 /** A currency as the reader's language names it, with its symbol: "Australian Dollar (A$)". */
 export function currencyLabel(code: string, language: string): string {
