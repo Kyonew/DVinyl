@@ -163,7 +163,8 @@ async function sendOnce(url: string, headers: Record<string, string>, body: stri
  * sentence to the admin is the difference between a fixable problem and a mystery.
  *
  * A request the provider turns away as busy is sent again, up to config.retries times,
- * waiting a little longer each time. The timeout covers the whole call: a reverse proxy in
+ * waiting a little longer each time. One refused over its temperature is sent once more
+ * without it, whatever the retry count. The timeout covers the whole call: a reverse proxy in
  * front of DVinyl cuts the page on its own clock, so retries only use what is left of it.
  */
 export async function aiChat(
@@ -176,20 +177,27 @@ export async function aiChat(
   if (config.apiKey) headers['Authorization'] = `Bearer ${config.apiKey}`;
 
   const model = options.model || config.model;
-  const body = chatRequestBody(config, model, messages, options);
-
-  const json = JSON.stringify(body);
+  let body: Record<string, unknown> = chatRequestBody(config, model, messages, options);
   const url = `${config.baseUrl}/chat/completions`;
   const deadline = Date.now() + (options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const wanted = Number(options.retries ?? config.retries ?? 0);
   const retries = Number.isFinite(wanted) ? Math.min(MAX_AI_RETRIES, Math.max(0, Math.floor(wanted))) : 0;
 
   let payload: any;
-  for (let attempt = 0; ; attempt++) {
-    const outcome = await sendOnce(url, headers, json, Math.max(1, deadline - Date.now()));
+  let attempt = 0;
+  while (true) {
+    const outcome = await sendOnce(url, headers, JSON.stringify(body), Math.max(1, deadline - Date.now()));
     if (outcome.ok) {
       payload = outcome.payload;
       break;
+    }
+    // chatRequestBody only knows the models it names on their own provider. The same ones
+    // behind an aggregator or a custom endpoint, and any later one, say so themselves.
+    const refusesTemperature = outcome.error.status === 400 && /temperature/i.test(outcome.error.message);
+    if ('temperature' in body && refusesTemperature && deadline - Date.now() >= MIN_ATTEMPT_MS) {
+      const { temperature: _refused, ...rest } = body;
+      body = rest;
+      continue;
     }
     // A provider that asks for a longer wait than we would ever give would only turn an
     // earlier retry away again, so its answer stands.
@@ -199,6 +207,7 @@ export async function aiChat(
     }
     console.warn(`[AI] ${model} busy (HTTP ${outcome.error.status}), retry ${attempt + 1}/${retries} in ${delay} ms.`);
     await new Promise(resolve => setTimeout(resolve, delay));
+    attempt++;
   }
 
   const choice = payload?.choices?.[0];
