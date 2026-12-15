@@ -32,7 +32,7 @@ describe('record sizes, speeds and release types, and saved views', { skip: !bac
     assert.equal(single.variant_color, 'Blue', 'format words leave the edition line');
     assert.match(single.format_type, /45 RPM/);
     const lp = itemByTitle(dump, 'Long Player');
-    assert.deepEqual([lp.disc_size, lp.release_type, lp.disc_count], [undefined, 'LP', 2]);
+    assert.deepEqual([lp.disc_size, lp.release_type, lp.disc_count], ['12"', 'LP', 2]);
     assert.equal(itemByTitle(dump, 'Chosen').disc_size, '10"', 'a value already set is left alone');
   });
 
