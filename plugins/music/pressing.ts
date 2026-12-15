@@ -49,6 +49,17 @@ const unique = (values: string[]) => [...new Set(values.map(v => v.trim()).filte
 export const cleanName = (name: unknown) => String(name ?? '').replace(/\s*\(\d+\)$/, '').trim();
 
 /**
+ * The same for a line naming several artists, where each one may carry its number:
+ * "Nirvana (2), Beck (3)", or "Nirvana (2) & Beck" in a search result. Three digits at
+ * most, so a year in brackets stays.
+ */
+export const cleanArtists = (names: unknown) => String(names ?? '').replace(/\s+\(\d{1,3}\)(?=[\s,]|$)/g, '').trim();
+
+/** The artists of a Discogs release, as one line. */
+export const artistsOf = (release: any): string =>
+  (Array.isArray(release?.artists) ? release.artists : []).map((a: any) => cleanName(a?.name)).filter(Boolean).join(', ');
+
+/**
  * Reads a Discogs release (the full one, from /releases/:id). The side a runout belongs
  * to is in the identifier's description ("Side A", "Runout side B, variant 1"); what is
  * left of that description is kept as a note rather than lost.

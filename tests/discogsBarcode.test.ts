@@ -98,4 +98,25 @@ describe('Discogs barcode search', () => {
       assert.equal(asDigital.media_type, 'vinyl');
     }, both);
   });
+
+  it('shows an artist without the number Discogs gives homonyms, in the results and on the release', async () => {
+    const release = { ...RELEASE, artists: [{ name: 'Nirvana (2)' }], title: 'Local Anaesthetic' };
+    await withDiscogs(async () => {
+      const details: any = await new DiscogsProvider().getDetails('1', { type: 'vinyl' });
+      assert.equal(details.artist, 'Nirvana');
+      assert.equal(details.creator, 'Nirvana');
+    }, release);
+
+    const original = SEARCH.results[0]!.title;
+    SEARCH.results[0]!.title = 'Nirvana (2) - Local Anaesthetic (2)';
+    try {
+      await withDiscogs(async () => {
+        const [hit]: any[] = await new DiscogsProvider().search('nirvana', { type: 'vinyl' } as any);
+        assert.equal(hit.artist, 'Nirvana');
+        assert.equal(hit.title, 'Local Anaesthetic (2)', 'a title keeps its own brackets');
+      });
+    } finally {
+      SEARCH.results[0]!.title = original;
+    }
+  });
 });

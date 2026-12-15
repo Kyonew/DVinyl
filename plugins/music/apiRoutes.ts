@@ -2,6 +2,7 @@ import { PluginApiRoute } from '../../core/types';
 import { db } from '../../core/db';
 import { and, asc, eq, idOf, isId, missing, ne, or } from '../../core/db/query';
 import { editStamp } from '../../core/helpers';
+import { cleanArtists } from './pressing';
 
 const fetchJson = async (url: string, options?: RequestInit): Promise<any> => {
   const response = await fetch(url, options);
@@ -345,8 +346,8 @@ async function getTrackLyrics(req: any, res: any) {
       return res.json({ success: true, lyrics: track.lyrics, cached: true });
     }
 
-    // Discogs disambiguates homonym artists with a trailing "(2)"; lyrics.ovh won't know it
-    const artist = String(item.artist || '').replace(/\s*\(\d+\)\s*$/, '').trim();
+    // A name typed or imported with the number Discogs gives homonyms: lyrics.ovh won't know it.
+    const artist = cleanArtists(item.artist);
     const title = String(track.title || '').trim();
     if (!artist || !title) return res.json({ success: false, error: 'not_found' });
 

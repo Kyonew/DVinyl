@@ -1089,11 +1089,11 @@ const importCollectionBackup = async (req: any, res: any) => {
         // Collection restores do not run the whole boot migration. Apply the same
         // custom-field identity upgrade explicitly before the restored data is used.
         await upgradeRestoredExtraFields({ collectionId: activeCollectionId });
+        // Nor the plugins' own item upgrades, which an older dump needs as much.
+        await migratePluginItems();
         // The items were filed with the articles the collection ignored before its
         // settings came back with the dump, which may name others.
         await reconcileSortTitles(activeCollectionId);
-        // Nor the plugins' own item upgrades, which an older dump needs as much.
-        await migratePluginItems();
 
         try {
             await deleteUnusedManagedItemImages(replacedImagePaths);

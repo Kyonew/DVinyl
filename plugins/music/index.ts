@@ -2,7 +2,7 @@ import { PluginDefinition } from '../../core/types';
 import { sourceFromProvider, imageSourceFrom } from '../../core/sources';
 import { DiscogsProvider } from './discogs';
 import { STANDARD_FORMAT_TERMS } from './constants';
-import { cleanName, pressingFromDiscogs } from './pressing';
+import { cleanArtists, cleanName, pressingFromDiscogs } from './pressing';
 import { DISC_SIZES, RELEASE_TYPES, SPEEDS, mediaOfFormat, otherMediaFromDiscogs, physicalForMedium, physicalFrom, physicalFromDiscogs, wordsOf } from './formatDetails';
 import { musicImporters } from './importers';
 import { musicApiRoutes, discogsGalleryImages } from './apiRoutes';
@@ -702,12 +702,13 @@ export const musicPlugin: PluginDefinition = {
   // Items from before the size, speed and release type were kept get them from the
   // format and edition lines they already store. Only fields never set are filled, so a
   // value the owner cleared stays cleared. A vinyl LP that names no size or speed is
-  // 12" at 33 ⅓, as Discogs' rules have it (see physicalFrom). A label still carrying the number Discogs gives
-  // homonyms ("ADA (6)") loses it, as new ones do. A field the owner rewrote by hand
+  // 12" at 33 ⅓, as Discogs' rules have it (see physicalFrom). A label or an artist still
+  // carrying the number Discogs gives homonyms ("ADA (6)") loses it, as new ones do; the
+  // artist only on a record that came from Discogs. A field the owner rewrote by hand
   // (core/keptFields.ts) is left exactly as they wrote it.
   async migrateItems(): Promise<number> {
     const items = await db.items.find(eq('kind', 'Music'), {
-      fields: ['media_type', 'format_type', 'variant_color', 'disc_size', 'speed', 'release_type', 'disc_count', 'label', 'kept_fields']
+      fields: ['media_type', 'format_type', 'variant_color', 'disc_size', 'speed', 'release_type', 'disc_count', 'label', 'artist', 'discogs_id', 'kept_fields']
     });
     const changes: { id: any; patch: any }[] = [];
     for (const item of items as any[]) {
@@ -718,6 +719,10 @@ export const musicPlugin: PluginDefinition = {
         if (item[field] === undefined || item[field] === null) set[field] = value;
       }
       if (typeof item.label === 'string' && /\s*\(\d+\)$/.test(item.label)) set.label = cleanName(item.label);
+      if (item.discogs_id && typeof item.artist === 'string') {
+        const artist = cleanArtists(item.artist);
+        if (artist && artist !== item.artist) set.artist = artist;
+      }
       // Words now read as format were filed as the edition before: moved back.
       const edition = wordsOf(item.variant_color);
       const kept = edition.filter(w => !STANDARD_FORMAT_TERMS.includes(w));

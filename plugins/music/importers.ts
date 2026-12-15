@@ -11,7 +11,7 @@ import { db } from '../../core/db';
 import { and, ci, eq, idOf, ne } from '../../core/db/query';
 import { mediaOfFormat, mediaTypeOfFormat, physicalFromDiscogs } from './formatDetails';
 import { STANDARD_FORMAT_TERMS } from './constants';
-import { cleanName } from './pressing';
+import { artistsOf, cleanName } from './pressing';
 import { getExtraFields } from '../../core/pluginExtraFields';
 import { DiscogsFieldMapper, addedDate, asNewItemFields, missingValues, ratingValues } from './discogsFields';
 
@@ -174,7 +174,7 @@ async function importDiscogs(req: any, res: any) {
 
         albumsToInsert.push({
           title: info.title,
-          artist: info.artists.map((a: any) => a.name).join(', '),
+          artist: artistsOf(info) || 'Unknown',
           year: info.year || 0,
           label: cleanName(info.labels?.[0]?.name) || 'Unknown',
           catalog_number: info.labels?.[0]?.catno || '',

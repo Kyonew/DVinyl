@@ -2,7 +2,7 @@ import { SearchProvider, SearchOptions, SearchResult, ConfirmData } from '../../
 import { fetchJson, isBarcodeQuery } from '../../core/helpers';
 import { STANDARD_FORMAT_TERMS } from './constants';
 import { mediaOfFormat, mediaTypeOfFormat, otherMediaFromDiscogs, physicalForMedium, physicalFromDiscogs, PhysicalDetails } from './formatDetails';
-import { cleanName, pressingFromDiscogs } from './pressing';
+import { artistsOf, cleanArtists, cleanName, pressingFromDiscogs } from './pressing';
 
 export class DiscogsProvider implements SearchProvider {
   name = 'Discogs';
@@ -77,7 +77,7 @@ export class DiscogsProvider implements SearchProvider {
       const mappedResult = {
         id: String(r.id),
         title: r.title,
-        creator: r.artists ? r.artists.map((a: any) => a.name).join(', ') : 'Unknown',
+        creator: artistsOf(r) || 'Unknown',
         year: String(r.year || ''),
         country: r.country || '',
         cover_image: (r.images && r.images.length > 0) ? r.images[0].resource_url : r.thumb,
@@ -124,7 +124,7 @@ export class DiscogsProvider implements SearchProvider {
       let creator = item.creator || 'Unknown';
       if (!isDirectRelease && title.includes(' - ')) {
         const parts = title.split(' - ');
-        creator = parts[0]!.trim();
+        creator = cleanArtists(parts[0]);
         title = parts.slice(1).join(' - ').trim();
       }
 
@@ -207,7 +207,7 @@ export class DiscogsProvider implements SearchProvider {
       }
     }
 
-    const artist = data.artists ? data.artists.map((a: any) => a.name).join(', ') : 'Unknown';
+    const artist = artistsOf(data) || 'Unknown';
     return {
       title: data.title,
       creator: artist,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pressingFromDiscogs } from '../plugins/music/pressing';
+import { artistsOf, cleanArtists, pressingFromDiscogs } from '../plugins/music/pressing';
 import { hasRows, parseRows, rowColumns } from '../core/rowsField';
 import { sanitizeExtraFields, toFieldDefinitions } from '../core/pluginExtraFields';
 
@@ -62,4 +62,14 @@ test('a collection declares a repeating field by naming its columns', () => {
   assert.deepEqual(errors, ['create_plugin.err_rows_needs_columns']);
   assert.deepEqual(fields[0]!.options, [{ value: 'side', label: 'Side' }, { value: 'inscription', label: 'Inscription' }]);
   assert.deepEqual(toFieldDefinitions(fields)[0]!.columns, [{ name: 'side', label: 'Side' }, { name: 'inscription', label: 'Inscription' }]);
+});
+
+test('the number Discogs gives homonyms is left out of artist names, and nothing else is', () => {
+  assert.equal(artistsOf({ artists: [{ name: 'Nirvana (2)' }, { name: 'Beck (13)' }, { name: 'Low' }] }), 'Nirvana, Beck, Low');
+  assert.equal(artistsOf({}), '');
+  assert.equal(cleanArtists('Nirvana (2), Beck (3)'), 'Nirvana, Beck');
+  assert.equal(cleanArtists('Nirvana (2) & Beck'), 'Nirvana & Beck');
+  for (const name of ['Blink-182', 'Sunn O)))', 'The Band (1975)', '(2)', 'Prince (The Artist)', 'U2', '!!!']) {
+    assert.equal(cleanArtists(name), name);
+  }
 });

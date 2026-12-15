@@ -223,6 +223,9 @@ export const migrateDatabase = async () => {
             }
         }
 
+        // Before the sort keys below: a plugin may tidy the very names they are made from.
+        await migratePluginItems();
+
         // `sort_title` is derived at write time, so every item that predates the field has
         // none and would sort as an empty string, ahead of the whole collection. Each item
         // gets its own value, written as stored like the `kind` backfill above. Idempotent,
@@ -238,8 +241,6 @@ export const migrateDatabase = async () => {
         } catch (sortError) {
             console.error('[MIGRATION] Sort keys left for the next boot (non-fatal):', sortError);
         }
-
-        await migratePluginItems();
 
         // Until 3.1.2 an edit was written past the rules of the item's type. The form posts
         // every value as a string and an item of no type knows nothing of `tmdb_id` or

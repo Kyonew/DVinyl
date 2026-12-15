@@ -36,6 +36,23 @@ describe('record sizes, speeds and release types, and saved views', { skip: !bac
     assert.equal(itemByTitle(dump, 'Chosen').disc_size, '10"', 'a value already set is left alone');
   });
 
+  it('drops the number Discogs gives homonyms from the artists already stored, after a restore', async () => {
+    const backup = (await admin.get('/backup/collection/export')).json();
+    const stored = (title: string) => backup.albums.find((item: any) => item.title === title);
+    Object.assign(stored('Big Single'), { artist: 'Nirvana (2), Beck (3)', discogs_id: 11 });
+    Object.assign(stored('Long Player'), { artist: 'Mine (2)', discogs_id: 12, kept_fields: ['artist'] });
+    Object.assign(stored('Chosen'), { artist: 'Typed (2)' });
+    delete stored('Chosen').discogs_id;
+    assert.equal((await admin.postJson('/backup/collection/import', backup)).status, 200);
+
+    const dump = await exportInstance(admin);
+    const single = itemByTitle(dump, 'Big Single');
+    assert.equal(single.artist, 'Nirvana, Beck');
+    assert.equal(single.sort_creator, 'nirvana, beck', 'and sorts under the name it shows');
+    assert.equal(itemByTitle(dump, 'Long Player').artist, 'Mine (2)', 'a name its owner wrote is left alone');
+    assert.equal(itemByTitle(dump, 'Chosen').artist, 'Typed (2)', 'so is one that did not come from Discogs');
+  });
+
   it('filters the collection on them from the start', async () => {
     const page = (await admin.get('/collection?type=music')).text;
     assert.match(page, /name="nf_speed"|data-filter="nf_speed"|nf_speed/);
