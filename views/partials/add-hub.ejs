@@ -13,9 +13,11 @@
      * nothing for a member who cannot edit the collection, or when no module is enabled.
      */
     const addHubPlugins = registry.getEnabled(settings);
-    const addHubFastRoutes = {};
-    addHubPlugins.forEach(p => (p.fastAddOptions || []).forEach(o => { addHubFastRoutes[o.value] = o.url; }));
-    const addHubFastUrl = settings.fastAdd ? addHubFastRoutes[settings.fastAdd] : null;
+    const addHubFast = settings.fastAdd
+        ? addHubPlugins.flatMap(p => p.fastAddOptions || []).findLast(o => o.value === settings.fastAdd)
+        : null;
+    // Marked, so the page it opens can say why it opened (see partials/quick-add-notice).
+    const addHubFastUrl = addHubFast ? addHubFast.url + (addHubFast.url.includes('?') ? '&' : '?') + 'quick=1' : null;
 
     // The module the page is about, when it is about one: the collection filtered to a
     // type, an add page, a detail page. The sheet opens on it rather than on the last pick.
@@ -224,6 +226,12 @@
             window.location.href = addHubFastUrl;
             return;
         }
+        openAddMenu();
+    }
+
+    // The menu itself, whatever the fast add says: the way out offered by the page a
+    // fast add opened.
+    function openAddMenu() {
         setHubMode(false);
         showAddHub();
     }
@@ -291,10 +299,17 @@
 
     // A trigger marked as such shows the shortcut icon, but only once the fast add has
     // actually resolved: a module disabled after the fact leaves the setting behind.
+    // The button says where it goes, for a pointer that hovers it and for a screen reader.
     if (addHubFastUrl) {
+        const quickLabel = <%- JSON.stringify(addHubFast ? t('modal.quick_add_button', { type: t(addHubFast.label), interpolation: { escapeValue: false } }) : '').replace(/</g, '\\u003c') %>;
         document.querySelectorAll('[data-add-hub-icon]').forEach(function (icon) {
             icon.classList.remove('fa-plus-circle', 'fa-plus');
             icon.classList.add('fa-bolt');
+            const button = icon.closest('button');
+            if (!button) return;
+            button.title = quickLabel;
+            // A button with words of its own keeps them as its name.
+            if (button.hasAttribute('aria-label')) button.setAttribute('aria-label', quickLabel);
         });
     }
 </script>

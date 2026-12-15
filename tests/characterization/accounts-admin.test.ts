@@ -236,6 +236,22 @@ describe('accounts and administration', { skip: !backend }, () => {
     assert.deepEqual([saved.navbarShortcuts, saved.statsWidgets], [['global_home', 'global_wishlist'], ['total']]);
   });
 
+  it('says on the page a quick add opens why it opened, and only there', async () => {
+    const look = (fastAdd: string) => admin.postForm('/admin/personnalisation/save', {
+      navbarShortcuts: ['global_home', 'global_wishlist'], statsWidgets: 'total', aspectRatioClass: 'aspect-square', fastAdd
+    });
+    await look('vinyl');
+    assert.match((await admin.get('/collection')).text, /addHubFastUrl = "\/add-music\?format=vinyl&quick=1"/);
+    const opened = (await admin.get('/add-music?format=vinyl&quick=1')).text;
+    assert.match(opened, /Quick add opened this page directly/);
+    assert.match(opened, /\/admin\/personnalisation#more/);
+    assert.doesNotMatch((await admin.get('/add-music?format=vinyl')).text, /Quick add opened this page directly/);
+
+    await look('');
+    assert.match((await admin.get('/collection')).text, /addHubFastUrl = null/);
+    assert.doesNotMatch((await admin.get('/add-music?format=vinyl&quick=1')).text, /Quick add opened this page directly/);
+  });
+
   it('lets members create collections within the instance quota', async () => {
     const page = await admin.postForm('/admin/add-user', { username: 'maker', email: 'maker@example.test' });
     const password = shownPassword(page.text);

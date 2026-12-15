@@ -1196,6 +1196,8 @@
         sessionStorage.removeItem('studioStay');
         if (!startTab && stay) startTab = sessionStorage.getItem('studioTab');
     } catch (e) { /* private mode */ }
+    // A link from elsewhere in the app names the tab it is about (#more).
+    if (!startTab && window.location.hash) startTab = window.location.hash.slice(1);
     if (startTab && tabs.some(tab => tab.dataset.studioTab === startTab)) showTab(startTab);
     syncAll();
     syncDarkLabel();
