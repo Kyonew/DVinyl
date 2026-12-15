@@ -43,6 +43,7 @@ export const onePiecePlugin: PluginDefinition = {
         idsEndpoint: '/api/onepiece/collection/ids',
         estimateEndpoint: '/api/onepiece/estimate',
         idField: 'op_card_id',
+        quotes: { by: 'OPTCG API', in: ['USD'] },
         maxMultiplier: 1.3
       }
     }

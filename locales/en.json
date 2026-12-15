@@ -305,7 +305,9 @@
     "quick_add_settings": "Change or turn off",
     "paid_label": "Compared with what you paid",
     "paid_summary": "Paid {{paid}}, estimated at {{estimate}} today: {{difference}}. Counts the items carrying a purchase price ({{count}}).",
-    "other_currency_skipped": "{{count}} item(s) only have a price in {{currencies}} and are left out: amounts are never converted."
+    "other_currency_skipped": "{{count}} item(s) only have a price in {{currencies}} and are left out: amounts are never converted.",
+    "currency_not_quoted": "{{source}} doesn't give prices in {{currency}}, and amounts are never converted, so there is no total to show.",
+    "currency_on_item_page": "Each item's page still shows its price, in another currency."
   },
   "add_vinyl": {
     "title": "Add a Record",

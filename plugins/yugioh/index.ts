@@ -43,6 +43,7 @@ export const yugiohPlugin: PluginDefinition = {
         idsEndpoint: '/api/yugioh/collection/ids',
         estimateEndpoint: '/api/yugioh/estimate',
         idField: 'ygo_card_id',
+        quotes: { by: 'YGOPRODeck', in: ['USD', 'EUR'] },
         maxMultiplier: 1.3
       }
     }

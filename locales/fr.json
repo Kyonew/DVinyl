@@ -305,7 +305,9 @@
     "quick_add_settings": "Modifier ou désactiver",
     "paid_label": "Par rapport à ce que vous avez payé",
     "paid_summary": "Payé {{paid}}, estimé à {{estimate}} aujourd'hui : {{difference}}. Compte les items qui ont un prix d'achat ({{count}}).",
-    "other_currency_skipped": "{{count}} article(s) n'ont un prix qu'en {{currencies}} et sont laissés de côté : les montants ne sont jamais convertis."
+    "other_currency_skipped": "{{count}} article(s) n'ont un prix qu'en {{currencies}} et sont laissés de côté : les montants ne sont jamais convertis.",
+    "currency_not_quoted": "{{source}} ne donne pas de prix en {{currency}} et les montants ne sont jamais convertis : il n'y a donc pas de total à afficher.",
+    "currency_on_item_page": "La fiche de chaque article donne quand même son prix, dans une autre devise."
   },
   "add_vinyl": {
     "title": "Ajouter un disque",

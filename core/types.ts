@@ -592,6 +592,10 @@ export interface CollectionAction {
     estimateEndpoint: string; // GET `${estimateEndpoint}/${id}` -> { success, price: { value } }
     idField: string; // field holding the external id (e.g. 'discogs_id')
     maxMultiplier?: number; // upper bound of the price range (default 1.3)
+    // Who gives the prices and the currencies it gives them in. A reader on another one is
+    // told so before the run, which could only end on an empty total. Left out: any currency.
+    // `onItemPage` when the item page shows a price anyway, in a currency the source has.
+    quotes?: { by: string; in: readonly string[]; onItemPage?: boolean };
     // Where a finished run is kept and read back for the value chart. Optional: the
     // history is one series per collection, so only the plugin owning it declares it,
     // and a run of another type's estimate shows its total without touching it.

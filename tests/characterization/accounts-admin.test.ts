@@ -65,6 +65,9 @@ describe('accounts and administration', { skip: !backend }, () => {
     assert.deepEqual((await admin.postJson('/settings/update-theme', { theme: 'light' })).json().success, true);
     assert.equal((await admin.postJson('/settings/update-theme', { theme: 'purple' })).status, 400);
     await admin.postForm('/settings/update-language', { language: 'fr' });
+    assert.equal((await admin.postForm('/settings/update-currency', { currency: 'RUB' })).status, 302);
+    assert.equal(userNamed(await refresh(), 'admin').currency, 'RUB');
+    assert.match((await admin.get('/settings')).text, /value="RUB"[^>]*selected/);
     await admin.postForm('/settings/update-currency', { currency: 'EUR' });
     assert.equal((await admin.postForm('/settings/update-currency', { currency: 'XYZ' })).status, 400);
 

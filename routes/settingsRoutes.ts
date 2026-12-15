@@ -66,7 +66,9 @@ router.get('/', requireAuth, (req, res) => {
     res.render('settings', {
         user: res.locals.user,
         homePages: HOME_PAGES,
-        currencies: SUPPORTED_CURRENCIES.map(code => ({ code, label: currencyLabel(code, req.language) })),
+        // One the account already holds is listed even when it is not offered (a restored
+        // backup): the select would otherwise show another currency as the one in use.
+        currencies: [...new Set<string>([...SUPPORTED_CURRENCIES, ...(res.locals.user.currency ? [res.locals.user.currency] : [])])].map(code => ({ code, label: currencyLabel(code, req.language) })),
         // Every registered view, not the ones available on this page: the selector is
         // about a page the user is not on, and a combination that does not apply (the
         // shelf on a wishlist) resolves back to the grid when they get there.
@@ -315,6 +317,9 @@ router.post('/oidc/unlink', requireAuth, async (req, res) => {
 router.post('/update-currency', requireAuth, async (req, res) => {
     const { currency } = req.body;
     const userId = res.locals.user._id;
+
+    // Nothing to write, and no reason to refuse an account its own value.
+    if (currency && currency === res.locals.user.currency) return res.redirect('/settings');
 
     if (!(SUPPORTED_CURRENCIES as readonly string[]).includes(currency)) {
         return res.status(400).send(req.t('errors.unsupported_currency'));

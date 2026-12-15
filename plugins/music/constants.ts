@@ -5,3 +5,6 @@ export const STANDARD_FORMAT_TERMS: string[] = [
   // What a record is and how it plays: format words, not a colour or an edition.
   '33 ⅓ RPM', '45 RPM', '78 RPM', 'EP', 'Single', 'Maxi-Single', 'Mini-Album', 'Mono'
 ];
+
+/** The currencies Discogs quotes prices in (its curr_abbr). It refuses any other. */
+export const DISCOGS_CURRENCIES = ['EUR', 'USD', 'GBP', 'AUD', 'BRL', 'CAD', 'CHF', 'JPY', 'MXN', 'NZD', 'SEK', 'ZAR'];

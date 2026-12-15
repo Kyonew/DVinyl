@@ -46,12 +46,9 @@ export const LANGUAGE_NAMES: Record<SupportedLanguage, string> = {
  * Currencies a user can pick for prices, which the User schema also accepts. Each one is
  * labelled by currencyLabel, in the reader's language.
  */
-// The currencies Discogs prices records in (its curr_abbr), so a music estimate always
-// comes back in the one picked, and the ruble. Discogs refuses curr_abbr=RUB, so a reader on
-// it gets no music estimate at all; an amount in any other currency is left out of a total
-// rather than converted or mislabeled, and the page says how many items were skipped. The
-// card sources only answer in US dollars or euros, which is why those cards are the ones a
-// ruble reader usually sees counted there.
+// The ones Discogs prices records in (DISCOGS_CURRENCIES), and the ruble, which it refuses.
+// An amount is never converted, so a price source that does not quote in the one picked
+// says so instead of showing a total (`quotes` on a plugin's estimate action).
 export const SUPPORTED_CURRENCIES = ['EUR', 'USD', 'GBP', 'AUD', 'BRL', 'CAD', 'CHF', 'JPY', 'MXN', 'NZD', 'SEK', 'ZAR', 'RUB'] as const;
 
 /** A currency as the reader's language names it, with its symbol: "Australian Dollar (A$)". */

@@ -40,6 +40,7 @@ export const swuPlugin: PluginDefinition = {
         idsEndpoint: '/api/swu/collection/ids',
         estimateEndpoint: '/api/swu/estimate',
         idField: 'swu_card_id',
+        quotes: { by: 'SWU-DB', in: ['USD'] },
         maxMultiplier: 1.3
       }
     }

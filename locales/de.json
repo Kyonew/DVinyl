@@ -1296,7 +1296,9 @@
     "start_btn": "Analyse starten",
     "paid_label": "Verglichen mit dem Kaufpreis",
     "paid_summary": "Bezahlt {{paid}}, heute auf {{estimate}} geschätzt: {{difference}}. Berücksichtigt die Objekte mit Kaufpreis ({{count}}).",
-    "other_currency_skipped": "{{count}} Artikel haben nur einen Preis in {{currencies}} und werden ausgelassen: Beträge werden nie umgerechnet."
+    "other_currency_skipped": "{{count}} Artikel haben nur einen Preis in {{currencies}} und werden ausgelassen: Beträge werden nie umgerechnet.",
+    "currency_not_quoted": "{{source}} nennt keine Preise in {{currency}}, und Beträge werden nie umgerechnet: Es gibt daher keine Gesamtsumme.",
+    "currency_on_item_page": "Die Seite jedes Artikels zeigt seinen Preis trotzdem, in einer anderen Währung."
   },
   "account": {
     "appearance": "Darstellung"

@@ -420,10 +420,10 @@
                 <i class="fa-solid fa-xmark text-xl"></i>
             </button>
 
-            <h3 class="text-2xl font-bold mb-2">
+            <h3 id="estimateTitle" class="text-2xl font-bold mb-2">
                 <%= t('modal.estimate_title') %>
             </h3>
-            <p class="opacity-60 text-sm mb-6">
+            <p id="estimateDesc" class="opacity-60 text-sm mb-6">
                 <%= t('modal.estimate_desc') %>
             </p>
 
@@ -479,6 +479,8 @@
                     </p>
                 </div>
             </div>
+
+            <p id="estimateNotQuoted" role="status" class="hidden text-sm opacity-80"></p>
 
             <div id="startEstimateBtn" class="mt-6 text-center">
                 <button onclick="startEstimation()"
@@ -980,8 +982,37 @@
         const otherCurrencies = new Set();
         const otherCurrencySkippedMsg = <%- JSON.stringify(t('modal.other_currency_skipped')).replace(/</g, '\\u003c') %>;
 
+        const estimateLabel = <%- JSON.stringify(t('index.btn_estimate')).replace(/</g, '\\u003c') %>;
+        const estimateTitle = <%- JSON.stringify(t('modal.estimate_title')).replace(/</g, '\\u003c') %>;
+        const onItemPageMsg = <%- JSON.stringify(t('modal.currency_on_item_page')).replace(/</g, '\\u003c') %>;
+        const notQuotedMsg = <%- JSON.stringify(t('modal.currency_not_quoted')).replace(/</g, '\\u003c') %>;
+
         function openEstimateModal(action) {
-            if (action && action.estimate) activeEstimate = action.estimate;
+            if (action && action.estimate && action.estimate !== activeEstimate) {
+                activeEstimate = action.estimate;
+                // Another type's estimate may have left its total in the dialog.
+                resultDiv.classList.add('hidden');
+                startBtn.classList.remove('hidden');
+                document.getElementById('progressContainer').classList.remove('hidden');
+                progressBar.style.width = '0%';
+                percentSpan.innerText = '0%';
+                countSpan.innerText = '0 / --';
+            }
+            // A source that has no price in the reader's currency could only end on a total
+            // of nothing, after a request per item: said up front instead.
+            const quotes = activeEstimate && activeEstimate.quotes;
+            const notQuoted = Boolean(quotes && !quotes.in.includes(currentCurrency));
+            const notQuotedBlock = document.getElementById('estimateNotQuoted');
+            if (notQuoted) {
+                notQuotedBlock.textContent = notQuotedMsg.replace('{{source}}', quotes.by).replace('{{currency}}', currentCurrency)
+                    + (quotes.onItemPage ? ' ' + onItemPageMsg : '');
+                startBtn.classList.add('hidden');
+                document.getElementById('progressContainer').classList.add('hidden');
+            }
+            notQuotedBlock.classList.toggle('hidden', !notQuoted);
+            // Nothing is being estimated then, so the heading does not say it is.
+            document.getElementById('estimateTitle').textContent = notQuoted ? estimateLabel : estimateTitle;
+            document.getElementById('estimateDesc').classList.toggle('hidden', notQuoted);
             modal.classList.remove('hidden');
         }
 

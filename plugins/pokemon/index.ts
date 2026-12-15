@@ -40,6 +40,7 @@ export const pokemonPlugin: PluginDefinition = {
         idsEndpoint: '/api/pokemon/collection/ids',
         estimateEndpoint: '/api/pokemon/estimate',
         idField: 'pokemon_card_id',
+        quotes: { by: 'TCGdex', in: ['USD', 'EUR'] },
         maxMultiplier: 1.3
       }
     }

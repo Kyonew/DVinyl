@@ -305,7 +305,9 @@
     "quick_add_settings": "Zmień lub wyłącz",
     "paid_label": "Porównanie z ceną zakupu",
     "paid_summary": "Cena zakupu: {{paid}}, dzisiejsza wycena: {{estimate}}, różnica: {{difference}}. Uwzględniono pozycje z podaną ceną zakupu ({{count}}).",
-    "other_currency_skipped": "Pominięte pozycje z ceną tylko w {{currencies}}: {{count}}. Kwoty nigdy nie są przeliczane."
+    "other_currency_skipped": "Pominięte pozycje z ceną tylko w {{currencies}}: {{count}}. Kwoty nigdy nie są przeliczane.",
+    "currency_not_quoted": "{{source}} nie podaje cen w {{currency}}, a kwoty nigdy nie są przeliczane, więc nie ma sumy do pokazania.",
+    "currency_on_item_page": "Strona każdej pozycji nadal pokazuje jej cenę, w innej walucie."
   },
   "add_vinyl": {
     "title": "Dodaj płytę",

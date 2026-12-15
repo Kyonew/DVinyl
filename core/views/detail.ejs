@@ -1364,6 +1364,8 @@
                 `;
                 loader.classList.add('hidden');
                 resultDiv.classList.remove('hidden');
+            } else {
+                throw new Error(data.error || 'unavailable');
             }
         } catch (err) {
             loader.innerHTML = `<span class="opacity-50 text-xs italic">${translations.unavailable_data}</span>`;

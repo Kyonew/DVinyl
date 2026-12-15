@@ -42,6 +42,7 @@ export const mtgPlugin: PluginDefinition = {
         idsEndpoint: '/api/mtg/collection/ids',
         estimateEndpoint: '/api/mtg/estimate',
         idField: 'scryfall_id',
+        quotes: { by: 'Scryfall', in: ['USD', 'EUR'] },
         maxMultiplier: 1.3
       }
     }

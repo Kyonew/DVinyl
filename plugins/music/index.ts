@@ -1,7 +1,7 @@
 import { PluginDefinition } from '../../core/types';
 import { sourceFromProvider, imageSourceFrom } from '../../core/sources';
 import { DiscogsProvider } from './discogs';
-import { STANDARD_FORMAT_TERMS } from './constants';
+import { DISCOGS_CURRENCIES, STANDARD_FORMAT_TERMS } from './constants';
 import { cleanArtists, cleanName, pressingFromDiscogs } from './pressing';
 import { DISC_SIZES, RELEASE_TYPES, SPEEDS, mediaOfFormat, otherMediaFromDiscogs, physicalForMedium, physicalFrom, physicalFromDiscogs, wordsOf } from './formatDetails';
 import { musicImporters } from './importers';
@@ -90,6 +90,7 @@ export const musicPlugin: PluginDefinition = {
         idsEndpoint: '/api/collection/ids',
         estimateEndpoint: '/api/estimate',
         idField: 'discogs_id',
+        quotes: { by: 'Discogs', in: DISCOGS_CURRENCIES, onItemPage: true },
         maxMultiplier: 1.3,
         snapshotEndpoint: '/api/estimate/snapshot',
         historyEndpoint: '/api/estimate/history'

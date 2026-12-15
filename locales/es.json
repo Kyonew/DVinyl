@@ -1296,7 +1296,9 @@
     "start_btn": "Iniciar análisis",
     "paid_label": "Comparado con lo que pagaste",
     "paid_summary": "Pagado {{paid}}, estimado hoy en {{estimate}}: {{difference}}. Cuenta los elementos con precio de compra ({{count}}).",
-    "other_currency_skipped": "{{count}} artículo(s) solo tienen precio en {{currencies}} y se dejan fuera: los importes nunca se convierten."
+    "other_currency_skipped": "{{count}} artículo(s) solo tienen precio en {{currencies}} y se dejan fuera: los importes nunca se convierten.",
+    "currency_not_quoted": "{{source}} no da precios en {{currency}} y los importes nunca se convierten, así que no hay un total que mostrar.",
+    "currency_on_item_page": "La ficha de cada artículo sigue mostrando su precio, en otra moneda."
   },
   "account": {
     "appearance": "Apariencia"

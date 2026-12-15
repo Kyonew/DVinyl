@@ -1296,7 +1296,9 @@
     "start_btn": "Avvia analisi",
     "paid_label": "Rispetto a quanto hai pagato",
     "paid_summary": "Pagato {{paid}}, stimato oggi {{estimate}}: {{difference}}. Conta gli elementi con un prezzo d'acquisto ({{count}}).",
-    "other_currency_skipped": "{{count}} articolo/i hanno un prezzo solo in {{currencies}} e sono esclusi: gli importi non vengono mai convertiti."
+    "other_currency_skipped": "{{count}} articolo/i hanno un prezzo solo in {{currencies}} e sono esclusi: gli importi non vengono mai convertiti.",
+    "currency_not_quoted": "{{source}} non fornisce prezzi in {{currency}} e gli importi non vengono mai convertiti, quindi non c'è un totale da mostrare.",
+    "currency_on_item_page": "La scheda di ogni articolo mostra comunque il suo prezzo, in un'altra valuta."
   },
   "account": {
     "appearance": "Aspetto"

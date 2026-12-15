@@ -3,6 +3,7 @@ import { db } from '../../core/db';
 import { and, asc, eq, idOf, isId, missing, ne, or } from '../../core/db/query';
 import { editStamp } from '../../core/helpers';
 import { cleanArtists } from './pressing';
+import { DISCOGS_CURRENCIES } from './constants';
 
 const fetchJson = async (url: string, options?: RequestInit): Promise<any> => {
   const response = await fetch(url, options);
@@ -34,7 +35,10 @@ async function getEstimate(req: any, res: any) {
   try {
     const discogsId = req.params.discogsId;
     const token = process.env.DISCOGS_TOKEN;
-    const userCurrency = res.locals.user.currency || 'USD';
+    // Asked for a currency it does not quote, Discogs answers with an error and no price at
+    // all. US dollars then: the price comes back labeled with the currency it is in.
+    const wanted = res.locals.user.currency || 'USD';
+    const userCurrency = DISCOGS_CURRENCIES.includes(wanted) ? wanted : 'USD';
 
     // PLAN A: Active marketplace prices
     try {
