@@ -150,7 +150,7 @@ describe('browsing a collection', { skip: !backend }, () => {
     assert.equal(totalBadge(html), 1);
   });
 
-  it('finds owned items from the global search, on titles, creators and personal notes', async () => {
+  it('finds owned items from the global search, on titles, creators, personal notes and barcodes', async () => {
     const found = async (q: string) => {
       const html = (await admin.get(`/search?q=${encodeURIComponent(q)}`)).text;
       const byId = new Map(dump.albums.map(item => [String(item._id), item.title]));
@@ -159,6 +159,6 @@ describe('browsing a collection', { skip: !backend }, () => {
     assert.deepEqual(await found('blue'), ['Kind of Blue']);
     assert.deepEqual(await found('BEATLES'), ['Abbey Road']);
     assert.deepEqual(await found('george'), ['Abbey Road']);
-    assert.deepEqual(await found('5099902894225'), []);
+    assert.deepEqual(await found('5099902894225'), ['The Wall']);
   });
 });

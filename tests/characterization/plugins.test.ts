@@ -185,6 +185,33 @@ describe('custom fields', { skip: !backend }, () => {
     assert.deepEqual(await shown({ search: 'Stereo' }), ['Beta'], 'a select field is searched by its label');
   });
 
+  it('finds the same values from the search across collections', async () => {
+    const found = async (q: string) => {
+      const html = (await admin.get(`/search?q=${encodeURIComponent(q)}`)).text;
+      const dump = await exportInstance(admin);
+      return dump.albums.filter(item => html.includes(`/album/${item._id}"`)).map(item => item.title).sort();
+    };
+    assert.deepEqual(await found('hayes'), ['Alpha']);
+    assert.deepEqual(await found('Stereo'), ['Beta'], 'a select field is searched by its label');
+    assert.deepEqual(await found('nowhere'), []);
+
+    // A contents list: one row per piece, as a collection of short stories would be typed in.
+    const [settings] = (await exportInstance(admin)).settings;
+    const saved = await admin.postJson('/create-plugin/customize/music', {
+      extraFields: [...settings.pluginExtraFields.music, { label: 'Contents', type: 'rows', options: ['Title', 'Author'] }]
+    });
+    assert.deepEqual(saved.json(), { success: true });
+    const contents = (await exportInstance(admin)).settings[0].pluginExtraFields.music.find((f: any) => f.label === 'Contents');
+    const [titleColumn, authorColumn] = contents.options.map((o: any) => o.value);
+    await addMusic(admin, {
+      title: 'Delta', artist: 'D',
+      [`${contents.name}_json`]: JSON.stringify([{ [titleColumn]: 'The Nightingale', [authorColumn]: 'Andersen' }])
+    });
+    assert.deepEqual(await found('nightingale'), ['Delta']);
+    assert.deepEqual(await found('andersen'), ['Delta']);
+    assert.deepEqual(await shown({ search: 'nightingale' }), ['Delta'], 'as on the collection page');
+  });
+
   it('removes the declaration but keeps the stored values when fields are cleared', async () => {
     const reply = await admin.postJson('/create-plugin/customize/music', { extraFields: [] });
     assert.deepEqual(reply.json(), { success: true });

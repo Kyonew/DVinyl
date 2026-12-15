@@ -17,9 +17,10 @@ import { generateUniqueSlug, setActiveCollection } from '../../utils/collectionH
 import { resolveShelfItems, deleteItemsAndContents } from '../../utils/itemHelpers';
 import { checkCollectionCreation } from '../../utils/instanceSettings';
 import {
-  getExtraFields, extraSearchConditions,buildExtraFieldConditions, parseExtraSort, extraSortKey,
+  getExtraFields, buildExtraFieldConditions, parseExtraSort, extraSortKey,
   filterParam, filterPath, isFilterable, isRangeFilter, isPickerFilter, EXTRA_ANY, EXTRA_NONE
 } from '../pluginExtraFields';
+import { itemSearchFilter } from '../itemSearch';
 import { filterCandidates, filterOverrides, activeFilters, CORE_FILTER_IDS, oneSpellingEach } from '../filterFields';
 import { isTranslationKey } from '../cardFields';
 import { canonicalQuery, MAX_SAVED_FILTERS, newSavedFilter, savedFiltersOf } from '../savedFilters';
@@ -160,29 +161,7 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
 
     // SEARCH QUERY
     if (trimmedSearch) {
-      const alternatives: Filter[] = [
-        contains('title', trimmedSearch),
-        contains('barcode', trimmedSearch),
-        // Personal notes carry what has no field of its own: the films inside a box set,
-        // the disc a bonus lives on. A search that skipped them could not find the box
-        // by any of its contents.
-        contains('comments', trimmedSearch)
-      ];
-
-      for (const plugin of enabledPlugins) {
-        alternatives.push(contains(plugin.creatorField, trimmedSearch));
-        for (const extra of plugin.extraSearchFields || []) {
-          alternatives.push(contains(extra, trimmedSearch));
-        }
-      }
-      // The collection's own fields too (audio tracks, age rating...), so a value
-      // typed into one can be found without opening its filter.
-      alternatives.push(...extraSearchConditions(settings, enabledPlugins, trimmedSearch));
-
-      if (isId(trimmedSearch)) {
-        alternatives.push(eq('_id', trimmedSearch));
-      }
-      conditions.push(or(...alternatives));
+      conditions.push(itemSearchFilter(settings, enabledPlugins, trimmedSearch));
     }
 
     // TYPE / PLUGIN MODULE FILTER
