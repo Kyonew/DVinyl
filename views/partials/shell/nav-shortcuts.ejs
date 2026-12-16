@@ -42,6 +42,11 @@
               shortcutConfig[s.id] = { label: t(s.label), url: s.url, module: p.collectionType, pluginId: p.id, icon: shortcutIcon(p, s) };
           });
       });
+      // The collection's saved views (core/savedFilters.ts), which carry their own label
+      // and icon. A view of a type keeps that type's module, so it hides with it.
+      viewShortcuts(locals.settings, registry.getAll()).forEach(v => {
+          shortcutConfig[v.id] = { label: v.label, url: v.url, module: v.module, pluginId: v.pluginId, icon: v.icon, viewQuery: v.query };
+      });
   }
 
   // A scoped share link only ever browses its allowlisted types/formats -
@@ -55,6 +60,8 @@
 
   function shortcutAllowed(id, item) {
       if (locals.isShareView && (id === 'global_home' || id === 'global_wishlist' || id === 'global_lists')) return false;
+      // Saved views belong to the collection's members: a share link never lists them.
+      if (locals.isShareView && id.startsWith(VIEW_SHORTCUT_PREFIX)) return false;
       // Chosen once for the whole collection, but the page it opens can be off,
       // empty or kept from the share links: the shortcut follows it.
       if (id === 'global_info') return isCollectionInfoVisible(locals.activeCollection, locals.isShareView);
@@ -72,7 +79,14 @@
   // A shortcut is the current page when the path matches and so do the type and format
   // filters: '/collection?type=books' stays off while a format of it is open.
   const currentParams = new URLSearchParams(locals.currentSearch || '');
-  function shortcutIsCurrent(url) {
+  // A saved view is the current page only when every filter matches, as its pill on the
+  // collection page is: two views of one type differ by the rest of their query.
+  function shortcutIsCurrent(url, viewQuery) {
+      if (viewQuery !== undefined) {
+          const qIndex = url.indexOf('?');
+          const path = qIndex >= 0 ? url.slice(0, qIndex) : url;
+          return path === locals.currentPath && canonicalQuery(locals.currentSearch || '') === viewQuery;
+      }
       const qIndex = url.indexOf('?');
       const path = qIndex >= 0 ? url.slice(0, qIndex) : url;
       if (path !== locals.currentPath) return false;
@@ -88,7 +102,7 @@
           const isModuleActive = item.module
               ? Boolean(settings.modules && (settings.modules instanceof Map ? settings.modules.get(item.module) : settings.modules[item.module]))
               : true;
-          if (isModuleActive) visibleShortcuts.push({ ...item, current: shortcutIsCurrent(item.url) });
+          if (isModuleActive) visibleShortcuts.push({ ...item, current: shortcutIsCurrent(item.url, item.viewQuery) });
       });
   }
 %>

@@ -37,6 +37,7 @@ import { importableFields } from './core/csvMapping.js';
 import { MAX_ITEM_IMAGES, MAX_ITEM_IMAGE_BYTES } from './core/itemImages.js';
 import { cleanupStaleItemImageUploads, ITEM_IMAGE_SWEEP_INTERVAL_MS, itemImageUrl } from './core/itemImageStorage.js';
 import { isCollectionInfoVisible } from './core/collectionInfo.js';
+import { canonicalQuery, viewShortcuts, VIEW_SHORTCUT_PREFIX } from './core/savedFilters.js';
 import { resolveLayout, layoutRootFontSize, LAYOUT_OPTIONS, SIDEBAR_COOKIE } from './core/layout';
 import { resolveTheme, themeChoiceFor, normalizePalettes, PALETTE_PREFIX, INHERIT_PRESET, MAX_PALETTES, THEME_TOKENS } from './core/theme';
 import { cardClasses, normalizeCardLook, CARD_FRAMES, CARD_HOVERS, CARD_TEXTS } from './core/cardStyle';
@@ -152,6 +153,10 @@ app.locals.dateLocaleFor = dateLocaleFor;
 // Every entry point to the collection info page asks the same question before it links
 // to it, share visitors included (core/collectionInfo.ts).
 app.locals.isCollectionInfoVisible = isCollectionInfoVisible;
+// The collection's saved views, offered and drawn as navbar shortcuts (core/savedFilters.ts).
+app.locals.viewShortcuts = viewShortcuts;
+app.locals.canonicalQuery = canonicalQuery;
+app.locals.VIEW_SHORTCUT_PREFIX = VIEW_SHORTCUT_PREFIX;
 app.locals.resolveLayout = resolveLayout;
 app.locals.layoutRootFontSize = layoutRootFontSize;
 app.locals.LAYOUT_OPTIONS = LAYOUT_OPTIONS;

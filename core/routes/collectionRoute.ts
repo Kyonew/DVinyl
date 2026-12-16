@@ -23,7 +23,7 @@ import {
 import { itemSearchFilter } from '../itemSearch';
 import { filterCandidates, filterOverrides, activeFilters, CORE_FILTER_IDS, oneSpellingEach } from '../filterFields';
 import { isTranslationKey } from '../cardFields';
-import { canonicalQuery, MAX_SAVED_FILTERS, newSavedFilter, savedFiltersOf } from '../savedFilters';
+import { canonicalQuery, MAX_SAVED_FILTERS, newSavedFilter, savedFiltersOf, VIEW_SHORTCUT_PREFIX } from '../savedFilters';
 import { anyTypeMovesItems, outByItem, outItemIds, requestsEnabled } from '../requests';
 
 const router = express.Router();
@@ -630,7 +630,15 @@ router.post('/collection/saved-filters/:id/delete', requireAuth, requireCollecti
     const current = savedFiltersOf(res.locals.settings);
     const kept = current.filter(f => f.id !== String(req.params.id));
     if (kept.length === current.length) return res.status(404).json({ success: false, error: 'not_found' });
-    await db.settings.updateOne(eq('collection', idOf(res.locals.activeCollectionId)), { set: { savedFilters: kept } });
+    // The view's navbar shortcut goes with it, so the studio does not count a shortcut
+    // nothing draws any more against the collection's six.
+    const shortcutId = VIEW_SHORTCUT_PREFIX + String(req.params.id);
+    const shortcuts: unknown = res.locals.settings?.navbarShortcuts;
+    const set: Record<string, any> = { savedFilters: kept };
+    if (Array.isArray(shortcuts) && shortcuts.includes(shortcutId)) {
+      set.navbarShortcuts = shortcuts.filter(id => id !== shortcutId);
+    }
+    await db.settings.updateOne(eq('collection', idOf(res.locals.activeCollectionId)), { set });
     res.json({ success: true });
   } catch (err: any) {
     console.error('Saved filter delete error:', err.message);

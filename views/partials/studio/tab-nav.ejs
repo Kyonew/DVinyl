@@ -67,7 +67,13 @@
         <span class="text-xs font-semibold opacity-80"><span data-shortcut-count>0</span> / 6</span>
     </div>
     <%
-    // Global group plus one group per enabled plugin (navbarShortcuts declared by the plugin)
+    // Global group, the collection's saved views, then one group per enabled plugin
+    // (navbarShortcuts declared by the plugin). A view of a type switched off is left out,
+    // as that type's own group is.
+    const enabledPluginIds = new Set(registry.getEnabled(settings).map(p => p.id));
+    const viewOptions = viewShortcuts(settings, registry.getAll())
+        .filter(v => !v.pluginId || enabledPluginIds.has(v.pluginId))
+        .map(v => ({ id: v.id, label: v.label }));
     const shortcutGroups = [
         { label: t('perso.modules.global'), options: [
             { id: 'global_home', label: t('nav.home') },
@@ -76,6 +82,7 @@
             { id: 'global_info', label: t('collection_info.title') },
             { id: 'global_lists', label: t('lists.title') }
         ] },
+        { label: t('collection.saved_views'), options: viewOptions },
         ...registry.getEnabled(settings).map(p => ({ label: t(p.label), options: (p.navbarShortcuts || []).map(sc => ({ id: sc.id, label: t(sc.label) })) }))
     ].filter(group => group.options.length > 0);
     %>
