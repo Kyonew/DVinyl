@@ -92,7 +92,29 @@ export async function fetchTcgdexCard(id: string, languages: string[] = ['en']):
   throw new Error('No language to read the card in');
 }
 
+/**
+ * Whether a title is the name TCGdex gives a card in any of its languages, rather than
+ * words its owner chose. English is asked first: it is what cards were stored in before
+ * the language could be chosen.
+ */
+export async function isCardName(id: string, title: string): Promise<boolean> {
+  const named = async (language: string) => {
+    try {
+      const card: TcgdexCard = await fetchJson(`${cardsUrl(language)}/${encodeURIComponent(id)}`);
+      return String(card.name || '').trim() === title.trim();
+    } catch (err: any) {
+      if (err?.status === 404) return false;
+      throw err;
+    }
+  };
+  if (await named('en')) return true;
+  const others = [...TCGDEX_LANGUAGES].filter(language => language !== 'en');
+  return (await Promise.all(others.map(named))).includes(true);
+}
+
 const CATALOGUE_TTL_MS = 24 * 60 * 60 * 1000;
+// Past this, the search goes on in English rather than keep the reader waiting.
+const CATALOGUE_TIMEOUT_MS = 15 * 1000;
 
 export class TcgdexProvider implements SearchProvider {
   name = 'TCGdex';
@@ -107,7 +129,7 @@ export class TcgdexProvider implements SearchProvider {
   private catalogue(language: string): Promise<{ card: TcgdexCardBrief; name: string }[]> {
     const known = this.catalogues.get(language);
     if (known && Date.now() - known.at < CATALOGUE_TTL_MS) return known.cards;
-    const cards = fetchJson(cardsUrl(language))
+    const cards = fetchJson(cardsUrl(language), { signal: AbortSignal.timeout(CATALOGUE_TIMEOUT_MS) })
       .then((rows: TcgdexCardBrief[]) => rows.map(card => ({ card, name: foldName(card.name) })));
     this.catalogues.set(language, { at: Date.now(), cards });
     cards.catch(() => this.catalogues.delete(language));
@@ -119,7 +141,12 @@ export class TcgdexProvider implements SearchProvider {
     const wanted = foldName(query);
     for (const language of tcgdexLanguages(options.language)) {
       if (language === 'en' || !wanted) break;
-      const found = (await this.catalogue(language)).filter(({ name }) => name.includes(wanted)).slice(0, limit);
+      // A list that cannot be read leaves the next language to answer, English included.
+      const cards = await this.catalogue(language).catch(err => {
+        console.warn(`[TCGdex] The "${language}" card list could not be read:`, err.message);
+        return [];
+      });
+      const found = cards.filter(({ name }) => name.includes(wanted)).slice(0, limit);
       if (found.length > 0) return this.toResults(await withEnglishImages(found.map(({ card }) => card)));
     }
     return this.toResults(await this.searchEnglish(query, limit));

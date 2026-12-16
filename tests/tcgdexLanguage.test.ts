@@ -84,6 +84,16 @@ describe('Pokémon cards in the reader\'s language', () => {
     });
   });
 
+  it('searches in English while the list of its language cannot be read', async () => {
+    await withTcgdex(async () => {
+      const working = globalThis.fetch;
+      globalThis.fetch = (async (url: string) => (new URL(url).pathname === '/v2/fr/cards'
+        ? new Response('', { status: 503 })
+        : working(url))) as unknown as typeof fetch;
+      assert.deepEqual(await titles('Charizard', 'fr'), ['Charizard']);
+    });
+  });
+
   it('falls back on English for a card its language does not name', async () => {
     await withTcgdex(async () => {
       assert.deepEqual(await titles('Aggron', 'fr'), ['Aggron']);
@@ -146,6 +156,22 @@ describe('Pokémon cards in the reader\'s language', () => {
       assert.equal(patch.category, 'Pokemon');
       assert.deepEqual(patch.genres, ['Feu']);
       assert.equal((await pokemonPlugin.refreshItem!(item, req(''))).title, 'Charizard');
+    });
+  });
+
+  it('leaves a title its owner wrote, even one never marked as kept, and marks it', async () => {
+    await withTcgdex(async () => {
+      const req = { language: 'fr', res: { locals: { settings: {} } } };
+      const refresh = (item: any) => pokemonPlugin.refreshItem!({ pokemon_card_id: 'base1-4', ...item }, req);
+      const own = await refresh({ title: 'Charizard 1st Edition', kept_fields: ['rarity'] });
+      assert.equal('title' in own, false);
+      assert.deepEqual(own.kept_fields, ['rarity', 'title']);
+      assert.equal(own.set_name, 'Set de Base');
+      // Once marked, the source's name is handed over for the edit form to offer.
+      assert.equal((await refresh({ title: 'Charizard 1st Edition', kept_fields: ['title'] })).title, 'Dracaufeu');
+      // A name from another language is the source's, not the owner's.
+      const english = { language: 'en', res: { locals: { settings: {} } } };
+      assert.equal((await pokemonPlugin.refreshItem!({ pokemon_card_id: 'base1-4', title: 'Dracaufeu' }, english)).title, 'Charizard');
     });
   });
 

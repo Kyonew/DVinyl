@@ -2,7 +2,7 @@ import { PluginDefinition } from '../../core/types';
 import { PermanentRefreshError, splitTagFields } from '../../core/helpers';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, ne, or, Filter } from '../../core/db/query';
-import { TcgdexProvider, cardCategory, fetchTcgdexCard, tcgdexLanguages } from './tcgdex';
+import { TcgdexProvider, cardCategory, fetchTcgdexCard, isCardName, tcgdexLanguages } from './tcgdex';
 import { metadataLanguage } from '../../core/metadataLanguage';
 import { pokemonApiRoutes } from './apiRoutes';
 import { CARD_CONDITIONS, CARD_CONDITION_ENUM, POKEMON_FORMATS } from './constants';
@@ -242,9 +242,15 @@ export const pokemonPlugin: PluginDefinition = {
     }
     const card = await fetchTcgdexCard(item.pokemon_card_id, tcgdexLanguages(metadataLanguage(req)));
     const types = card.types || [];
+    // The card's name changes with the language. One its owner rewrote stays: the edit form
+    // marks it (core/keptFields.ts), but a title typed before 4.0 or while adding the card
+    // carries no mark, so it is recognised here and marked from now on.
+    const keptFields: string[] = Array.isArray(item.kept_fields) ? item.kept_fields : [];
+    const title = String(item.title || '').trim();
+    const ownTitle = Boolean(title && card.name) && title !== card.name && !keptFields.includes('title')
+      && !(await isCardName(item.pokemon_card_id, title));
     return {
-      // The card's name changes with the language; one its owner rewrote stays (core/keptFields.ts).
-      title: card.name || item.title,
+      ...(ownTitle ? { kept_fields: [...keptFields, 'title'] } : { title: card.name || item.title }),
       set_name: card.set?.name || item.set_name,
       card_number: card.localId || item.card_number,
       category: card.category ? cardCategory(card.category) : item.category,
