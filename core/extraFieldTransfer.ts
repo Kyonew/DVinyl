@@ -13,6 +13,7 @@ import { and, eq, filled } from './db/filter';
 import { idOf } from './db/ids';
 import type { FieldDefinition, PluginDefinition } from './types';
 import { getExtraFields, type ExtraFieldConfig } from './pluginExtraFields';
+import { parseRows, rowColumns } from './rowsField';
 
 const isEmpty = (value: any) => value === undefined || value === null || value === ''
   || (Array.isArray(value) && value.length === 0);
@@ -48,12 +49,41 @@ function optionFor(options: { value: string; label: string }[] | undefined, text
 }
 
 /**
+ * Rows under the plugin field's columns, each column of the collection's field matched by
+ * its name or by how it reads. One that matches none and holds something is refused whole:
+ * a move must not lose a cell.
+ */
+function convertRows(value: any, def: ExtraFieldConfig, native: FieldDefinition, t: (key: string) => string): { ok: boolean; value?: any } {
+  if (def.type !== 'rows') return { ok: false };
+  const from = rowColumns(def);
+  const rows = parseRows(value, from);
+  // Cells of a column taken out of the field since are still stored, and would go with it.
+  const declared = new Set(['_id', ...from.map(c => c.name)]);
+  const orphan = (Array.isArray(value) ? value : []).some((row: any) => row && typeof row === 'object'
+    && Object.keys(row).some(key => !declared.has(key) && String(row[key] ?? '').trim()));
+  if (orphan) return { ok: false };
+  const to = rowColumns(native);
+  const target = new Map<string, string>();
+  for (const column of from) {
+    const readings = [loose(column.name), loose(column.label)];
+    const hit = to.find(c => ![...target.values()].includes(c.name)
+      && (readings.includes(loose(c.name)) || readings.includes(loose(t(c.label)))));
+    if (hit) target.set(column.name, hit.name);
+    else if (rows.some(row => row[column.name])) return { ok: false };
+  }
+  const moved = rows.map(row => Object.fromEntries([...target].map(([name, as]) => [as, row[name] ?? ''])));
+  return moved.length > 0 ? { ok: true, value: moved } : { ok: false };
+}
+
+/**
  * The custom value as the plugin field stores it, or `ok: false` when it cannot take
  * it. A select of the collection's field is read through its label, since the two
  * lists were never meant to share values.
  */
 export function convertForNative(value: any, def: ExtraFieldConfig, native: FieldDefinition, t: (key: string) => string = k => k): { ok: boolean; value?: any } {
   if (isEmpty(value)) return { ok: false };
+  // A list of rows has no reading as one value, nor as tags.
+  if (def.type === 'rows' && native.type !== 'rows') return { ok: false };
   const asText = def.type === 'select'
     ? (def.options || []).find(o => o.value === value)?.label ?? String(value)
     : value;
@@ -81,6 +111,8 @@ export function convertForNative(value: any, def: ExtraFieldConfig, native: Fiel
         ?? optionFor(native.options, String(asText));
       return hit ? { ok: true, value: hit } : { ok: false };
     }
+    case 'rows':
+      return convertRows(value, def, native, t);
     case 'text':
     case 'textarea':
       if (Array.isArray(asText)) return { ok: true, value: asText.join(', ') };
@@ -92,7 +124,11 @@ export function convertForNative(value: any, def: ExtraFieldConfig, native: Fiel
 }
 
 function sameValue(a: any, b: any): boolean {
-  const norm = (v: any) => Array.isArray(v) ? v.map(x => String(x).trim().toLowerCase()).sort().join('|')
+  // A row is compared by its filled cells, in whatever order they were stored.
+  const entry = (x: any) => x && typeof x === 'object' && !(x instanceof Date)
+    ? JSON.stringify(Object.keys(x).filter(k => k !== '_id' && String(x[k] ?? '').trim()).sort().map(k => [k, String(x[k]).trim().toLowerCase()]))
+    : String(x).trim().toLowerCase();
+  const norm = (v: any) => Array.isArray(v) ? v.map(entry).sort().join('|')
     : v instanceof Date ? v.toISOString().slice(0, 10)
       : String(v ?? '').trim().toLowerCase();
   return norm(a) === norm(b);

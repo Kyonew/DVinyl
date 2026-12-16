@@ -67,7 +67,7 @@ export const booksPlugin: PluginDefinition = {
   routePrefix: '/book',
   collectionType: 'books',
   creatorField: 'author',
-  extraSearchFields: ['isbn', 'publisher', 'series'],
+  extraSearchFields: ['isbn', 'publisher', 'series', 'contents.title', 'contents.author'],
   sortOptions: [{ key: 'series', label: 'confirm_book.field_series', fields: ['series', 'volume'] }],
   supportsBarcodeSearch: false,
   sources: [hardcover, openLibrary],
@@ -130,7 +130,12 @@ export const booksPlugin: PluginDefinition = {
     genre: { type: 'text', default: '' },
     genres: { type: 'texts', default: [] },
     styles: { type: 'texts', default: [] },
-    description: { type: 'text', default: '' }
+    description: { type: 'text', default: '' },
+    // The stories of a collection or an anthology, typed in by hand: no source lists them.
+    contents: {
+      type: 'records',
+      fields: { title: { type: 'text' }, author: { type: 'text' }, pages: { type: 'text' } }
+    }
   },
 
   formats: [
@@ -278,6 +283,18 @@ export const booksPlugin: PluginDefinition = {
       showIn: ['edit', 'confirm', 'manual'],
       group: 'metadata',
       placeholder: 'Ex: 4'
+    },
+    {
+      name: 'contents',
+      label: 'confirm_book.field_contents',
+      type: 'rows',
+      columns: [
+        { name: 'title', label: 'confirm_book.contents_title' },
+        { name: 'author', label: 'confirm_book.contents_author' },
+        { name: 'pages', label: 'confirm_book.contents_pages' }
+      ],
+      showIn: ['edit', 'confirm', 'detail', 'manual'],
+      group: 'metadata'
     },
     {
       name: 'comments',
