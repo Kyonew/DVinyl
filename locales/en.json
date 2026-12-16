@@ -106,7 +106,8 @@
     "too_many_attempts_blocked": "Too many attempts. Try again in 5 minutes.",
     "404_title": "Oops! Groove not found.",
     "404_desc": "The page you are looking for seems to have been scratched from the collection or the associated module is currently disabled.",
-    "not_found": "Item not found."
+    "not_found": "Item not found.",
+    "action_unavailable": "This action is not available."
   },
   "messages": {
     "saved": "Saved!",
@@ -1588,6 +1589,7 @@
     "added_again": "“{{title}}” was already there: you now have {{quantity}}.",
     "found_elsewhere": "{{missing}} doesn't know this one, these results come from {{found}}.",
     "identifier_no_match": "Nothing found for {{code}}.",
+    "not_found_action_working": "Working…",
     "photo_btn": "Search with a photo",
     "photo_reading": "Reading the photo…",
     "photo_unknown": "Nothing recognisable in that photo. Try closer, with the title in view.",

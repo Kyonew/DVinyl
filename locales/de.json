@@ -1035,7 +1035,8 @@
     "too_many_attempts_blocked": "Zu viele Versuche. Versuchen Sie es in 5 Minuten noch einmal.",
     "too_many_attempts_timed": "Zu viele Versuche. Versuchen Sie es in {{seconds}} Sekunden erneut.",
     "username_taken": "Dieser Benutzername ist bereits vergeben.",
-    "not_found": "Element nicht gefunden."
+    "not_found": "Element nicht gefunden.",
+    "action_unavailable": "Diese Aktion ist nicht verfügbar."
   },
   "footer": {
     "for_collection": "für die Sammlung.",
@@ -1640,6 +1641,7 @@
     "added_again": "„{{title}}“ war schon vorhanden: Sie haben jetzt {{quantity}}.",
     "found_elsewhere": "{{missing}} kennt diesen Titel nicht, diese Ergebnisse stammen von {{found}}.",
     "identifier_no_match": "Nichts gefunden für {{code}}.",
+    "not_found_action_working": "Wird ausgeführt…",
     "photo_btn": "Mit einem Foto suchen",
     "photo_reading": "Foto wird gelesen…",
     "photo_unknown": "Auf diesem Foto ist nichts zu erkennen. Versuch es näher, mit gut sichtbarem Titel.",

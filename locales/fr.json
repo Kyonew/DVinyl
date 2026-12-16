@@ -106,7 +106,8 @@
     "too_many_attempts_blocked": "Trop de tentatives. Réessaie dans 5 minutes.",
     "404_title": "Oups ! Sillon sans issue.",
     "404_desc": "La page que vous cherchez semble avoir été rayée de la collection ou le module associé est actuellement désactivé.",
-    "not_found": "Élément introuvable."
+    "not_found": "Élément introuvable.",
+    "action_unavailable": "Cette action n'est pas disponible."
   },
   "messages": {
     "saved": "Enregistré !",
@@ -1588,6 +1589,7 @@
     "added_again": "« {{title}} » y était déjà : vous en avez maintenant {{quantity}}.",
     "found_elsewhere": "{{missing}} ne connaît pas celui-ci, ces résultats viennent de {{found}}.",
     "identifier_no_match": "Rien trouvé pour {{code}}.",
+    "not_found_action_working": "En cours…",
     "photo_btn": "Chercher avec une photo",
     "photo_reading": "Lecture de la photo…",
     "photo_unknown": "Rien de reconnaissable sur cette photo. Essayez de plus près, avec le titre bien visible.",

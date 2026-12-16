@@ -457,6 +457,38 @@ export interface ExternalSource {
   // What lets scan mode (settings.instantAdd) save it without the confirm page being
   // looked at. Left unset by any source whose search is fuzzy.
   exactQuery?(query: string): boolean;
+
+  // Optional recovery action offered on the add page when this source finds nothing for
+  // an exact identifier (an ISBN a source does not know, say). One per source: the add
+  // page shows its button and posts to the generic add-{type}/not-found-action endpoint.
+  // Availability is checked when rendering and again when the action is called.
+  notFoundAction?: NotFoundAction;
+}
+
+export interface NotFoundActionContext {
+  identifier: string;
+  settings: any;
+  req: any;
+  t: (key: string, options?: any) => string;
+}
+
+export interface NotFoundActionResult {
+  // Overrides for the search the add page re-runs after the action succeeds; by default
+  // it re-runs the missed identifier against the missed source.
+  requery?: { query?: string; source?: string };
+}
+
+export interface NotFoundAction {
+  id: string;
+  label: string; // i18n key or plain text
+  description?: string; // i18n key or plain text
+  // Whether to offer the action for this missed identifier/context. Also checked by
+  // the endpoint, so a direct call cannot run an action that is switched off.
+  available?(ctx: NotFoundActionContext): Promise<boolean>;
+  handler(
+    ctx: NotFoundActionContext,
+    params: Record<string, any>
+  ): Promise<NotFoundActionResult | void> | NotFoundActionResult | void;
 }
 
 export interface PluginSortOption {

@@ -1,4 +1,4 @@
-import { PluginDefinition, ExternalSource, SearchProvider } from './types';
+import { PluginDefinition, ExternalSource, SearchProvider, NotFoundAction } from './types';
 import { PermanentRefreshError } from './helpers';
 import { metadataLanguage } from './metadataLanguage';
 import { keepOwnerValues } from './keptFields';
@@ -32,6 +32,7 @@ export function sourceFromProvider(
     // being split into two sources wearing the same name.
     searchImages?(query: string, options?: { language?: string }): Promise<string[]>;
     exactQuery?(query: string): boolean;
+    notFoundAction?: NotFoundAction;
     lookupTimeoutMs?: number;
     importNote?: string;
   }

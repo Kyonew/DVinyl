@@ -1035,7 +1035,8 @@
     "too_many_attempts_blocked": "Demasiados intentos. Inténtalo de nuevo en 5 minutos.",
     "too_many_attempts_timed": "Demasiados intentos. Inténtalo de nuevo en {{segundos}} segundos.",
     "username_taken": "Este nombre de usuario ya está en uso.",
-    "not_found": "Elemento no encontrado."
+    "not_found": "Elemento no encontrado.",
+    "action_unavailable": "Esta acción no está disponible."
   },
   "footer": {
     "for_collection": "para la colección.",
@@ -1640,6 +1641,7 @@
     "added_again": "«{{title}}» ya estaba: ahora tienes {{quantity}}.",
     "found_elsewhere": "{{missing}} no conoce este, estos resultados vienen de {{found}}.",
     "identifier_no_match": "No se ha encontrado nada para {{code}}.",
+    "not_found_action_working": "Procesando…",
     "photo_btn": "Buscar con una foto",
     "photo_reading": "Leyendo la foto…",
     "photo_unknown": "No se reconoce nada en esta foto. Prueba más cerca, con el título bien visible.",
