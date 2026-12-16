@@ -274,13 +274,6 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         // Who among the members of the reader's collections wishes for each result.
         const wishes = await memberWishesFor(plugin, req.user?._id, results);
         results.forEach((result: any, index: number) => { result.memberWishes = wishes[index]; });
-        // What the collection being added to already holds of each result.
-        const owned = await ownedCopiesFor(plugin, {
-          id: res.locals.activeCollectionId,
-          isAdmin: res.locals.collectionRole === 'admin',
-          settings: res.locals.settings
-        }, results);
-        results.forEach((result: any, index: number) => { result.owned = owned[index]; });
 
         // Scan mode: the query named one exact item and one thing came back, so there is
         // nothing to choose between. Straight to the confirm page, which submits itself.
@@ -293,6 +286,14 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           const token = issueInstantAddToken(req, plugin.id);
           return res.redirect(`${path}${path.includes('?') ? '&' : '?'}instant=${token}`);
         }
+
+        // What the collection being added to already holds of each result.
+        const owned = await ownedCopiesFor(plugin, {
+          id: res.locals.activeCollectionId,
+          isAdmin: res.locals.collectionRole === 'admin',
+          settings: res.locals.settings
+        }, results);
+        results.forEach((result: any, index: number) => { result.owned = owned[index]; });
 
         res.render('add', {
           results,

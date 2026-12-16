@@ -212,8 +212,11 @@
 
                             <%# Already in the collection being added to: how many copies, and
                                 which ones in the tooltip. Faded when only the title matches. %>
-                            <% if (item.owned) { %>
-                                <div class="flex items-center gap-1 mb-1 text-[10px] font-bold <%= item.owned.exact ? 'text-emerald-600 dark:text-emerald-400' : 'text-emerald-600/70 dark:text-emerald-400/70' %>" title="<%= item.owned.copies.map(c => (c.label || item.title) + (c.quantity > 1 ? ' ×' + c.quantity : '')).join('\n') %>">
+                            <% if (item.owned) {
+                                const trOwned = s => isTranslationKey(s) ? t(s, { defaultValue: s }) : s;
+                                const copyText = c => (c.labels.map(trOwned).join(' · ') || item.title) + (c.quantity > 1 ? ' ×' + c.quantity : '');
+                            %>
+                                <div class="flex items-center gap-1 mb-1 text-[10px] font-bold <%= item.owned.exact ? 'text-emerald-600 dark:text-emerald-400' : 'text-emerald-600/70 dark:text-emerald-400/70' %>" title="<%= item.owned.copies.map(copyText).join('\n') %>">
                                     <i class="fa-<%= item.owned.exact ? 'solid' : 'regular' %> fa-circle-check text-[9px]"></i>
                                     <span class="truncate"><%= t('owned.badge', { count: item.owned.total }) %></span>
                                 </div>

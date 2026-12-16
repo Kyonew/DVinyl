@@ -16,7 +16,9 @@ const collection = { id: SHELF, isAdmin: true, settings: { modules: { games: tru
 
 function stub(items: any[]) {
   const asked: any[] = [];
-  (db.items as any).find = async (filter: any) => { asked.push(filter); return items; };
+  // Read twice: the shelf to compare, then the copies found, by their ids.
+  const stored = items.map((item, i) => ({ _id: String(i + 1).padStart(24, '0'), ...item }));
+  (db.items as any).find = async (filter: any) => { asked.push(filter); return stored; };
   return asked;
 }
 
@@ -36,8 +38,8 @@ test('copies of the very release are counted, with what each one is', async () =
     total: 3,
     exact: true,
     copies: [
-      { label: 'PlayStation 2 · PAL', quantity: 2, exact: true },
-      { label: 'PS3 · PAL', quantity: 1, exact: true }
+      { labels: ['PlayStation 2', 'PAL'], quantity: 2, exact: true },
+      { labels: ['PS3', 'PAL'], quantity: 1, exact: true }
     ]
   });
   assert.equal(none, null);
@@ -53,7 +55,7 @@ test('a copy entered by hand matches the same title by the same creator, as a ne
     { id: 7, source: 'igdb', title: 'shadow of the colossus', creator: 'sony' },
     { id: 8, source: 'igdb', title: 'Ico' }
   ]);
-  assert.deepEqual(sotc, { total: 1, exact: false, copies: [{ label: 'PlayStation 2', quantity: 1, exact: false }] });
+  assert.deepEqual(sotc, { total: 1, exact: false, copies: [{ labels: ['PlayStation 2'], quantity: 1, exact: false }] });
   assert.equal(ico, null);
 });
 
@@ -73,4 +75,33 @@ test('only the owned shelf of the active collection is read, as this reader sees
   assert.match(query, new RegExp(SHELF));
   assert.match(query, new RegExp(HIDDEN), 'what the rules hide from this reader stays out');
   assert.match(query, /"in_wishlist"[^}]*false/, 'a wish is not a copy owned');
+});
+
+test('entries nothing tells apart are one line, and a type without its own badge says its format', async () => {
+  const movies: any = {
+    id: 'dvd', kind: 'Dvd', creatorField: 'director', externalIdField: 'tmdb_id',
+    sources: [{ id: 'tmdb', name: 'TMDB', search: async () => [], getDetails: async () => ({}) }],
+    formats: [{ value: 'bluray', label: 'media.bluray' }]
+  };
+  stub([
+    { title: 'Alien', source: 'tmdb', source_id: '348', format: 'bluray' },
+    { title: 'Alien', source: 'tmdb', source_id: '348', format: 'bluray', quantity: 2 },
+    { title: 'Alien', source: 'tmdb', source_id: '348', format: 'betamax' }
+  ]);
+  const [alien] = await ownedCopiesFor(movies, collection, [{ id: 348, source: 'tmdb', title: 'Alien' }]);
+  assert.deepEqual(alien, {
+    total: 4,
+    exact: true,
+    copies: [
+      { labels: ['media.bluray'], quantity: 3, exact: true },
+      { labels: ['betamax'], quantity: 1, exact: true }
+    ]
+  });
+});
+
+test('a hand-entered title still matches when its collection ignores other articles', async () => {
+  // The collection keeps "The" in its sort titles; the comparison must not depend on it.
+  stub([{ title: 'The Last of Us', sort_title: 'the last of us', publisher: 'Sony', platform: 'PS3' }]);
+  const [hit] = await ownedCopiesFor(plugin, collection, [{ id: 9, source: 'igdb', title: 'The Last of Us', publisher: 'Sony' }]);
+  assert.equal(hit?.total, 1);
 });
