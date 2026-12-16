@@ -1,7 +1,8 @@
 import { PluginApiRoute } from '../../core/types';
 import { db } from '../../core/db';
 import { and, eq, filled, idOf } from '../../core/db/query';
-import { fetchTcgdexCard } from './tcgdex';
+import { metadataLanguage } from '../../core/metadataLanguage';
+import { fetchTcgdexCard, tcgdexLanguages } from './tcgdex';
 
 // GET ALL COLLECTION POKÉMON CARD IDs (used for the global estimate button).
 // Response key is literally `albums` for every plugin, not just music - the
@@ -27,7 +28,8 @@ async function getCollectionIds(req: any, res: any) {
 async function getEstimate(req: any, res: any) {
   try {
     const cardId = req.params.cardId;
-    const card = await fetchTcgdexCard(cardId);
+    // English first, as ever: the reader's own language only serves a card English lacks.
+    const card = await fetchTcgdexCard(cardId, [...new Set(['en', ...tcgdexLanguages(metadataLanguage(req))])]);
     const variants = card.variants_detailed || [];
     const userCurrency = res.locals.user.currency || 'USD';
 

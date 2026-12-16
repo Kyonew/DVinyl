@@ -2,7 +2,8 @@ import { PluginDefinition } from '../../core/types';
 import { PermanentRefreshError, splitTagFields } from '../../core/helpers';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, ne, or, Filter } from '../../core/db/query';
-import { TcgdexProvider, fetchTcgdexCard } from './tcgdex';
+import { TcgdexProvider, cardCategory, fetchTcgdexCard, tcgdexLanguages } from './tcgdex';
+import { metadataLanguage } from '../../core/metadataLanguage';
 import { pokemonApiRoutes } from './apiRoutes';
 import { CARD_CONDITIONS, CARD_CONDITION_ENUM, POKEMON_FORMATS } from './constants';
 
@@ -47,8 +48,8 @@ export const pokemonPlugin: PluginDefinition = {
   ],
 
   imageSearchProvider: {
-    async search(query: string): Promise<string[]> {
-      const results = await tcgdex.search(query, { limit: 12 });
+    async search(query: string, options?: { language?: string }): Promise<string[]> {
+      const results = await tcgdex.search(query, { limit: 12, language: options?.language });
       return results.map(r => r.cover_image).filter(Boolean) as string[];
     }
   },
@@ -235,16 +236,18 @@ export const pokemonPlugin: PluginDefinition = {
     };
   },
 
-  async refreshItem(item: any): Promise<Record<string, any>> {
+  async refreshItem(item: any, req: any): Promise<Record<string, any>> {
     if (!item.pokemon_card_id) {
       throw new PermanentRefreshError('No Pokemon TCG card id to refresh');
     }
-    const card = await fetchTcgdexCard(item.pokemon_card_id);
+    const card = await fetchTcgdexCard(item.pokemon_card_id, tcgdexLanguages(metadataLanguage(req)));
     const types = card.types || [];
     return {
+      // The card's name changes with the language; one its owner rewrote stays (core/keptFields.ts).
+      title: card.name || item.title,
       set_name: card.set?.name || item.set_name,
       card_number: card.localId || item.card_number,
-      category: card.category || item.category,
+      category: card.category ? cardCategory(card.category) : item.category,
       rarity: card.rarity || item.rarity,
       artist: card.illustrator || item.artist,
       hp: card.hp || item.hp,

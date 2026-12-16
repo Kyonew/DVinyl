@@ -140,6 +140,9 @@ Just enable the ones you want per collection from the admin panel and they work 
 | Digimon | [DigimonCard.io](https://digimoncard.io/) |
 | Flesh and Blood | [goagain.dev](https://goagain.dev/) |
 
+Pokémon cards are searched and filled in in the collection's *Language of fetched information*
+(each member's own by default), then in English for a card that language does not have.
+
 > [!NOTE]
 > These are community-run, best-effort sources: card coverage can lag behind the very newest
 > set releases. If a search comes up empty for a card you know exists, "Add manually" still works.
