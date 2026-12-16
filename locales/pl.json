@@ -2802,6 +2802,9 @@
     "badge_member": "Na liście życzeń: {{member}}",
     "badge_self": "Na Twojej liście życzeń"
   },
+  "owned": {
+    "badge": "Posiadane ×{{count}}"
+  },
   "release_types": {
     "single": "Singiel",
     "maxi_single": "Maksisingiel",

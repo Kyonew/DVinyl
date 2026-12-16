@@ -2780,6 +2780,9 @@
     "badge_member": "Desiderato da {{member}}",
     "badge_self": "Nella tua lista dei desideri"
   },
+  "owned": {
+    "badge": "Posseduto ×{{count}}"
+  },
   "release_types": {
     "single": "Singolo",
     "maxi_single": "Maxi singolo",
