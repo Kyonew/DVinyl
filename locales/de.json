@@ -1600,6 +1600,7 @@
     "col_title": "Titel",
     "col_duration": "Dauer",
     "add_track": "Titel hinzufügen",
+    "artist_per_track": "Künstler pro Titel",
     "rating": "Bewertung",
     "tags": "Tags",
     "tags_placeholder": "House, Funk, Sample...",

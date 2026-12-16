@@ -140,7 +140,7 @@
                                 data-order="<%= index %>"
                                 data-title="<%= track.title || '' %>"
                                 data-album="<%= line.item.title || '' %>"
-                                data-search="<%= [track.title, line.item.title, line.creator, track.key, ...(track.tags || [])].filter(Boolean).join(' ').toLowerCase() %>"
+                                data-search="<%= [track.title, track.artist, line.item.title, line.creator, track.key, ...(track.tags || [])].filter(Boolean).join(' ').toLowerCase() %>"
                                 data-rating="<%= track.rating || 0 %>"
                                 data-bpm="<%= track.bpm || '' %>"
                                 data-key="<%= track.key || '' %>"
@@ -148,6 +148,7 @@
                                 <td class="list-rank px-3 py-2 text-xs font-mono opacity-40 align-top"><%= index + 1 %></td>
                                 <td class="px-3 py-2 align-top">
                                     <div class="font-bold"><%= track.title %></div>
+                                    <% if (track.artist) { %><div class="text-xs opacity-70"><%= track.artist %></div><% } %>
                                     <a href="<%= baseUrl + line.plugin.routePrefix %>/<%= line.item._id %>" class="md:hidden text-xs opacity-60 hover:text-primary-theme"><%= line.item.title %><%= line.creator ? ' · ' + line.creator : '' %></a>
                                     <% if ((track.tags || []).length > 0) { %>
                                         <div class="flex flex-wrap gap-1 mt-1">

@@ -1608,6 +1608,7 @@
     "col_title": "Название",
     "col_duration": "Длительность",
     "add_track": "Добавить трек",
+    "artist_per_track": "Исполнитель для каждого трека",
     "rating": "Оценка",
     "tags": "Теги",
     "tags_placeholder": "хаус, фанк, сэмпл…",

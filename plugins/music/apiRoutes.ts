@@ -351,7 +351,8 @@ async function getTrackLyrics(req: any, res: any) {
     }
 
     // A name typed or imported with the number Discogs gives homonyms: lyrics.ovh won't know it.
-    const artist = cleanArtists(item.artist);
+    // A compilation's own artist ("Various") sings none of its tracks.
+    const artist = cleanArtists(track.artist || item.artist);
     const title = String(track.title || '').trim();
     if (!artist || !title) return res.json({ success: false, error: 'not_found' });
 

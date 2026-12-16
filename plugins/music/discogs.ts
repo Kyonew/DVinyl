@@ -3,6 +3,7 @@ import { fetchJson, isBarcodeQuery } from '../../core/helpers';
 import { STANDARD_FORMAT_TERMS } from './constants';
 import { mediaOfFormat, mediaTypeOfFormat, otherMediaFromDiscogs, physicalForMedium, physicalFromDiscogs, PhysicalDetails } from './formatDetails';
 import { artistsOf, cleanArtists, cleanName, pressingFromDiscogs } from './pressing';
+import { tracklistOf } from './tracks';
 
 export class DiscogsProvider implements SearchProvider {
   name = 'Discogs';
@@ -217,7 +218,7 @@ export class DiscogsProvider implements SearchProvider {
       catalog_number: data.labels && data.labels.length > 0 ? data.labels[0].catno : '',
       format_type: formatType.join(', '),
       variant_color: variantColor.join(', '),
-      tracklist: data.tracklist || [],
+      tracklist: tracklistOf(data),
       cover_image: data.images && data.images.length > 0 ? data.images[0].resource_url : '',
       discogs_id: data.id,
       country: data.country || '',

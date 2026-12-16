@@ -195,18 +195,19 @@ router.get('/api/lists/:id/candidates', requireAuth, requireCollectionRole('edit
     };
 
     if (list.kind === 'tracks') {
-      // Only the tracks whose title matches, not every track of an album that does.
+      // Only the tracks whose title or own artist matches, not every track of an album that does.
       const items = await db.items.find(
-        and(eq('collection', idOf(collectionId)), missing('parent'), contains('tracklist.title', q)),
+        and(eq('collection', idOf(collectionId)), missing('parent'), or(contains('tracklist.title', q), contains('tracklist.artist', q))),
         { sort: [asc('sort_title')], limit: MAX_CANDIDATES }
       );
       const present = new Set(list.entries.map((e: any) => `${e.item}:${e.track}`));
       const results: any[] = [];
       for (const raw of items as any[]) {
         for (const track of raw.tracklist || []) {
-          if (!regex.test(track.title || '') || results.length >= MAX_CANDIDATES) continue;
+          if (!(regex.test(track.title || '') || regex.test(track.artist || '')) || results.length >= MAX_CANDIDATES) continue;
           results.push({
             ...describe(raw),
+            ...(track.artist ? { creator: track.artist } : {}),
             track: String(track._id),
             trackTitle: track.title,
             position: track.position || '',

@@ -35,3 +35,10 @@ test('changing a field back to the source value, or handing it back, unkeeps it'
   assert.ok(sameValue(null, ''));
   assert.ok(!sameValue(['a'], ['b']));
 });
+
+test('rows that only came back with new ids or blank columns are not an edit', () => {
+  const stored = { runouts: [{ _id: 'a1', side: 'A', inscription: 'XYZ 1' }] };
+  assert.equal(trackOwnerEdits(stored, { runouts: [{ _id: 'b2', side: 'A', inscription: 'XYZ 1', matrix: '' }] }), null);
+  const edited = trackOwnerEdits(stored, { runouts: [{ _id: 'b2', side: 'A', inscription: 'XYZ 2' }] });
+  assert.deepEqual(edited?.set.kept_fields, ['runouts']);
+});

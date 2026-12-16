@@ -98,7 +98,10 @@
                             <% item.tracklist.forEach(track => { %>
                                 <li class="flex gap-3 opacity-70 hover:opacity-100 transition-opacity">
                                     <span class="font-mono opacity-50 w-6 text-right flex-shrink-0"><%= track.position %></span>
-                                    <span class="truncate"><%= track.title %></span>
+                                    <span class="min-w-0">
+                                        <span class="block truncate"><%= track.title %></span>
+                                        <% if (track.artist) { %><span class="block truncate text-xs opacity-70"><%= track.artist %></span><% } %>
+                                    </span>
                                     <% if (track.duration) { %>
                                         <span class="ml-auto text-xs opacity-50"><%= track.duration %></span>
                                     <% } %>

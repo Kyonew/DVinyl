@@ -1548,6 +1548,7 @@
     "col_title": "Title",
     "col_duration": "Dur.",
     "add_track": "Add track",
+    "artist_per_track": "Artist per track",
     "rating": "Rating",
     "tags": "Tags",
     "tags_placeholder": "house, funk, sample...",

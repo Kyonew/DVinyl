@@ -4,11 +4,18 @@
             <i class="fa-solid fa-music"></i> <%= t('confirm_vinyl.tracks_title') %>
             <span id="tlCount" class="font-mono font-normal text-xs opacity-60"></span>
         </h3>
+        <%# Offered while no track names an artist of its own; from there on the inputs show. %>
+        <button type="button" id="tlArtistsBtn" class="text-xs font-bold opacity-50 hover:opacity-100 hover:text-primary-theme transition-all">
+            <i class="fa-solid fa-user-plus"></i> <%= t('tracklist.artist_per_track') %>
+        </button>
     </div>
 
     <div class="mb-1 hidden md:grid grid-cols-[3.5rem_1fr_3.5rem_1.5rem] gap-2 px-1">
         <span class="text-[10px] font-bold uppercase opacity-30"><%= t('tracklist.col_position') %></span>
-        <span class="text-[10px] font-bold uppercase opacity-30"><%= t('tracklist.col_title') %></span>
+        <span class="flex gap-1.5 text-[10px] font-bold uppercase opacity-30">
+            <span class="flex-1"><%= t('tracklist.col_title') %></span>
+            <span class="tl-artist-part flex-1 hidden"><%= t('confirm_vinyl.field_artist') %></span>
+        </span>
         <span class="text-[10px] font-bold uppercase opacity-30 text-right"><%= t('tracklist.col_duration') %></span>
         <span></span>
     </div>
@@ -29,16 +36,32 @@
     const jsonIn = document.getElementById('tlJson');
     const countEl = document.getElementById('tlCount');
     const addBtn = document.getElementById('tlAddBtn');
+    const artistsBtn = document.getElementById('tlArtistsBtn');
+    const artistLabel = <%- JSON.stringify(t('confirm_vinyl.field_artist')).replace(/</g, '\\u003c') %>;
+    let withArtists = false;
+
+    function showArtists() {
+        withArtists = true;
+        artistsBtn.classList.add('hidden');
+        document.querySelectorAll('.tl-artist-part').forEach(el => el.classList.remove('hidden'));
+    }
 
     function updateJson() {
         // Spread the original track object first: per-track user data (rating,
         // tags, notes, bpm, key, lyrics) and subdoc _id must survive an edit.
-        const tracks = Array.from(editor.querySelectorAll('.tl-row')).map(row => ({
-            ...(row._track || {}),
-            position: row.querySelector('.tl-pos').value.trim(),
-            title: row.querySelector('.tl-title').value.trim(),
-            duration: row.querySelector('.tl-dur').value.trim()
-        }));
+        const tracks = Array.from(editor.querySelectorAll('.tl-row')).map(row => {
+            const track = {
+                ...(row._track || {}),
+                position: row.querySelector('.tl-pos').value.trim(),
+                title: row.querySelector('.tl-title').value.trim(),
+                duration: row.querySelector('.tl-dur').value.trim()
+            };
+            // Left out when blank, as a track without one is stored: an empty value would
+            // read as a change of the tracklist by its owner.
+            const artist = row.querySelector('.tl-artist').value.trim();
+            if (artist) track.artist = artist; else delete track.artist;
+            return track;
+        });
         jsonIn.value = JSON.stringify(tracks);
         const n = tracks.filter(t => t.title).length;
         countEl.textContent = n ? `(${n})` : '';
@@ -60,6 +83,17 @@
         title.type = 'text'; title.value = track.title || '';
         title.placeholder = '...';
         title.className = base + ' tl-title';
+
+        const artist = document.createElement('input');
+        artist.type = 'text'; artist.value = track.artist || '';
+        artist.placeholder = artistLabel;
+        artist.setAttribute('aria-label', artistLabel);
+        artist.className = base + ' tl-artist tl-artist-part' + (withArtists ? '' : ' hidden');
+
+        // Side by side where there is room, the artist under the title on a phone.
+        const names = document.createElement('div');
+        names.className = 'flex flex-col md:flex-row gap-1.5 min-w-0';
+        names.append(title, artist);
 
         const dur = document.createElement('input');
         dur.type = 'text'; dur.value = track.duration || '';
@@ -85,16 +119,15 @@
             updateJson();
         });
 
-        [pos, title, dur].forEach(inp => {
-            row.appendChild(inp);
-            inp.addEventListener('input', updateJson);
-        });
-        row.appendChild(del);
+        row.append(pos, names, dur, del);
+        [pos, title, artist, dur].forEach(inp => inp.addEventListener('input', updateJson));
         return row;
     }
 
     const initial = JSON.parse(jsonIn.value || '[]');
     initial.forEach(t => editor.appendChild(makeRow(t)));
+    if (initial.some(t => t.artist)) showArtists();
+    artistsBtn.addEventListener('click', showArtists);
     updateJson();
 
     addBtn.addEventListener('click', () => {

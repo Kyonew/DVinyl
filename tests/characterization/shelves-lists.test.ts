@@ -231,6 +231,23 @@ describe('lists', { skip: !backend }, () => {
     assert.deepEqual(items.json().lists.map((l: any) => l.name), ['Favourites']);
   });
 
+  it('finds a compilation and its track by the artist of that track alone', async () => {
+    await addMusic(admin, {
+      title: 'Sampler', artist: 'Various',
+      tracklist_json: JSON.stringify([{ position: 'A1', title: 'First', artist: 'Wim Mertens' }, { position: 'A2', title: 'Second', artist: 'Philip Glass' }, { position: 'A3', title: 'Third' }])
+    });
+    const sampler = (await exportInstance(admin)).albums.find(item => item.title === 'Sampler');
+    assert.deepEqual(sampler.tracklist.map((t: any) => t.artist), ['Wim Mertens', 'Philip Glass', undefined]);
+
+    assert.match((await admin.get('/collection?search=mertens')).text, /Sampler/);
+    assert.doesNotMatch((await admin.get('/collection?search=mertens')).text, /With Tracks/);
+    assert.match((await admin.get(`/album/${sampler._id}`)).text, /Philip Glass/);
+
+    const list = await listNamed('Mixtape');
+    const found = (await admin.get(`/api/lists/${list._id}/candidates?q=glass`)).json().results;
+    assert.deepEqual(found.map((r: any) => [r.trackTitle, r.creator, r.title]), [['Second', 'Philip Glass', 'Sampler']]);
+  });
+
   it('deletes a list', async () => {
     const stored = await listNamed('Mixtape');
     const reply = await admin.postForm(`/lists/${stored._id}/delete`, {});

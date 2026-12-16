@@ -3,6 +3,7 @@ import { sourceFromProvider, imageSourceFrom } from '../../core/sources';
 import { DiscogsProvider } from './discogs';
 import { DISCOGS_CURRENCIES, STANDARD_FORMAT_TERMS } from './constants';
 import { cleanArtists, cleanName, pressingFromDiscogs } from './pressing';
+import { tracklistOf } from './tracks';
 import { DISC_SIZES, RELEASE_TYPES, SPEEDS, mediaOfFormat, otherMediaFromDiscogs, physicalForMedium, physicalFrom, physicalFromDiscogs, wordsOf } from './formatDetails';
 import { musicImporters } from './importers';
 import { musicApiRoutes, discogsGalleryImages } from './apiRoutes';
@@ -65,7 +66,7 @@ export const musicPlugin: PluginDefinition = {
   routePrefix: '/album',
   collectionType: 'music',
   creatorField: 'artist',
-  extraSearchFields: ['tracklist.title', 'tracklist.tags', 'runouts.inscription', 'runouts.matrix', 'runouts.stamper', 'runouts.notes', 'pressing_plant', 'mastering_studio', 'mastering_engineer', 'cutting_method', 'pressing_notes', 'catalog_number'],
+  extraSearchFields: ['tracklist.title', 'tracklist.artist', 'tracklist.tags', 'runouts.inscription', 'runouts.matrix', 'runouts.stamper', 'runouts.notes', 'pressing_plant', 'mastering_studio', 'mastering_engineer', 'cutting_method', 'pressing_notes', 'catalog_number'],
   supportsBarcodeSearch: false,
   aspectRatioClass: 'aspect-square',
   imageLabels: { main: 'detail.official_cover' },
@@ -193,6 +194,8 @@ export const musicPlugin: PluginDefinition = {
       fields: {
         position: { type: 'text' },
         title: { type: 'text' },
+        // Only when it is not the record's own: a compilation, a split, a guest.
+        artist: { type: 'text' },
         duration: { type: 'text' },
         rating: { type: 'number', min: 0, max: 5 },
         tags: { type: 'texts' },
@@ -634,7 +637,7 @@ export const musicPlugin: PluginDefinition = {
     const userFields = ['rating', 'tags', 'notes', 'bpm', 'key', 'lyrics'];
     const norm = (s: any) => String(s || '').trim().toLowerCase();
     const oldTracks: any[] = (item.tracklist || []).map((t: any) => t.toObject ? t.toObject() : t);
-    const freshTracks: any[] = data.tracklist || [];
+    const freshTracks: any[] = tracklistOf(data);
     const claimed = new Set<any>();
     const matchOf: any[] = new Array(freshTracks.length).fill(null);
     const passes: ((t: any) => string)[] = [
@@ -660,6 +663,8 @@ export const musicPlugin: PluginDefinition = {
       // The track keeps its id as well: a playlist points at it by that id, and a
       // fresh one on every refresh would silently empty every playlist holding it.
       const merged: any = { ...t, _id: old._id };
+      // One typed by hand stays where Discogs names none.
+      if (!merged.artist && old.artist) merged.artist = old.artist;
       for (const f of userFields) {
         if (old[f] !== undefined && old[f] !== null) merged[f] = old[f];
       }

@@ -1556,6 +1556,7 @@
     "col_title": "Tytuł",
     "col_duration": "Czas",
     "add_track": "Dodaj utwór",
+    "artist_per_track": "Wykonawca dla każdego utworu",
     "rating": "Ocena",
     "tags": "Tagi",
     "tags_placeholder": "house, funk, sample...",
