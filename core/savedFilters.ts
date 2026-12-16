@@ -58,8 +58,8 @@ export function newSavedFilter(name: unknown, query: unknown): SavedFilter | { e
 /**
  * Saved views offered as navbar shortcuts, beside the ones the core and the plugins
  * declare. A shortcut is stored by id in settings.navbarShortcuts, so a view's stays
- * `view_<its id>`: renaming the view renames the shortcut, and deleting it leaves an id
- * nothing resolves, which the navbar skips like any other unknown id.
+ * `view_<its id>`. Deleting the view takes its shortcut with it; an id nothing resolves
+ * any more is skipped by the navbar like any other unknown id.
  */
 export const VIEW_SHORTCUT_PREFIX = 'view_';
 

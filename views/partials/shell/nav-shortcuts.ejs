@@ -105,6 +105,11 @@
           if (isModuleActive) visibleShortcuts.push({ ...item, current: shortcutIsCurrent(item.url, item.viewQuery) });
       });
   }
+  // A view open is the one page shown: the shortcut of its type steps back, as only the
+  // closest match may be marked.
+  if (visibleShortcuts.some(s => s.current && s.viewQuery !== undefined)) {
+      visibleShortcuts.forEach(s => { if (s.viewQuery === undefined) s.current = false; });
+  }
 %>
 <% if (shortcutVariant === 'side') { %>
   <ul class="dv-side-list flex flex-col">
@@ -138,8 +143,8 @@
     <% visibleShortcuts.forEach(item => { %>
     <li>
       <a href="<%= baseUrl + item.url %>"
-        class="flex items-center h-10 px-4 rounded-full card-theme text-sm font-semibold whitespace-nowrap">
-        <%= item.label %>
+        class="flex items-center h-10 px-4 max-w-[16rem] rounded-full card-theme text-sm font-semibold">
+        <span class="truncate"><%= item.label %></span>
       </a>
     </li>
     <% }) %>
@@ -149,8 +154,9 @@
   <ul class="flex flex-col font-medium p-4 md:p-0 mt-4 rounded-lg md:flex-row md:space-x-8 md:mt-0 md:border-0 md:bg-transparent">
     <% visibleShortcuts.forEach(item => { %>
     <li>
-      <a href="<%= baseUrl + item.url %>" <%- item.current ? 'aria-current="page"' : '' %>
-        class="block py-2 px-3 md:p-0 <%= item.current ? 'text-primary-theme' : 'text-[var(--text-sub)]' %> hover:text-primary-theme transition-colors">
+      <%# The name of a saved view is free text: cut short on the bar, whole in the tooltip. %>
+      <a href="<%= baseUrl + item.url %>" <%- item.current ? 'aria-current="page"' : '' %> <% if (item.viewQuery !== undefined) { %>title="<%= item.label %>"<% } %>
+        class="block <%= item.viewQuery !== undefined ? 'truncate md:max-w-[10rem]' : '' %> py-2 px-3 md:p-0 <%= item.current ? 'text-primary-theme' : 'text-[var(--text-sub)]' %> hover:text-primary-theme transition-colors">
         <%= item.label %>
       </a>
     </li>

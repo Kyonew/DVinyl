@@ -87,7 +87,7 @@ describe('record sizes, speeds and release types, and saved views', { skip: !bac
     assert.match(studio, /&lt;b&gt;Singles&lt;\/b&gt;/, 'under its name, escaped');
 
     reply = await admin.postForm('/admin/personnalisation/save', {
-      navbarShortcuts: ['global_home', `view_${id}`], statsWidgets: 'total', aspectRatioClass: 'aspect-square', fastAdd: ''
+      navbarShortcuts: ['global_home', 'music', `view_${id}`], statsWidgets: 'total', aspectRatioClass: 'aspect-square', fastAdd: ''
     });
     assert.equal(reply.status, 302);
 
@@ -95,11 +95,15 @@ describe('record sizes, speeds and release types, and saved views', { skip: !bac
     const shown = (await admin.get('/collection?page=1&nf_speed=45%20RPM&type=music')).text;
     assert.match(shown, /href="\/collection\?nf_speed=45\+RPM&amp;type=music"\s+aria-current="page"/);
     assert.doesNotMatch(shown, /<b>Singles<\/b>/);
+    // The type's own shortcut is not marked beside it: one page, one entry.
+    assert.doesNotMatch(shown, /href="\/collection\?type=music"\s+aria-current/);
     // Any other page of the type is not that view.
-    assert.doesNotMatch((await admin.get('/collection?type=music')).text, /href="\/collection\?nf_speed=45\+RPM&amp;type=music"\s+aria-current/);
+    const type = (await admin.get('/collection?type=music')).text;
+    assert.doesNotMatch(type, /href="\/collection\?nf_speed=45\+RPM&amp;type=music"\s+aria-current/);
+    assert.match(type, /href="\/collection\?type=music"\s+aria-current="page"/);
 
     reply = await admin.postJson(`/collection/saved-filters/${id}/delete`, {});
     assert.equal(reply.status, 200);
-    assert.deepEqual((await exportInstance(admin)).settings[0].navbarShortcuts, ['global_home']);
+    assert.deepEqual((await exportInstance(admin)).settings[0].navbarShortcuts, ['global_home', 'music']);
   });
 });
