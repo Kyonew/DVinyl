@@ -31,6 +31,14 @@ describe('3D boxes of the games', { skip: !backend }, () => {
   });
   after(async () => { await app?.stop(); });
 
+  it('shows a still box in the collection grid', async () => {
+    const page = (await admin.get('/collection?type=games')).text;
+    assert.match(page, /data-box3d="still"/);
+    // The phones' service worker keeps /styles/ until the app version changes: the
+    // address changes with the file instead.
+    assert.match(page, /\/styles\/box3d\.css\?v=[0-9a-f]{10}"/);
+  });
+
   it('shows a box to turn on the detail page, on phones and computers, and keeps the gallery', async () => {
     const page = (await admin.get(`/game/${gameId}`)).text;
     // The boxes themselves, not the script that looks them up.
@@ -41,9 +49,16 @@ describe('3D boxes of the games', { skip: !backend }, () => {
     assert.equal(page.match(/data-box3d-view="3d"/g)?.length, 2);
     assert.equal(page.match(/data-box3d-view="photo"/g)?.length, 2);
     assert.doesNotMatch(page, /data-cover-layer-show/);
-    // The phones' service worker keeps /styles/ until the app version changes: the
-    // address changes with the file instead.
-    assert.match(page, /\/styles\/box3d\.css\?v=[0-9a-f]{10}"/);
+  });
+
+  it('stands on the furniture on a spine made from its cover', async () => {
+    // The view draws nothing before a first piece of furniture exists; the game stands in its reserve.
+    assert.equal((await admin.postJson('/shelf/furniture', { name: 'Billy', layout: 'rows' })).status < 300, true);
+    const page = (await admin.get('/collection?type=games&view=shelf')).text;
+    assert.match(page, /data-art="cover"/);
+    // The quotes come HTML-escaped inside the style attribute.
+    assert.match(page, /--art: url\(&#39;https:\/\/example\.test\/sor\.jpg&#39;\)/);
+    assert.match(page, /class="shelf-art"/);
   });
 
   it('offers editors to choose another box on the game\'s page', async () => {
@@ -89,6 +104,7 @@ describe('3D boxes of the games', { skip: !backend }, () => {
   it('turned off, every page is as it was', async () => {
     assert.equal((await modules(false)).status, 302);
     assert.doesNotMatch((await admin.get('/collection?type=games')).text, /data-box3d/);
+    assert.doesNotMatch((await admin.get('/collection?type=games&view=shelf')).text, /class="shelf-art"/);
     const page = (await admin.get(`/game/${gameId}`)).text;
     assert.doesNotMatch(page, /data-box3d/);
     assert.match(page, /id="mainImage"/);

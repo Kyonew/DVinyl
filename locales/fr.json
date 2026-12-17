@@ -2912,7 +2912,7 @@
   },
   "box3d": {
     "setting": "Jaquettes 3D",
-    "setting_hint": "Affiche les jeux en boîte 3D à faire tourner sur la fiche. Les images viennent de ScreenScraper. Les vraies jaquettes demandent un compte membre ScreenScraper ; sans lui, la boîte est faite à partir de la jaquette.",
+    "setting_hint": "Affiche les jeux en boîtes 3D : figées dans les grilles, à faire tourner sur la fiche, avec leur vraie tranche dans le meuble. Les images viennent de ScreenScraper. Les vraies jaquettes demandent un compte membre ScreenScraper ; sans lui, la boîte est faite à partir de la jaquette.",
     "turn_label": "Boîte de {{title}}, glisser pour la tourner",
     "choose": "Choisir une autre jaquette 3D",
     "close": "Fermer",

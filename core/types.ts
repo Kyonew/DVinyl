@@ -5,6 +5,23 @@ import type { StoredFields } from './db/storedFields';
 // a moulded media case, a bound book or a box.
 export type SpineShape = 'sleeve' | 'jewel' | 'case' | 'book' | 'box';
 
+/**
+ * A spine's picture (PluginDefinition.spineArt). `strip`: the columns x to x + w of a
+ * picture textureW by textureH, stretched over the spine. `cover`: the left edge of the
+ * item's cover, darkened, under its title.
+ */
+export interface SpineArt {
+  url: string;
+  mode: 'strip' | 'cover';
+  x?: number;
+  w?: number;
+  textureW?: number;
+  textureH?: number;
+  // For a strip: the printed part of the spine, as shares of its height, when the spine
+  // is not printed from end to end, and the colour of what is around it.
+  paper?: { top: number; height: number; around: string };
+}
+
 export interface PluginDefinition {
   id: string;
   kind: string;
@@ -113,6 +130,12 @@ export interface PluginDefinition {
   // its few telling details (a jewel case hinge, the rounded top of a DVD case, the
   // bands of a bound book). Left out, the spine is drawn plain.
   spineSize?: Record<string, { thickness: number; height: number; shape?: SpineShape }>;
+
+  // The size of one item, when the plugin knows it better than its format says (a game's
+  // case is its platform's). Millimetres again, but drawn at true scale in both
+  // directions, where a format's thickness is compressed. `round`: its edges are, and the
+  // spine is shaded so. Null leaves it to spineSize.
+  spineSizeFor?(item: any): { thickness: number; height: number; shape?: SpineShape; round?: boolean } | null;
 
   creatorField: string;
 
@@ -307,10 +330,15 @@ export interface PluginDefinition {
 
   // Draws some of the plugin's items its own way instead of their flat cover (the games'
   // 3D boxes). customCover says, per item, what to draw (anything truthy, handed to the
-  // partials as `cover`) or null for the usual cover. detailCoverPartial, in partialsPath,
-  // fills the cover of the detail page.
+  // partials as `cover`) or null for the usual cover. The partials live in partialsPath:
+  // gridCoverPartial fills a grid tile, detailCoverPartial the cover of the detail page.
   customCover?(item: any, pluginSettings: Record<string, any>): any;
+  gridCoverPartial?: string;
   detailCoverPartial?: string;
+  // A picture for the item's spine on the furniture view, instead of its tint and title:
+  // a strip cut out of a larger picture, or the cover's own edge.
+  spineArt?(item: any, pluginSettings: Record<string, any>): SpineArt | null;
+
   detailZones?: DetailZone[];
 
   // Fetches fresh metadata for an item and says what to write. Owns the whole step,

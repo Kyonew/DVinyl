@@ -6,7 +6,14 @@ export interface SpineSize {
   // Millimetres tall, standing.
   height: number;
   shape?: SpineShape;
+  // Drawn at true scale in both directions (PluginDefinition.spineSizeFor).
+  exact?: boolean;
+  // Rounded edges, for the shading.
+  round?: boolean;
 }
+
+// The narrowest an exact spine gets: enough to be pointed at on a shelf scaled for records.
+const EXACT_MIN_PX = 8;
 
 // What a format nobody described is drawn as: a case of about DVD proportions.
 export const SPINE_FALLBACK: SpineSize = { thickness: 12, height: 190 };
@@ -62,6 +69,8 @@ export function formatOf(item: any): string {
 }
 
 export function sizeForItem(item: any, plugin?: PluginDefinition): SpineSize {
+  const exact = plugin?.spineSizeFor?.(item);
+  if (exact) return { ...exact, exact: true };
   return plugin?.spineSize?.[formatOf(item)] || SPINE_FALLBACK;
 }
 
@@ -89,14 +98,22 @@ export function tallestFormat(plugins: PluginDefinition[]): number {
 export function measureSpines(
   items: any[],
   pluginFor: (item: any) => PluginDefinition | undefined,
-  referenceHeightMm: number
+  referenceHeightMm: number,
+  settings?: any
 ): void {
   const reference = referenceHeightMm > 0 ? referenceHeightMm : SPINE_FALLBACK.height;
 
   for (const item of items) {
-    const size = sizeForItem(item, pluginFor(item));
+    const plugin = pluginFor(item);
+    const size = sizeForItem(item, plugin);
+    const art = plugin?.spineArt?.(item, settings?.pluginSettings?.[plugin.id] || {}) || null;
     item.spine = {
-      width: spineWidth(size.thickness),
+      ...(art ? { art } : {}),
+      width: size.exact
+        ? Math.max(EXACT_MIN_PX, Math.round(SPINE_MAX_HEIGHT_PX * size.thickness / reference))
+        : spineWidth(size.thickness),
+      ...(size.exact ? { exact: true } : {}),
+      ...(size.round ? { round: true } : {}),
       shape: size.shape || 'plain',
       tone: spineTone(item.title),
       // Floored so a format declared very short still has room for its own name.

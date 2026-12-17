@@ -3,12 +3,18 @@ import test from 'node:test';
 import { boxFor } from '../plugins/games/caseSizes';
 import { parseGeometry } from '../plugins/games/box3d';
 import gamesPlugin from '../plugins/games/index';
+import { measureSpines } from '../core/spine';
 
 const PS3_PRINT = 'width=1224,height=680,front=581,spine=65';
 const MD_PRINT = 'width=1061,height=680,front=484,spine=96';
 const size = (item: any, print = '') => {
   const { width, height, depth } = boxFor({ item_kind: 'game', format: 'physical', ...item }, parseGeometry(print));
   return [width, height, depth];
+};
+const shelfSpine = (item: any, reference = 200) => {
+  const items: any[] = [{ title: 'T', item_kind: 'game', format: 'physical', cover_image: 'c.jpg', ...item }];
+  measureSpines(items, () => gamesPlugin, reference, { pluginSettings: {} });
+  return items[0].spine;
 };
 
 test('a case has the size of its platform, in millimetres', () => {
@@ -54,12 +60,47 @@ test('an unknown platform without a print is a plain case', () => {
   assert.deepEqual(size({}), [135, 190, 14]);
 });
 
+test('a game stands on the shelf at true scale: as thin as it is tall, for real', () => {
+  const ps3 = shelfSpine({ platform: 'PlayStation 3' });
+  assert.deepEqual([ps3.width, ps3.height], [13, 154]);
+  const md = shelfSpine({ platform: 'Sega Mega Drive/Genesis' });
+  assert.deepEqual([md.width, md.height], [23, 160]);
+  assert.equal(ps3.exact, true);
+});
+
+test('on a shelf scaled for records, a game still has a spine to point at', () => {
+  assert.equal(shelfSpine({ platform: 'Nintendo Switch' }, 315).width, 8);
+});
+
+test('editions with no known size keep the room their format takes', () => {
+  assert.equal(gamesPlugin.spineSizeFor!({ platform: 'PlayStation 3', format: 'collector' }), null);
+  assert.equal(gamesPlugin.spineSizeFor!({ platform: 'PlayStation 3', format: 'digital' }), null);
+});
+
+test('a console takes the room of its carton, not of a game', () => {
+  assert.ok(shelfSpine({ item_kind: 'console', platform: 'PlayStation 5' }).width > 60);
+});
+
+test('the strip cut from the print is laid where the paper is on the spine', () => {
+  const art: any = gamesPlugin.spineArt!({ title: 'T', platform: 'PlayStation 3', format: 'physical', box3d_source: 'texture', box3d_texture: 't.jpg', box3d_geometry: PS3_PRINT }, {});
+  assert.equal(art.mode, 'strip');
+  assert.ok(art.paper.top > 0.05 && art.paper.height < 0.9);
+  assert.match(art.paper.around, /^#/);
+});
+
+test('a collector\'s print, which is the plain case\'s, is not stretched over its big box', () => {
+  const art: any = gamesPlugin.spineArt!({ title: 'T', cover_image: 'c.jpg', platform: 'PlayStation 3', format: 'collector', box3d_source: 'texture', box3d_texture: 't.jpg', box3d_geometry: PS3_PRINT }, {});
+  assert.equal(art.mode, 'cover');
+});
+
 test('a moulded case has rounded edges, a CD case, a hinged case and a carton do not', () => {
   for (const platform of ['PlayStation 2', 'PlayStation 3', 'PlayStation 4', 'PlayStation 5']) {
     assert.ok(boxFor({ platform }).round > 0, platform);
+    assert.equal(shelfSpine({ platform }).round, true, platform);
   }
   for (const platform of ['PlayStation', 'Sega Mega Drive/Genesis', 'Nintendo 64']) {
     assert.equal(boxFor({ platform }).round, 0, platform);
+    assert.equal(shelfSpine({ platform }).round, undefined, platform);
   }
 });
 

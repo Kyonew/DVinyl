@@ -1,0 +1,6 @@
+<%# A grid tile's 3D box, still (#272). Included by views/partials/item-cover.ejs in place of
+    the flat cover, over the same blurred backdrop. Params: item, cover (box3dView), coverAway. %>
+<div class="box3d-frame <%= locals.coverAway ? 'box3d-dim' : '' %>">
+    <%# The small copy of the print when there is one: a page shows up to 200 tiles. %>
+    <%- include('box3d', { cover: cover.small ? { ...cover, url: cover.small } : cover, mode: 'still', title: item.title }) %>
+</div>

@@ -96,3 +96,58 @@ test('match: exact normalised title, else same year ±1, else none', () => {
   assert.equal(pickMatch([{ id: 2, title: 'Sonic The Hedgehog 3', year: 1994 }], 'Sonic the Hedgehog 3', 1996), 2);
   assert.equal(pickMatch([{ id: 2, title: 'Sonic The Hedgehog 3' }], 'Sonic the Hedgehog 3', 2024), 2);
 });
+
+import path from 'node:path';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const ejs = require('ejs');
+
+const COVER_VIEW = path.join(__dirname, '../views/partials/item-cover.ejs');
+const coverLocals = (plugin: any) => ({
+  item: { _id: 'i1', title: 'Streets of Rage', cover_image: '/uploads/items/item-c.jpg' },
+  plugin,
+  gridAspect: 'aspect-[2/3]',
+  settings: { pluginSettings: {} },
+  showBadge: false,
+  itemImageUrl: (v: string) => v,
+  t: (k: string) => k
+});
+
+test('a grid tile is today\'s cover when the plugin draws nothing of its own', async () => {
+  const html = await ejs.renderFile(COVER_VIEW, coverLocals({ aspectRatioClass: 'aspect-[2/3]' }));
+  assert.match(html, /<img src="\/uploads\/items\/item-c\.jpg"/);
+  assert.doesNotMatch(html, /data-box3d/);
+});
+
+test('a grid tile shows the plugin\'s own cover when it has one for the item', async () => {
+  const plugin = {
+    aspectRatioClass: 'aspect-[2/3]',
+    partialsPath: 'plugins/games/partials',
+    gridCoverPartial: 'box3d-grid.ejs',
+    customCover: () => ({ mode: 'texture', url: '/uploads/items/item-t.jpg', geometry: { width: 1061, height: 680, front: 484, spine: 96 } })
+  };
+  const html = await ejs.renderFile(COVER_VIEW, coverLocals(plugin));
+  assert.match(html, /data-box3d="still"/);
+  assert.match(html, /item-t\.jpg/);
+  assert.doesNotMatch(html, /class="relative z-10 w-full h-full/);
+});
+
+test('a plugin that has nothing of its own for one item leaves that tile as it is', async () => {
+  const plugin = { aspectRatioClass: 'aspect-[2/3]', partialsPath: 'plugins/games/partials', gridCoverPartial: 'box3d-grid.ejs', customCover: () => null };
+  const html = await ejs.renderFile(COVER_VIEW, coverLocals(plugin));
+  assert.doesNotMatch(html, /data-box3d/);
+});
+
+test('a grid tile and a spine take the small copy of the print, the detail page the full one', async () => {
+  const { gamesPlugin } = await import('../plugins/games/index');
+  const plugin = {
+    aspectRatioClass: 'aspect-[2/3]',
+    partialsPath: 'plugins/games/partials',
+    gridCoverPartial: 'box3d-grid.ejs',
+    customCover: () => ({ mode: 'texture', url: '/uploads/items/item-full.jpg', small: '/uploads/items/item-small.jpg', geometry: { width: 1061, height: 680, front: 484, spine: 96 } })
+  };
+  const html = await ejs.renderFile(COVER_VIEW, coverLocals(plugin));
+  assert.match(html, /item-small\.jpg/);
+  assert.doesNotMatch(html, /item-full\.jpg/);
+  const item = { title: 'T', cover_image: 'c', box3d_source: 'texture', box3d_texture: '/uploads/items/item-full.jpg', box3d_thumb: '/uploads/items/item-small.jpg', box3d_geometry: 'width=1061,height=680,front=484,spine=96' };
+  assert.equal(gamesPlugin.spineArt!(item, {})!.url, '/uploads/items/item-small.jpg');
+});
