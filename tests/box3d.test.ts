@@ -87,6 +87,9 @@ test('match: exact normalised title, else same year ±1, else none', () => {
   assert.equal(pickMatch([{ id: 7, title: 'Streets of Rage (Bare Knuckle)', year: 1991 }], 'Streets of Rage', 1995), null);
   assert.equal(pickMatch([{ id: 7, title: 'Columns', year: 1990 }], 'Streets of Rage', 1991), null);
   assert.equal(pickMatch([], 'Streets of Rage', 1991), null);
+  // ScreenScraper's French typography is the same title.
+  const gta = [{ id: 21890, title: 'Grand Theft Auto : Vice City', year: 2002 }, { id: 21915, title: 'Grand Theft Auto : Vice City Stories', year: 2007 }];
+  assert.equal(pickMatch(gta, 'Grand Theft Auto: Vice City', 2002), 21890);
   // The 2024 promotional cartridge is not the 1994 game of the same name; a European
   // release a year or two after the first one still is the same game.
   assert.equal(pickMatch([{ id: 2, title: 'Sonic The Hedgehog 3', year: 1994 }], 'Sonic the Hedgehog 3', 2024), null);

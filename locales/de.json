@@ -2909,5 +2909,21 @@
     "next": "Weiter",
     "page": "Seite {{page}} / {{pages}}",
     "error": "IGDB hat nicht geantwortet. Versuche es gleich noch einmal."
+  },
+  "box3d": {
+    "setting": "3D-Hüllen",
+    "setting_hint": "Zeigt Spiele auf der Detailseite als 3D-Hülle zum Drehen. Die Bilder stammen von ScreenScraper. Echte Covers brauchen ein ScreenScraper-Mitgliedskonto; ohne eines wird die Hülle aus dem Cover gebaut.",
+    "turn_label": "Hülle von {{title}}, ziehen zum Drehen",
+    "choose": "Andere 3D-Hülle wählen",
+    "close": "Schließen",
+    "searching": "Suche auf ScreenScraper…",
+    "no_candidates": "ScreenScraper hat für diesen Titel und diese Konsole kein Spiel gefunden.",
+    "unavailable": "ScreenScraper ist gerade nicht erreichbar. Versuche es später erneut.",
+    "saving": "Wird gespeichert…",
+    "none": "Keine 3D-Hülle",
+    "retry": "Automatisch erneut versuchen",
+    "switch_label": "3D-Hülle oder Fotos anzeigen",
+    "view_3d": "3D",
+    "view_photo": "Fotos"
   }
 }

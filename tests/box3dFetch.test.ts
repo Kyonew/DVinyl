@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fetchBox3d, Box3dClient } from '../plugins/games/box3dFetch';
-import { managedItemImagesFrom } from '../core/itemImageStorage';
+import { managedItemImagesFrom, rememberImageFields } from '../core/itemImageStorage';
+
+// The registry remembers the fields a plugin marks as images when it registers it
+// (core/registry.ts); here the games plugin is not registered, so its are named the same way.
+rememberImageFields(gamesPlugin.kind, Object.entries(gamesPlugin.storedFields || {}).filter(([, field]) => field.image).map(([name]) => name));
 
 function png(w: number, h: number): Buffer {
   const b = Buffer.alloc(33);

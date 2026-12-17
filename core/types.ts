@@ -66,6 +66,12 @@ export interface PluginDefinition {
   // boot and after a restore. Must be idempotent and must not reach the network. Returns
   // how many items it changed.
   migrateItems?(): Promise<number>;
+  // Background work the plugin keeps going while the server runs (a lookup a few items
+  // at a time), started once the server is up. Its timers must not hold the process open.
+  start?(): void;
+  // Stylesheets of public/ the pages load for this plugin's drawings (its 3D boxes), as
+  // site paths ("/styles/box3d.css").
+  stylesheets?: string[];
 
   // Format badge shown on cards (collection/wishlist/dashboard).
   // If absent, the core derives label+color from `formats` and the item's format.

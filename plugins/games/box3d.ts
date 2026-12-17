@@ -143,11 +143,14 @@ export function pickMatch(
   title: string,
   year?: number
 ): number | null {
-  const wanted = buildSortTitle(title);
+  // Punctuation and the spaces around it set aside: ScreenScraper writes French
+  // typography ("Grand Theft Auto : Vice City") where the item has "Grand Theft Auto: Vice City".
+  const key = (value: string) => buildSortTitle(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const wanted = key(title);
   if (!wanted || !Array.isArray(results)) return null;
   const distance = (r: { year?: number }) => (year && r.year ? Math.abs(r.year - year) : Number.MAX_SAFE_INTEGER);
 
-  const exact = results.filter(r => buildSortTitle(r.title) === wanted);
+  const exact = results.filter(r => key(r.title) === wanted);
   if (exact.length) {
     const closest = [...exact].sort((a, b) => distance(a) - distance(b))[0]!;
     // Same name, another game: a remake, or a promotional cartridge decades later. Two
@@ -157,6 +160,6 @@ export function pickMatch(
   }
 
   if (!year) return null;
-  const close = results.find(r => distance(r) <= 1 && buildSortTitle(r.title).startsWith(wanted));
+  const close = results.find(r => distance(r) <= 1 && key(r.title).startsWith(wanted));
   return close ? close.id : null;
 }

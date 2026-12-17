@@ -6,6 +6,7 @@ import { pluginSources, isSourceConfigured, isSearchable, requiredEnvKeysFor } f
 import { INHERIT_PRESET } from './theme';
 import { addExtraFormatsField } from './extraFormats';
 import { rememberCreatorField, forgetCreatorField } from './sortCreators';
+import { rememberImageFields, forgetImageFields } from './itemImageStorage';
 
 const FLATTENS_EXTRA = Symbol('flattensExtra');
 const RESOLVES_PLACEHOLDER = Symbol('resolvesPlaceholder');
@@ -106,6 +107,7 @@ class PluginRegistry {
     try {
       db.items.registerType(plugin.kind, plugin.storedFields || {});
       rememberCreatorField(plugin.kind, plugin.creatorField, plugin.matchesLegacyItems);
+      rememberImageFields(plugin.kind, Object.entries(plugin.storedFields || {}).filter(([, field]) => field.image).map(([name]) => name));
       console.log(`[PluginRegistry] Registered item type ${plugin.kind}`);
     } catch (err: any) {
       console.warn(`[PluginRegistry] Item type ${plugin.kind} registry warning: ${err.message}`);
@@ -123,6 +125,7 @@ class PluginRegistry {
     try {
       db.items.unregisterType(plugin.kind);
       forgetCreatorField(plugin.kind);
+      forgetImageFields(plugin.kind);
       console.log(`[PluginRegistry] Unregistered plugin ${id} (${plugin.kind})`);
     } catch (err: any) {
       console.warn(`[PluginRegistry] Unregister ${id} warning: ${err.message}`);

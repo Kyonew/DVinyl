@@ -2909,5 +2909,21 @@
     "next": "Successiva",
     "page": "Pagina {{page}} / {{pages}}",
     "error": "IGDB non ha risposto. Riprova tra un momento."
+  },
+  "box3d": {
+    "setting": "Custodie 3D",
+    "setting_hint": "Mostra i giochi come una custodia 3D da ruotare nella scheda. Le immagini vengono da ScreenScraper. Le vere copertine richiedono un account membro di ScreenScraper; senza, la custodia è ricavata dalla copertina.",
+    "turn_label": "Custodia di {{title}}, trascina per ruotarla",
+    "choose": "Scegli un'altra custodia 3D",
+    "close": "Chiudi",
+    "searching": "Ricerca su ScreenScraper…",
+    "no_candidates": "ScreenScraper non ha trovato nessun gioco per questo titolo e questa console.",
+    "unavailable": "ScreenScraper non è disponibile al momento. Riprova più tardi.",
+    "saving": "Salvataggio…",
+    "none": "Nessuna custodia 3D",
+    "retry": "Riprova automaticamente",
+    "switch_label": "Mostra la custodia 3D o le foto",
+    "view_3d": "3D",
+    "view_photo": "Foto"
   }
 }

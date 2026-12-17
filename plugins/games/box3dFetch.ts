@@ -180,7 +180,7 @@ export function isBox3dCandidate(item: any): boolean {
 }
 
 export interface Box3dSweepDeps {
-  /** The collections whose owner turned the 3D boxes off. */
+  /** The collections whose owner turned the 3D boxes off, or the games module itself. */
   disabledCollections(): Promise<any[]>;
   /** Up to `limit` items not yet looked up, oldest first, outside those collections. */
   pending(limit: number, excludeCollections: any[]): Promise<any[]>;
@@ -263,8 +263,13 @@ export function box3dPendingFilter(excludeCollections: any[]) {
 /** The store behind a pass, for the scheduler. */
 export const box3dStore: Box3dSweepDeps = {
   disabledCollections: async () => {
-    const every = await db.settings.find(all(), { fields: ['collection', 'pluginSettings'] });
-    return (every as any[]).filter(s => s.collection && s.pluginSettings?.games?.box3d === false).map(s => s.collection);
+    const every = await db.settings.find(all(), { fields: ['collection', 'pluginSettings', 'modules'] });
+    // A collection with the games module off shows no game: its boxes would only spend
+    // the quota. One that never saved a module choice keeps its defaults, and is looked at.
+    const modulesOff = (s: any) => s.modules && typeof s.modules === 'object' && s.modules.games !== true;
+    return (every as any[])
+      .filter(s => s.collection && (s.pluginSettings?.games?.box3d === false || modulesOff(s)))
+      .map(s => s.collection);
   },
   pending: (limit, excludeCollections) => db.items.find(box3dPendingFilter(excludeCollections), { sort: [asc('added_at')], limit }),
   languageOf: async item => {

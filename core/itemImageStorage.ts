@@ -47,20 +47,28 @@ export function itemImageUrl(image: unknown): string {
   return managedItemImageFile(value) ? `${deploymentBaseUrl}${value}` : value;
 }
 
-// Where an item holds a picture of its own: what the sweeps ask the store for.
-// `images` is a list; every other field holds one path. The games plugin's 3D box print
-// (plugins/games/box3d.ts) is one of them. The backup archive rewrites the same fields.
-export const ITEM_IMAGE_FIELDS = ['cover_image', 'user_image', 'images', 'box3d_texture', 'box3d_thumb'];
+// Where an item holds a picture of its own: what the sweeps ask the store for, and what
+// the backup archive rewrites. `images` is a list; every other field holds one path. A
+// plugin adds its own by marking a stored field `image` (core/registry.ts remembers them).
+const BASE_IMAGE_FIELDS = ['cover_image', 'user_image', 'images'];
+const pluginImageFields = new Map<string, string[]>();
+
+export function rememberImageFields(kind: string, fields: string[]): void {
+  if (fields.length > 0) pluginImageFields.set(kind, fields);
+  else pluginImageFields.delete(kind);
+}
+
+export function forgetImageFields(kind: string): void {
+  pluginImageFields.delete(kind);
+}
+
+/** Every field an item may hold one of its pictures in, whatever its type. */
+export function itemImageFields(): string[] {
+  return [...new Set([...BASE_IMAGE_FIELDS, ...[...pluginImageFields.values()].flat()])];
+}
 
 export function managedItemImagesFrom(item: any): string[] {
-  const values = [
-    item?.cover_image,
-    ...(Array.isArray(item?.images) ? item.images : []),
-    item?.user_image,
-    // The games plugin's 3D box print (plugins/games/box3d.ts).
-    item?.box3d_texture,
-    item?.box3d_thumb
-  ];
+  const values = itemImageFields().flatMap(field => (Array.isArray(item?.[field]) ? item[field] : [item?.[field]]));
   return [...new Set(values.filter(value => managedItemImageFile(value)) as string[])];
 }
 
@@ -77,7 +85,7 @@ export async function storeItemImage(buffer: Buffer): Promise<string> {
 
 /** Collects managed file paths before a destructive query removes their item documents. */
 export async function managedItemImagesForQuery(filter: Filter): Promise<string[]> {
-  const items = await db.items.find(filter, { fields: ITEM_IMAGE_FIELDS });
+  const items = await db.items.find(filter, { fields: itemImageFields() });
   return [...new Set(items.flatMap(managedItemImagesFrom))];
 }
 
@@ -91,8 +99,8 @@ export async function deleteUnusedManagedItemImages(candidates: unknown[]): Prom
   if (managed.length === 0) return 0;
 
   const referencedItems = await db.items.find(
-    or(...ITEM_IMAGE_FIELDS.map(field => isIn(field, managed))),
-    { fields: ITEM_IMAGE_FIELDS }
+    or(...itemImageFields().map(field => isIn(field, managed))),
+    { fields: itemImageFields() }
   );
   const referenced = new Set(referencedItems.flatMap(managedItemImagesFrom));
 

@@ -32,6 +32,11 @@ export interface StoredField {
    * otherwise put the old value back.
    */
   systemOnly?: boolean;
+  /**
+   * Holds the path of one of the item's own pictures, so the image cleanup, the backups
+   * and the restores take it along like the cover (core/itemImageStorage.ts).
+   */
+  image?: boolean;
 }
 
 export type StoredFields = Record<string, StoredField>;

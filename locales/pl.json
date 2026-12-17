@@ -2939,5 +2939,21 @@
     "next": "Następna",
     "page": "Strona {{page}} / {{pages}}",
     "error": "IGDB nie odpowiedziało. Spróbuj ponownie za chwilę."
+  },
+  "box3d": {
+    "setting": "Pudełka 3D",
+    "setting_hint": "Pokazuje gry jako pudełko 3D do obracania na stronie szczegółów. Obrazy pochodzą z ScreenScraper. Prawdziwe okładki wymagają konta członkowskiego ScreenScraper; bez niego pudełko powstaje z okładki.",
+    "turn_label": "Pudełko {{title}}, przeciągnij, aby obrócić",
+    "choose": "Wybierz inne pudełko 3D",
+    "close": "Zamknij",
+    "searching": "Wyszukiwanie w ScreenScraper…",
+    "no_candidates": "ScreenScraper nie znalazł gry dla tego tytułu i tej konsoli.",
+    "unavailable": "ScreenScraper jest teraz niedostępny. Spróbuj później.",
+    "saving": "Zapisywanie…",
+    "none": "Bez pudełka 3D",
+    "retry": "Spróbuj ponownie automatycznie",
+    "switch_label": "Pokaż pudełko 3D lub zdjęcia",
+    "view_3d": "3D",
+    "view_photo": "Zdjęcia"
   }
 }
