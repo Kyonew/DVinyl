@@ -671,6 +671,8 @@
       "new_link_btn": "Nowy link udostępniania",
       "create_btn": "Utwórz link",
       "scope_title": "Udostępniana zawartość",
+      "wishlist_label": "Udostępnij też listę życzeń",
+      "wishlist_hint": "Odwiedzający mogą przeglądać życzenia kolekcji, w tych samych typach i formatach. Nigdy nie jest pokazane, kto dodał życzenie, ani jego notatki.",
       "scope_hint": "Wybierz rodzaje pozycji (a w ich obrębie konkretne formaty), aby ograniczyć zawartość dostępną pod tym linkiem — np. tylko CD albo CD i winyle. Nie zaznaczaj niczego, aby udostępnić całą kolekcję.",
       "scope_empty_hint": "Brak zaznaczenia = udostępniona cała kolekcja.",
       "scope_save_btn": "Zapisz zmiany",

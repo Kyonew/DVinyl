@@ -12,7 +12,9 @@
     <div class="max-sm:order-2 flex items-center gap-2 sm:flex-wrap sm:justify-between sm:gap-4">
         <div class="flex flex-1 min-w-0 gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:[mask-image:none]" id="formatFilters">
             <% const mainTypes = [{ id: 'all', label: t('common.all') },
-                ...registry.getEnabled(settings).map(p => ({ id: p.collectionType, label: t(p.label) }))]; %>
+                ...registry.getEnabled(settings)
+                    .filter(p => !locals.shareTypeIds || locals.shareTypeIds.includes(p.id))
+                    .map(p => ({ id: p.collectionType, label: t(p.label) }))]; %>
 
                 <% if (currentType==='all' ) { %>
                     <% mainTypes.forEach(type=> { %>

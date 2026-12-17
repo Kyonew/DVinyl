@@ -921,8 +921,9 @@ router.post("/share/create", requireAuth, requireCollectionRole("admin"), async 
   try {
     const label = String(req.body.label || "").trim().slice(0, 60);
     const scope = parseShareScope(req.body);
+    const wishlist = req.body.wishlist === "1";
 
-    await db.collections.updateOne(activeCollection(res), { push: { shareLinks: { token: generateShareToken(), label, enabled: true, scope } } });
+    await db.collections.updateOne(activeCollection(res), { push: { shareLinks: { token: generateShareToken(), label, enabled: true, scope, wishlist } } });
     res.redirect("/admin/sharing?msg=share_link_created");
   } catch (err) {
     console.error("Share create error:", err);
@@ -948,14 +949,16 @@ router.post("/share/:token/toggle", requireAuth, requireCollectionRole("admin"),
   }
 });
 
-// Update an existing link's scope and/or label in place.
+// Update an existing link's scope, label and wishlist choice in place.
 router.post("/share/:token/scope", requireAuth, requireCollectionRole("admin"), async (req: any, res: any) => {
   try {
     const label = String(req.body.label || "").trim().slice(0, 60);
     const scope = parseShareScope(req.body);
+    // An unticked box sends nothing, which closes the wishlist again.
+    const wishlist = req.body.wishlist === "1";
 
     const result = await db.collections.updateListRecord(activeCollection(res), {
-      list: "shareLinks", where: { token: req.params.token }, set: { scope, label }
+      list: "shareLinks", where: { token: req.params.token }, set: { scope, label, wishlist }
     });
     if (result.matched === 0) return res.redirect("/admin/sharing?msg=error_share");
     res.redirect("/admin/sharing?msg=share_scope_updated");

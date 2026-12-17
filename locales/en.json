@@ -671,6 +671,8 @@
       "new_link_btn": "New share link",
       "create_btn": "Create link",
       "scope_title": "What's shared",
+      "wishlist_label": "Also share the wishlist",
+      "wishlist_hint": "Visitors can browse what the collection wishes for, within the same types and formats. Who added a wish and the notes on it are never shown.",
       "scope_hint": "Pick specific types (and, within a type, specific formats) to limit what this link shows - e.g. only CDs, or CDs and Vinyls. Leave everything unchecked to share the whole collection.",
       "scope_empty_hint": "Nothing checked = the whole collection is shared.",
       "scope_save_btn": "Save changes",

@@ -90,6 +90,16 @@ export function shareScopeFilter(shareScope: ShareScopeEntry[] | undefined | nul
 }
 
 /**
+ * Whether the wishlist is kept from whoever is looking: a share link that was not asked
+ * to open it (models/Collection.ts `shareLinks[].wishlist`). Members always see it.
+ * Every page and route that could show a wished item asks here, so the link's choice
+ * holds everywhere at once.
+ */
+export function wishlistHiddenFromViewer(res: any): boolean {
+    return !!res.locals.isShareView && res.locals.shareWishlist !== true;
+}
+
+/**
  * Same rule as shareScopeFilter, asked about one item instead of a query: may the
  * current visitor see this one? Every page that serves a single item by its id goes
  * through here, otherwise a scoped link would give away what it excludes to anyone

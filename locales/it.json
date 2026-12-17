@@ -386,6 +386,8 @@
       "new_link_btn": "Nuovo link di condivisione",
       "create_btn": "Crea il link",
       "scope_title": "Contenuto condiviso",
+      "wishlist_label": "Condividi anche la lista dei desideri",
+      "wishlist_hint": "I visitatori possono sfogliare i desideri della collezione, negli stessi tipi e formati. Chi ha aggiunto un desiderio e le sue note non vengono mai mostrati.",
       "scope_hint": "Scegli tipi specifici (e, all'interno di un tipo, formati specifici) per limitare ciò che questo link mostra: ad es. solo i CD, oppure CD e vinili. Non selezionare nulla condivide l'intera collezione.",
       "scope_empty_hint": "Niente selezionato = viene condivisa l'intera collezione.",
       "scope_save_btn": "Salva le modifiche",

@@ -55,6 +55,9 @@ export function forShareView<T extends Record<string, any>>(item: T): T {
   if (!item || typeof item !== 'object') return item;
   const copy: Record<string, any> = { ...item };
   for (const name of SHARE_HIDDEN_FIELDS) delete copy[name];
+  // A wish's note is often about whom to ask or for which occasion: it stays between
+  // members, even through a link that opens the wishlist.
+  if (copy.in_wishlist === true) delete copy.comments;
   return copy as T;
 }
 

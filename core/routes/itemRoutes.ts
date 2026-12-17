@@ -17,7 +17,7 @@ import { resolveShelfLocation } from '../shelfStore';
 import { findWishlistDuplicate } from '../wishlistDuplicate';
 import { requestCardData } from '../requests';
 import { deleteItemsAndContents, moveContentsToWishlist } from '../../utils/itemHelpers';
-import { visibilityFilter, shareScopeFilter, pluginKindFilter, isWithinShareScope } from '../../utils/visibilityHelper';
+import { visibilityFilter, shareScopeFilter, pluginKindFilter, isWithinShareScope, wishlistHiddenFromViewer } from '../../utils/visibilityHelper';
 import { db } from '../db';
 import { and, eq, Filter, isIn, missing, ne, or } from '../db/filter';
 import { idOf, isId } from '../db/ids';
@@ -573,11 +573,12 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
     if (!isId(id)) {
       return res.status(404).send(req.t('errors.not_found'));
     }
-    // Reached only by a share visitor, for whom the wishlist does not exist: the listing
-    // that would show it is behind a login, and its page has to say the same.
+    // Reached only by a share visitor, for whom the wishlist does not exist unless the
+    // link opens it: the listing that would show it is closed to them, and its page has
+    // to say the same.
     const item = await db.items.findOne(and(
       ownItem(id, res),
-      eq('in_wishlist', false),
+      wishlistHiddenFromViewer(res) ? eq('in_wishlist', false) : null,
       visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings)
     ));
     if (!item || !await isWithinShareScope(res, item)) {
@@ -1180,8 +1181,9 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         ownItem(req.params.id, res),
         visible,
         // What someone merely wants is not part of what a public link was opened to show,
-        // and every listing a share visitor can reach already says so.
-        res.locals.isShareView ? eq('in_wishlist', false) : null
+        // unless the link opens the wishlist, and every listing a share visitor can reach
+        // already says so.
+        wishlistHiddenFromViewer(res) ? eq('in_wishlist', false) : null
       ), { defaults: true });
       if (!item) {
         return res.status(404).send(req.t('errors.not_found'));

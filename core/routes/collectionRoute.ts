@@ -6,7 +6,7 @@ import { shelfChoices } from '../shelfStore';
 import { CollectionViewContext } from '../types';
 import { BASE_URL } from '../../config/constants';
 import { requireAuth, requireAuthOrShareView, requireCollectionRole } from '../../middleware/authMiddleware';
-import { pluginKindFilter, shareScopeFilter, shelfFilter } from '../../utils/visibilityHelper';
+import { pluginKindFilter, shareScopeFilter, shelfFilter, visibilityFilter, wishlistHiddenFromViewer } from '../../utils/visibilityHelper';
 import { getPublicProtocol, generateBarcodeDataUrl, safeReturnPath } from '../helpers';
 import { db } from '../db';
 import {
@@ -29,7 +29,10 @@ import { anyTypeMovesItems, outByItem, outItemIds, requestsEnabled } from '../re
 
 const router = express.Router();
 
-router.get('/wishlist', requireAuth, async (req: any, res: any) => {
+// Open to a share link that was asked to open the wishlist too; any other one is sent
+// back to the collection it does show.
+router.get('/wishlist', requireAuthOrShareView, async (req: any, res: any) => {
+  if (wishlistHiddenFromViewer(res)) return res.redirect('/collection');
   const data = await buildShelfView(req, res, true);
   if (!data) return;
   if (isPartialRequest(req)) return renderShelfPartial(res, data, true);
@@ -168,7 +171,8 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean, orderOnly
 
     // SEARCH QUERY
     if (trimmedSearch) {
-      conditions.push(itemSearchFilter(settings, enabledPlugins, trimmedSearch));
+      // The notes of a wish are kept from a share link (core/cardFields.ts forShareView).
+      conditions.push(itemSearchFilter(settings, enabledPlugins, trimmedSearch, { withoutNotes: inWishlist && res.locals.isShareView }));
     }
 
     // TYPE / PLUGIN MODULE FILTER
@@ -286,8 +290,13 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean, orderOnly
     // filter come from items, and a lookup left wide open would name what the link keeps
     // from its visitor: asking for a type the link excludes lands here with no selected
     // plugin, which used to mean "every type" and now means "every type this link shows".
+    // Only the half of the shelf the page shows, and what it shows to this viewer: the
+    // values of the wishes or of hidden items would otherwise name what the page keeps
+    // out, a share link's visitor included.
     const typeScope = (): Filter => and(
       eq('collection', idOf(activeCollectionId)),
+      eq('in_wishlist', inWishlist),
+      visibilityFilter(res.locals.isCollectionAdmin, settings),
       shareScopeFilter(shareScope),
       selectedPlugin ? pluginKindFilter(selectedPlugin) : all()
     );
@@ -559,6 +568,8 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean, orderOnly
       currentPage: page,
       queryLimit: limit,
       currentType: type || 'all',
+      // The types a scoped share link shows, for the type pills to offer no others.
+      shareTypeIds: shareScopedPluginIds ? [...shareScopedPluginIds] : null,
       currentFormat: format || 'all',
       querySearch: trimmedSearch,
       queryLocation: res.locals.isShareView ? '' : (location || ''),
@@ -640,8 +651,8 @@ export async function listingNeighbors(req: any, res: any, listing: string, item
   const path = BASE_URL && url.pathname.startsWith(BASE_URL) ? url.pathname.slice(BASE_URL.length) : url.pathname;
   const inWishlist = path === '/wishlist';
   if (!inWishlist && path !== '/collection') return null;
-  // The wishlist is for members: a share link only ever lists the collection.
-  if (inWishlist && res.locals.isShareView) return null;
+  // The wishlist is for members, and for a share link that opens it.
+  if (inWishlist && wishlistHiddenFromViewer(res)) return null;
 
   // The listing's own request, its parameters in place of the item page's ones. The
   // query is a getter of the request, hence a property of its own rather than a value.

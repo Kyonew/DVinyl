@@ -51,15 +51,17 @@
 
   // A scoped share link only ever browses its allowlisted types/formats -
   // drop shortcuts that would otherwise land a guest on an empty/blocked
-  // page, and drop account-only shortcuts (home, wishlist) that just
-  // bounce them to /login.
+  // page, and drop account-only shortcuts (home, lists, the wishlist unless
+  // the link opens it) that just bounce them to /login.
   const shareScopeList = locals.isShareView ? (locals.shareScope || []) : null;
   const shareScopeMap = shareScopeList && shareScopeList.length > 0
       ? new Map(shareScopeList.map(s => [s.pluginId, s.formats || []]))
       : null;
 
   function shortcutAllowed(id, item) {
-      if (locals.isShareView && (id === 'global_home' || id === 'global_wishlist' || id === 'global_lists')) return false;
+      if (locals.isShareView && (id === 'global_home' || id === 'global_lists')) return false;
+      // The wishlist only for a link that opens it (models/Collection.ts shareLinks).
+      if (locals.isShareView && id === 'global_wishlist' && !locals.shareWishlist) return false;
       // Saved views belong to the collection's members: a share link never lists them.
       if (locals.isShareView && id.startsWith(VIEW_SHORTCUT_PREFIX)) return false;
       // Chosen once for the whole collection, but the page it opens can be off,

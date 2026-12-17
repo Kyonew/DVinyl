@@ -194,4 +194,32 @@ describe('collections, members and sharing', { skip: !backend }, () => {
     reply = await app.client().get('/share/not-a-token');
     assert.equal(reply.status, 404);
   });
+
+  it('opens the wishlist only to a share link asked to, without the notes of the wishes', async () => {
+    await addMusic(admin, { title: 'Giant Steps', artist: 'John Coltrane', genres: 'Bebop', in_wishlist: 'true', comments: 'Ask Sam for my birthday' });
+    const dump = await exportInstance(admin);
+    const wished = `/album/${itemByTitle(dump, 'Giant Steps')._id}`;
+    const closedToken = collectionNamed(dump, 'Vinyl').shareLinks.find((l: any) => l.label === 'Everything').token;
+
+    // A link that was not asked: no wishlist, no wished item, no value drawn from a wish.
+    const closed = app.client();
+    await closed.get(`/share/${closedToken}`);
+    let reply = await closed.get('/wishlist');
+    assert.equal(reply.location, '/collection');
+    assert.equal((await closed.get(wished)).status, 404);
+    assert.ok(!(await closed.get('/collection?type=music')).text.includes('Bebop'));
+
+    // A link that opens it, within its scope.
+    reply = await admin.postForm('/admin/share/create', { label: 'Wishes', wishlist: '1', scopeTypes: 'music' });
+    const openToken = collectionNamed(await exportInstance(admin), 'Vinyl').shareLinks.find((l: any) => l.label === 'Wishes').token;
+    const open = app.client();
+    await open.get(`/share/${openToken}`);
+    assert.deepEqual(await shownBy(open, '/wishlist?limit=200&sort=title_asc'), ['Blue Train', 'Giant Steps']);
+    reply = await open.get(wished);
+    assert.equal(reply.status, 200);
+    assert.ok(!reply.text.includes('Ask Sam'), 'the note of a wish stays between members');
+    assert.deepEqual(await shownBy(open, '/wishlist?limit=200&search=birthday'), []);
+    // Members still find a wish by its note.
+    assert.deepEqual(await shownBy(admin, '/wishlist?limit=200&search=birthday'), ['Giant Steps']);
+  });
 });

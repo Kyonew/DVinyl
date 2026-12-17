@@ -386,6 +386,8 @@
       "new_link_btn": "Neuer Freigabelink",
       "create_btn": "Link erstellen",
       "scope_title": "Freigegebener Inhalt",
+      "wishlist_label": "Auch die Wunschliste teilen",
+      "wishlist_hint": "Besucher können die Wünsche der Sammlung durchsehen, in denselben Typen und Formaten. Wer einen Wunsch hinzugefügt hat und seine Notizen werden nie angezeigt.",
       "scope_hint": "Wähle bestimmte Typen (und innerhalb eines Typs bestimmte Formate), um einzuschränken, was dieser Link zeigt - z. B. nur CDs, oder CDs und Schallplatten. Nichts anzukreuzen teilt die ganze Sammlung.",
       "scope_empty_hint": "Nichts angekreuzt = die ganze Sammlung wird geteilt.",
       "scope_save_btn": "Änderungen speichern",
