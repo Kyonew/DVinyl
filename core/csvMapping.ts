@@ -155,6 +155,7 @@ export function importableFields(plugin: PluginDefinition, settings: any, t?: Tr
   // would make the destination list depend on what the plugin chose to draw a form for
   // rather than on what it can actually store.
   for (const [name, field] of Object.entries(plugin.storedFields || {})) {
+    if (field.systemOnly) continue;
     const type = scalarType(field);
     if (!type) continue;
     // Those paths have no label of their own. The common ones (a description, a source)

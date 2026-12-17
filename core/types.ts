@@ -299,6 +299,12 @@ export interface PluginDefinition {
 
   partialsPath?: string;
 
+  // Draws some of the plugin's items its own way instead of their flat cover (the games'
+  // 3D boxes). customCover says, per item, what to draw (anything truthy, handed to the
+  // partials as `cover`) or null for the usual cover. detailCoverPartial, in partialsPath,
+  // fills the cover of the detail page.
+  customCover?(item: any, pluginSettings: Record<string, any>): any;
+  detailCoverPartial?: string;
   detailZones?: DetailZone[];
 
   // Fetches fresh metadata for an item and says what to write. Owns the whole step,

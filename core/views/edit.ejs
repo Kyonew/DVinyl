@@ -49,7 +49,7 @@
 
                     const editHidden = [];
                     Object.keys(plugin.storedFields || {}).forEach(k => {
-                        if (editVisible.has(k)) return;
+                        if (editVisible.has(k) || plugin.storedFields[k].systemOnly) return;
                         const v = item[k];
                         if (v === undefined || v === null) return;
                         // Scalars and string arrays (genres, styles...) are submitted; other objects

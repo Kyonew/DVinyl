@@ -1,4 +1,5 @@
 import express from 'express';
+import { assetUrl } from './core/assetUrl';
 import session from 'express-session';
 import path from 'path';
 import { checkUser } from './middleware/authMiddleware.js';
@@ -36,6 +37,7 @@ import { highlightMatches } from './core/searchHighlight.js';
 import { importableFields } from './core/csvMapping.js';
 import { MAX_ITEM_IMAGES, MAX_ITEM_IMAGE_BYTES } from './core/itemImages.js';
 import { cleanupStaleItemImageUploads, ITEM_IMAGE_SWEEP_INTERVAL_MS, itemImageUrl } from './core/itemImageStorage.js';
+import { startBox3dSweep } from './plugins/games/box3dFetch.js';
 import { isCollectionInfoVisible } from './core/collectionInfo.js';
 import { canonicalQuery, viewShortcuts, VIEW_SHORTCUT_PREFIX } from './core/savedFilters.js';
 import { resolveLayout, layoutRootFontSize, LAYOUT_OPTIONS, SIDEBAR_COOKIE } from './core/layout';
@@ -121,6 +123,8 @@ app.set('view engine', 'ejs');
 app.set('views', [path.join(__dirname, 'views'), path.join(__dirname, 'core/views')]);
 // Card bodies are resolved from the plugin declarations, not inlined per grid
 app.locals.getCardLines = getCardLines;
+// A stylesheet's address with a fingerprint of its content (core/assetUrl.ts).
+app.locals.assetUrl = assetUrl;
 app.locals.getTableColumns = getTableColumns;
 app.locals.getTableCell = getTableCell;
 app.locals.getCornerBadge = getCornerBadge;
@@ -485,6 +489,8 @@ connectDB()
     setInterval(() => { void runBackupIfDue(); }, BACKUP_CHECK_INTERVAL_MS).unref();
     // Copies of linked images, for what came in by imports since copies were turned on.
     scheduleImageDownloads();
+    // The games' 3D boxes, looked up on ScreenScraper a few at a time (#272).
+    startBox3dSweep();
     const port = process.env.VINYL_PORT || 3099;
     server.listen(port, () => {
       console.log(`[BOOT] Server started on port ${port} (BASE_URL="${BASE_URL || '/'}", env=${process.env.PROD === 'true' ? 'production' : 'development'})`);

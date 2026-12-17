@@ -8,6 +8,8 @@ import {
 import { gamesImporters } from './importers';
 import { escapeRegExp, fetchJson } from '../../core/helpers';
 import { igdbRequest } from './igdbHelper';
+import { box3dView, withBox } from './box3d';
+import { box3dCandidatesRoute, box3dChooseRoute } from './box3dRoutes';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, missing, ne, or, textOrUnset, Filter } from '../../core/db/query';
 import { withRegion } from '../../core/metadataLanguage';
@@ -151,7 +153,10 @@ export const gamesPlugin: PluginDefinition = {
   // search form.
   apiRoutes: [
     { method: 'get', path: '/api/games/screenscraper/media', requireEditor: true, handler: screenScraperMediaRoute },
-    { method: 'get', path: '/api/games/screenscraper/systems', requireEditor: true, handler: screenScraperSystemsRoute }
+    { method: 'get', path: '/api/games/screenscraper/systems', requireEditor: true, handler: screenScraperSystemsRoute },
+    // "Choisir une autre jaquette" on a game's page (#272).
+    { method: 'get', path: '/api/games/box3d/:id/candidates', requireEditor: true, handler: box3dCandidatesRoute() },
+    { method: 'post', path: '/api/games/box3d/:id', requireEditor: true, handler: box3dChooseRoute() }
   ],
   // The system to search ScreenScraper in, which the form offers while it is the source
   // picked. IGDB ignores it.
@@ -176,10 +181,20 @@ export const gamesPlugin: PluginDefinition = {
   },
   importers: gamesImporters,
   partialsPath: 'plugins/games/partials',
+  // The 3D boxes (#272): a game ScreenScraper has the print of, or one built on its cover.
+  customCover(item: any, pluginSettings: Record<string, any>) {
+    const view = box3dView(item, pluginSettings?.box3d !== false);
+    return view.mode === 'flat' ? null : withBox(item, view);
+  },
+  detailCoverPartial: 'box3d-detail.ejs',
+  settings: [
+    { key: 'box3d', label: 'box3d.setting', type: 'boolean', default: true, description: 'box3d.setting_hint' }
+  ],
   detailZones: [
     { id: 'badge', partial: 'game-status.ejs' },
     { id: 'sidebar', partial: 'status-blocks.ejs' },
-    { id: 'sidebar', partial: 'completion-times.ejs' }
+    { id: 'sidebar', partial: 'completion-times.ejs' },
+    { id: 'sidebar', partial: 'box3d-choose.ejs' }
   ],
 
   fastAddOptions: [
@@ -231,7 +246,15 @@ export const gamesPlugin: PluginDefinition = {
     // game nobody has timed yet, or one added before this existed.
     completionHastily: { type: 'number' },
     completionNormally: { type: 'number' },
-    completionCompletely: { type: 'number' }
+    completionCompletely: { type: 'number' },
+    // The 3D box (#272, box3d.ts): ScreenScraper's print of the whole box, how it folds,
+    // and where it came from. Written by the background lookup, never by the forms.
+    box3d_texture: { type: 'text', systemOnly: true },
+    box3d_thumb: { type: 'text', systemOnly: true },
+    box3d_geometry: { type: 'text', systemOnly: true },
+    box3d_source: { type: 'text', systemOnly: true },
+    box3d_region: { type: 'text', systemOnly: true },
+    screenscraper_id: { type: 'number', systemOnly: true }
   },
 
   formats: [

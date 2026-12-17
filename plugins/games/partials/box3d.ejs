@@ -1,0 +1,110 @@
+<%# A game as a 3D box (#272), cut from the print of the whole box (plugins/games/box3d.ts).
+    Params:
+      cover  the view box3dView() gave: texture, render or generated
+      mode   'still' (the grids) or 'interactive' (the detail page)
+      title  for the accessible name
+    Sized by its container (public/styles/box3d.css): the box is as tall as the frame
+    allows, every other length follows from the print's own proportions. %>
+<%
+    const fixed = (n) => Number(n).toFixed(4);
+    const boxTitle = locals.title || '';
+    const escaped = (text) => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    const g = cover.mode === 'texture' ? cover.geometry : null;
+    // The real box, in millimetres (plugins/games/caseSizes.ts). Everything is written as a
+    // share of its height, which the stylesheet sets, or of the face it is on.
+    const box = cover.box || { width: 135, height: 190, depth: 14, color: '#17181b', round: 0, paper: { width: 135, height: 190, top: 0, left: 0 } };
+    const paper = box.paper;
+    const vars = `--rf:${fixed(box.width / box.height)};--rs:${fixed(box.depth / box.height)};--rr:${fixed((box.round || 0) / box.height)};--plastic:${box.color};`
+        + `--pt:${fixed(paper.top / box.height * 100)}%;--ph:${fixed(paper.height / box.height * 100)}%;`;
+    // Quotes, brackets and spaces escaped, so the address cannot close the url() early.
+    const src = itemImageUrl(cover.url);
+    const image = `background-image:url('${String(src).replace(/['"\\()\s]/g, c => encodeURIComponent(c)).replace(/&/g, '&amp;').replace(/</g, '%3C')}');`;
+    const across = (left, width) => `left:${fixed(left / box.width * 100)}%;width:${fixed(width / box.width * 100)}%;`;
+    const frontAt = across(paper.left, Math.min(paper.width, box.width - paper.left));
+    // One strip of the print, from x and w of its pixels wide, filling its paper.
+    const strip = (x, w) => `${image}background-size:${fixed(g.width / w * 100)}% 100%;background-position:${fixed(x / (g.width - w) * 100)}% 0;`;
+    const backPrint = g ? g.width - g.front - g.spine : 0;
+    // Seen from behind, the back ends where the spine starts.
+    const backWidth = g ? Math.min(box.width, backPrint / g.height * paper.height) : 0;
+    // A cover may not have the shape of a box wider than tall: shown whole, over itself.
+    const wide = box.width / box.height > 0.95;
+
+    // What is on each side, as wide as the side, seen from outside.
+    const sheet = {
+        front: g ? `<span class="box3d-paper" style="${frontAt + strip(g.width - g.front, g.front)}"></span>`
+            : `<span class="box3d-paper box3d-cover" style="${frontAt + image}">${wide ? `<span class="box3d-whole" style="${image}"></span>` : ''}</span>`,
+        back: g ? `<span class="box3d-paper" style="${across(box.width - backWidth, backWidth) + strip(0, backPrint)}"></span>` : '<span class="box3d-blank"></span>',
+        spine: g ? `<span class="box3d-paper" style="left:0;width:100%;${strip(backPrint, g.spine)}"></span>`
+            : `<span class="box3d-paper box3d-made-spine" style="left:0;width:100%;"><span class="box3d-spine-art" style="${image}"></span><span class="box3d-spine-title">${escaped(boxTitle)}</span></span>`,
+        side: ''
+    };
+
+    // The rounded upright edges: each quarter turn is a few flat facets, the first half of
+    // them showing the end of one side, the rest the start of the next, so the print runs
+    // around the edge as the paper does. Angles turn to the right from the front.
+    const still = mode === 'still';
+    const facets = [];
+    if (box.round > 0) {
+        const r = box.round;
+        const perEdge = still ? 2 : 4;
+        const step = 90 / perEdge;
+        // Millimetres the pieces of a corner overlap by, so nothing shows between them.
+        const LAP = 0.35;
+        const chord = 2 * r * Math.sin(step / 2 * Math.PI / 180);
+        const reach = r * Math.cos(step / 2 * Math.PI / 180);
+        const length = { front: box.width, back: box.width, spine: box.depth, side: box.depth };
+        const H = mm => `calc(var(--H) * ${fixed(mm / box.height)})`;
+        const edges = [['front', 'side', 1, 1], ['side', 'back', 1, -1], ['back', 'spine', -1, -1], ['spine', 'front', -1, 1]];
+        edges.forEach(([before, after, x, z], edge) => {
+            for (let i = 0; i < perEdge; i++) {
+                const angle = edge * 90 + (i + 0.5) * step;
+                // A still box stands at 38 degrees: what faces away is never seen.
+                if (still && Math.cos((angle + 38) * Math.PI / 180) <= 0.1) continue;
+                const ending = i < perEdge / 2;
+                const on = ending ? before : after;
+                const shown = r / (perEdge / 2);
+                const from = ending ? length[on] - r + i * shown : (i - perEdge / 2) * shown;
+                const bend = Math.sin(2 * (i + 0.5) * step * Math.PI / 180);
+                // The opening side's corners are rounded seen from the front too: the facets
+                // there get shorter as they turn.
+                const drop = a => fixed(Math.max(0, r * (1 - Math.cos(a * Math.PI / 180)) - LAP) / box.height * 100);
+                const [near, far] = edge === 0 ? [i * step, (i + 1) * step] : [90 - i * step, 90 - (i + 1) * step];
+                const corner = x > 0 ? `clip-path:polygon(0 ${drop(near)}%,100% ${drop(far)}%,100% ${fixed(100 - drop(far))}%,0 ${fixed(100 - drop(near))}%);` : '';
+                const light = x < 0 ? `rgb(255 255 255 / ${fixed(0.2 * bend)})` : `rgb(0 0 0 / ${fixed(0.28 * (edge === 0 ? i + 0.5 : perEdge - i - 0.5) / perEdge)})`;
+                facets.push(`<div class="box3d-face box3d-facet" style="--w:${H(chord)};--light:${light};${corner}transform:translate3d(${H(x * (box.width / 2 - r))},0,${H(z * (box.depth / 2 - r))}) rotateY(${angle}deg) translateZ(${H(reach)});">`
+                    + `<div class="box3d-sheet" style="width:${H(length[on])};transform:scaleX(${fixed(chord / shown)}) translateX(${fixed(-from / length[on] * 100)}%);">${sheet[on]}</div></div>`);
+            }
+        });
+        // And the plastic that closes those corners, from the opening side up to the top and
+        // down to the bottom. Out of sight on a still box.
+        for (let i = 0; !still && i < perEdge; i++) {
+            const inset = a => Math.max(0, r * (1 - Math.sin(a * Math.PI / 180)) - LAP) / box.depth * 100;
+            const [low, high] = [inset(i * step), inset((i + 1) * step)];
+            for (const up of [1, -1]) {
+                const [top, bottom] = up > 0 ? [high, low] : [low, high];
+                facets.push(`<div class="box3d-face box3d-cap" style="--w:${H(chord)};--light:rgb(0 0 0 / ${fixed(0.3 * (1 - (i + 0.5) / perEdge))});clip-path:polygon(${fixed(top)}% 0,${fixed(100 - top)}% 0,${fixed(100 - bottom)}% 100%,${fixed(bottom)}% 100%);`
+                    + `transform:translate3d(${H(box.width / 2 - r)},${H(-up * (box.height / 2 - r))},0) rotateZ(${-up * (i + 0.5) * step}deg) rotateY(90deg) translateZ(${H(reach)});"></div>`);
+            }
+        }
+    }
+%>
+<% if (cover.mode === 'render') { %>
+    <div class="box3d box3d-render" data-box3d="<%= mode %>">
+        <img src="<%= src %>" alt="" loading="lazy" draggable="false">
+    </div>
+<% } else { %>
+    <div class="box3d box3d-<%= cover.mode %>" data-box3d="<%= mode %>" style="<%= vars %>"
+        <% if (mode === 'interactive') { %>tabindex="0" role="img" aria-label="<%= t('box3d.turn_label', { title: boxTitle }) %>"<% } %>>
+        <div class="box3d-body">
+            <div class="box3d-face box3d-front"><div class="box3d-sheet"><%- sheet.front %></div></div>
+            <div class="box3d-face box3d-spine"><div class="box3d-sheet"><%- sheet.spine %></div></div>
+            <% if (!still) { %>
+                <div class="box3d-face box3d-back"><div class="box3d-sheet"><%- sheet.back %></div></div>
+                <div class="box3d-face box3d-side"></div>
+            <% } %>
+            <%- facets.join('') %>
+            <div class="box3d-face box3d-top"></div>
+            <div class="box3d-face box3d-bottom"></div>
+        </div>
+    </div>
+<% } %>

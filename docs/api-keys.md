@@ -103,7 +103,10 @@ ScreenScraper asks for two pairs of credentials:
 - **Your member account** (`SCREENSCRAPER_USER`, `SCREENSCRAPER_PASSWORD`) is optional: it is the
   login of a free [screenscraper.fr](https://www.screenscraper.fr/) account. ScreenScraper counts
   its quotas per member, so without one every lookup draws on the smallest allowance there is.
-  Set it as soon as you use the source for more than a few games.
+  Set it as soon as you use the source for more than a few games. The 3D game boxes need it:
+  the background lookup of their prints only runs on a member account, and stops at 70 % of the
+  day's quota so searches and imports keep the rest. Without it, games show a box built on
+  their cover.
 
 ScreenScraper is slow: a search across every system takes up to a minute, one within a single
 system a few seconds. The add page therefore offers a platform list while ScreenScraper is the

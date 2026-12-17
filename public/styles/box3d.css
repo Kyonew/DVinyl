@@ -1,0 +1,241 @@
+/*
+ * The games' 3D boxes (#272, plugins/games/partials/box3d.ejs). A box is six faces in CSS
+ * 3D, cut from one print of the whole box laid flat: back | spine | front, left to right.
+ *
+ * Every length follows from the box's height, --H, which the frame around it decides
+ * (container units): --rf and --rs are the front's width and the spine's thickness as
+ * shares of that height, from the real box's millimetres (plugins/games/caseSizes.ts).
+ * --plastic is the colour of the case, --pt and --ph where its paper starts and how tall
+ * it is.
+ */
+
+.box3d-frame {
+    position: absolute;
+    inset: 0;
+    container-type: size;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Relative to the frame, so a small tile gets the same depth as a large one. */
+    perspective: 180cqh;
+}
+
+.box3d {
+    /* Room for the box as it stands turned: its front foreshortened, its spine showing. */
+    --H: min(78cqh, calc(78cqw / (0.8 * var(--rf) + 0.7 * var(--rs))));
+    --F: calc(var(--H) * var(--rf));
+    --S: calc(var(--H) * var(--rs));
+    /* Radius of the upright edges, 0 for a box with sharp ones. */
+    --R: calc(var(--H) * var(--rr, 0));
+    position: relative;
+    width: var(--F);
+    height: var(--H);
+    transform-style: preserve-3d;
+}
+
+/* Turned so the spine shows, the way a box is held to be looked at. */
+.box3d-body {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transform: rotateX(var(--rx, -6deg)) rotateY(var(--ry, 38deg));
+}
+
+.box3d-face {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: var(--H);
+    backface-visibility: hidden;
+    background-color: var(--plastic, #17181b);
+    background-repeat: no-repeat;
+    overflow: hidden;
+}
+
+/* Flat sides stop where the rounding starts; the sheet on them is the whole side. */
+.box3d-front {
+    left: var(--R);
+    width: calc(var(--F) - 2 * var(--R));
+    transform: translateZ(calc(var(--S) / 2));
+}
+
+.box3d-back {
+    left: var(--R);
+    width: calc(var(--F) - 2 * var(--R));
+    transform: rotateY(180deg) translateZ(calc(var(--S) / 2));
+}
+
+.box3d-spine,
+.box3d-side {
+    width: calc(var(--S) - 2 * var(--R));
+    left: calc((var(--F) - var(--S)) / 2 + var(--R));
+}
+
+/* The rounded corners of the opening side, seen from above or below. */
+.box3d-cap {
+    width: var(--S);
+    height: calc(var(--w) + 0.5px);
+    left: calc((var(--F) - var(--S)) / 2);
+    top: calc((var(--H) - var(--w) - 0.5px) / 2);
+}
+
+/* Half a pixel wider than it is, so no light shows between two facets. */
+.box3d-facet {
+    width: calc(var(--w) + 0.5px);
+    left: calc((var(--F) - var(--w) - 0.5px) / 2);
+}
+
+.box3d-facet::after,
+.box3d-cap::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--light);
+}
+
+.box3d-sheet {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    transform-origin: 0 0;
+}
+
+.box3d-front > .box3d-sheet,
+.box3d-back > .box3d-sheet { left: calc(var(--R) * -1); width: var(--F); }
+.box3d-spine > .box3d-sheet { left: calc(var(--R) * -1); width: var(--S); }
+
+.box3d-spine { transform: rotateY(-90deg) translateZ(calc(var(--F) / 2)); }
+.box3d-side { top: var(--R); height: calc(var(--H) - 2 * var(--R)); transform: rotateY(90deg) translateZ(calc(var(--F) / 2)); }
+
+.box3d-top,
+.box3d-bottom {
+    width: calc(var(--F) - var(--R));
+    height: var(--S);
+    top: calc((var(--H) - var(--S)) / 2);
+    border-radius: var(--R) 0 0 var(--R);
+}
+
+.box3d-top { transform: rotateX(90deg) translateZ(calc(var(--H) / 2)); }
+.box3d-bottom { transform: rotateX(-90deg) translateZ(calc(var(--H) / 2)); }
+
+/* The printed paper in its plastic: where it is on the front comes with the markup. */
+.box3d-paper {
+    position: absolute;
+    top: var(--pt, 0);
+    height: var(--ph, 100%);
+    background-repeat: no-repeat;
+}
+
+/* A light from the front left: the spine a touch darker, the far side darker still. */
+.box3d-spine::after,
+.box3d-side::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 0.12);
+}
+
+.box3d-side::after { background: rgb(0 0 0 / 0.3); }
+
+/* A box built on a cover alone: the cover in front, a spine made from its own edge. */
+.box3d-cover {
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+}
+
+/* A cover on a box that is not upright: whole, over a blurred copy of itself. */
+.box3d-whole {
+    position: absolute;
+    inset: 0;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+    backdrop-filter: blur(8px) brightness(0.6);
+}
+
+.box3d-blank {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, #2a2f38, #14171c);
+}
+
+.box3d-made-spine { overflow: hidden; }
+
+.box3d-spine-art {
+    position: absolute;
+    inset: -12%;
+    background-size: auto 100%;
+    background-position: left center;
+    filter: blur(6px) brightness(0.45) saturate(1.2);
+}
+
+.box3d-spine-title {
+    position: relative;
+    display: block;
+    height: 100%;
+    writing-mode: vertical-rl;
+    text-align: center;
+    line-height: var(--S);
+    font-size: calc(var(--S) * 0.42);
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: calc(var(--S) * 0.4) 0;
+    box-sizing: border-box;
+}
+
+/* ScreenScraper's own drawing of the box: a picture, already in 3D. */
+.box3d-render {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 88cqw;
+    height: 88cqh;
+}
+
+.box3d-render img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+/* Turned by hand on the detail page. */
+.box3d[data-box3d="interactive"] {
+    cursor: grab;
+    touch-action: pan-y;
+    outline: none;
+}
+
+.box3d[data-box3d="interactive"] .box3d-body { transition: transform 0.5s ease; }
+.box3d[data-box3d="interactive"].is-turning { cursor: grabbing; }
+.box3d[data-box3d="interactive"].is-turning .box3d-body { transition: none; }
+.box3d[data-box3d="interactive"]:focus-visible .box3d-front { box-shadow: 0 0 0 3px rgb(59 130 246 / 0.8); }
+
+.box3d-dim { opacity: 0.5; filter: grayscale(1); }
+
+/* On a computer the box covers the main image frame (z-index 5), badge included: it names
+   the image underneath. The frame's fullscreen button comes after it and stays above it,
+   so the lightbox is still one click away when no gallery thumbnail uncovers the image. */
+[data-cover-layer] ~ button { z-index: 6; }
+
+/* The detail page's 3D / photos switch: one view at a time. */
+.box3d-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.9);
+  border: 1px solid rgb(0 0 0 / 0.06);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  backdrop-filter: blur(12px);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: rgb(23 23 23);
+}
+.dark .box3d-switch { background: rgb(0 0 0 / 0.6); border-color: rgb(255 255 255 / 0.1); color: #fff; }
+.box3d-switch[hidden] { display: none; }
+.box3d-switch button { padding: 0.25rem 0.75rem; border-radius: 9999px; opacity: 0.7; }
+.box3d-switch button[aria-pressed="true"] { background: var(--highlight); color: var(--on-highlight); opacity: 1; }
