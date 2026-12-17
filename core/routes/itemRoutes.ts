@@ -7,6 +7,7 @@ import { BASE_URL } from '../../config/constants';
 import { requireAuth, requireAuthOrShareView, requireCollectionRole } from '../../middleware/authMiddleware';
 import { parseGenresAndStyles, isBarcodeQuery, lookupBarcodeTitle, searchWithTitleFallback, searchWithGuess, editStamp, syncStamp, safeReturnPath, confirmPathFor, getPublicProtocol, generateBarcodeDataUrl, isItemSubPage, buildCopySeed } from '../helpers';
 import { listingNeighbors } from './collectionRoute';
+import { anyEditionPatch, namesEdition } from '../anyEdition';
 import { DEFAULT_PLACEHOLDER_IMAGE } from '../placeholderImage';
 import { alignImagesAfterRefresh, imagesForItem, imagesFromForm, ItemImageValidationError, MAX_ITEM_IMAGES, MAX_ITEM_IMAGE_BYTES } from '../itemImages';
 import { deleteUnusedManagedItemImages } from '../itemImageStorage';
@@ -1288,6 +1289,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         boxContents: boxContents.map(asLink).filter(Boolean),
         backUrl,
         neighbors,
+        // Not for an item held by another (a season): it stands for its holder's release.
+        canAnyEdition: !item.parent && namesEdition(plugin, item),
         containsLabel: plugin.cardContains ? plugin.cardContains(item, contained) : null,
         user: res.locals.user
       });
@@ -1453,6 +1456,25 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
     } catch (err: any) {
       console.error(`Move to wishlist error for ${plugin.id}:`, err.message);
       res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // POST /api/{prefix}/:id/any-edition -> the item stops naming one release and stands
+  // for any edition of its work (core/anyEdition.ts). Owned or wished for alike.
+  router.post(`/api${plugin.routePrefix}/:id/any-edition`, requireAuth, requireCollectionRole('editor'), async (req: any, res: any) => {
+    try {
+      const filter = isId(req.params.id) ? ownItem(req.params.id, res) : null;
+      const item = filter ? await db.items.findOne(filter, { defaults: true }) : null;
+      // An item held by another (a season) stands for its holder's release, as on the page.
+      if (!item || item.parent) return res.status(404).json({ success: false, error: req.t('errors.not_found') });
+      const patch = anyEditionPatch(plugin, item);
+      if (patch) {
+        await db.items.updateOne(filter!, { set: { ...patch.set, ...editStamp(req.user._id) }, unset: patch.unset }, { kind: plugin.kind, allowUndeclared: true });
+      }
+      res.json({ success: true, changed: !!patch });
+    } catch (err: any) {
+      console.error(`Any edition error for ${plugin.id}:`, err.message);
+      res.status(500).json({ success: false, error: req.t('errors.generic_server_error') });
     }
   });
 

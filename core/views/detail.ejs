@@ -777,6 +777,14 @@
                             <%= t('detail.copy_to_new_btn') %>
                         </a>
                     <% } %>
+                    <%# Stop naming this one release: any edition of the work will do
+                        (core/anyEdition.ts). Offered while it still names one. %>
+                    <% if (locals.canAnyEdition) { %>
+                        <button type="button" onclick="makeAnyEdition('<%= item._id %>')" class="md:whitespace-nowrap opacity-70 hover:opacity-100 hover:text-primary-theme px-4 py-2 text-sm transition-colors border border-black/10 dark:border-white/10 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 inline-flex items-center gap-2">
+                            <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                            <%= t('detail.any_edition_btn') %>
+                        </button>
+                    <% } %>
                     </div>
 
                     <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
@@ -844,6 +852,11 @@
                     <a href="<%= baseUrl %><%= plugin.routePrefix %>/copy/<%= item._id %>" class="<%= sheetRow %>">
                         <i class="fa-solid fa-copy w-5 text-center text-primary-theme" aria-hidden="true"></i><%= t('detail.copy_to_new_btn') %>
                     </a>
+                <% } %>
+                <% if (locals.canAnyEdition) { %>
+                    <button type="button" onclick="toggleItemActions(false); makeAnyEdition('<%= item._id %>')" class="<%= sheetRow %>">
+                        <i class="fa-solid fa-layer-group w-5 text-center text-primary-theme" aria-hidden="true"></i><%= t('detail.any_edition_btn') %>
+                    </button>
                 <% } %>
                 <button type="button" onclick="toggleItemActions(false); confirmDelete('<%= item._id %>')" class="<%= sheetRow %> text-red-600 dark:text-red-500">
                     <i class="fa-solid fa-trash w-5 text-center" aria-hidden="true"></i><%= t('admin.tooltips.delete') %>
@@ -1068,6 +1081,7 @@
     const translations = <%- JSON.stringify({
         confirm_delete: t('detail.confirm_delete'),
         confirm_move_to_wishlist: t('detail.move_to_wishlist_confirm'),
+        confirm_any_edition: t('detail.any_edition_confirm'),
         market_price: t('detail.market_price'),
         historical_estimate: t('detail.historical_estimate'),
         shipping_hint: t('detail.shipping_hint'),
@@ -1277,6 +1291,22 @@
             } else {
                 alert(`${translations.error_server}: ${data.error}`);
             }
+        } catch (err) {
+            console.error(err);
+            alert(translations.error_server);
+        }
+    }
+
+    async function makeAnyEdition(id) {
+        if (!confirm(translations.confirm_any_edition)) return;
+        try {
+            const response = await fetch(`<%= baseUrl %>/api<%= plugin.routePrefix %>/${id}/any-edition`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            const data = await response.json();
+            if (data.success) window.location.reload();
+            else alert(`${translations.error_server}: ${data.error}`);
         } catch (err) {
             console.error(err);
             alert(translations.error_server);

@@ -7,6 +7,8 @@
     };
 
     async function moveToCollection(id, routePrefix) {
+        // While selecting, a click on the card picks it instead (partials/select-mode).
+        if (typeof selectMode !== 'undefined' && selectMode) return;
         if (confirm(wishlistTranslations.confirmMove)) {
             try {
                 const res = await fetch(`<%= baseUrl %>/api${routePrefix || '/album'}/${id}/move-to-collection`, { method: 'POST' });

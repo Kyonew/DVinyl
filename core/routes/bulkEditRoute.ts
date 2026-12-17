@@ -10,6 +10,7 @@ import { and, eq, isIn } from '../db/query';
 import { idOf, isId } from '../db/ids';
 import { editStamp } from '../helpers';
 import { trackOwnerEdits } from '../keptFields';
+import { anyEditionPatch } from '../anyEdition';
 import { PluginDefinition } from '../types';
 import {
   BulkValueError, MAX_BULK_EDIT_SELECTION, TagsMode, bulkValueFor, sharedBulkFields, storedPath, tagsFor
@@ -29,7 +30,8 @@ async function loadSelection(req: any, res: any): Promise<{ items: { item: any; 
   if (ids.length === 0 || ids.length > MAX_BULK_EDIT_SELECTION || !res.locals.activeCollectionId) return null;
   const found = await db.items.find(and(isIn('_id', ids), shelfFilter({
     collectionId: res.locals.activeCollectionId,
-    inWishlist: false,
+    // Taken from the wishlist when the selection was made there.
+    inWishlist: req.body?.wishlist === true,
     isAdmin: res.locals.isCollectionAdmin,
     settings: res.locals.settings
   })), { defaults: true });
@@ -124,6 +126,28 @@ router.post('/api/collection/edit-selected', ...editor, async (req: any, res: an
     res.json({ success: true, updated, failed: selection.asked - updated });
   } catch (err: any) {
     console.error('Bulk edit error:', err.message);
+    res.status(500).json({ success: false, error: req.t('errors.generic_server_error') });
+  }
+});
+
+// Every selected item that names one release stands for any edition of its work instead
+// (core/anyEdition.ts).
+router.post('/api/collection/any-edition-selected', ...editor, async (req: any, res: any) => {
+  try {
+    const selection = await loadSelection(req, res);
+    if (!selection || selection.items.length === 0) {
+      return res.status(400).json({ success: false, error: req.t('errors.not_found') });
+    }
+    let updated = 0;
+    for (const { item, plugin } of selection.items) {
+      const patch = anyEditionPatch(plugin, item);
+      if (!patch) continue;
+      await db.items.updateOne(eq('_id', idOf(item._id)), { set: { ...patch.set, ...editStamp(req.user._id) }, unset: patch.unset }, { kind: plugin.kind, allowUndeclared: true });
+      updated++;
+    }
+    res.json({ success: true, updated, failed: selection.asked - selection.items.length });
+  } catch (err: any) {
+    console.error('Bulk any edition error:', err.message);
     res.status(500).json({ success: false, error: req.t('errors.generic_server_error') });
   }
 });

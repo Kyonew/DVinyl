@@ -832,7 +832,8 @@ router.post('/api/collection/delete-selected', requireAuth, requireCollectionRol
     // a handcrafted request must not delete items that are not reachable there.
     const query = and(isIn('_id', selectedIds), shelfFilter({
       collectionId: activeCollectionId,
-      inWishlist: false,
+      // Taken from the wishlist when the selection was made there.
+      inWishlist: req.body?.wishlist === true,
       isAdmin: res.locals.isCollectionAdmin,
       settings: res.locals.settings
     }));

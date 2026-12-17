@@ -7,6 +7,6 @@
     includes resolve from this file's own folder, hence the '../'.
     Params: albums, isWishlist %>
 <%- include('../' + activeView.partial, locals.isWishlist
-    ? { albums, size: 'wishlist', wishlist: true, badgeSize: 'compact' }
+    ? { albums, size: 'wishlist', wishlist: true, badgeSize: 'compact', gridId: 'albumGrid', selectable: locals.canEditCollection }
     : { albums, size: 'collection', gridId: 'albumGrid', selectable: locals.canEditCollection }) %>
 <%- include('albums-page-changer') %>
