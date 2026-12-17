@@ -626,3 +626,14 @@ export class PermanentRefreshError extends Error {
     this.name = 'PermanentRefreshError';
   }
 }
+
+/**
+ * A source's not-found action refused the call with a message meant for the person who
+ * clicked it. `status` is the HTTP status the generic endpoint should answer with.
+ */
+export class NotFoundActionError extends Error {
+  constructor(message: string, public status: number = 400) {
+    super(message);
+    this.name = 'NotFoundActionError';
+  }
+}
