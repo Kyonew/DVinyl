@@ -410,14 +410,26 @@
     </div>
 
     <!-- Field filters, on their own row: their number depends on what the collection
-            admin declared and switched on, so they must not squeeze the main row. -->
+            admin declared and switched on, so they must not squeeze the main row. The
+            duplicates filter joins them, the main row being full already. -->
     <% const xFilters = locals.extraFilters || []; %>
-    <% if (xFilters.length > 0) { %>
+    <% if (xFilters.length > 0 || locals.duplicatesOffered) { %>
         <!-- Wrapping grid rather than a single flex row: the number of controls is
                 whatever the collection admin declared, so the row must reflow instead
                 of squeezing everything onto one line. A range takes two columns, which
                 leaves each of its two inputs about the width of a normal filter. -->
         <div id="extraFilterContainer" class="max-sm:order-4 hidden sm:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
+            <%# The items owned more than once as the same work (see collectionRoute.ts). %>
+            <% if (locals.duplicatesOffered) { %>
+                <div class="min-w-0">
+                    <label for="duplicatesSelect" class="block mb-1 text-[10px] font-bold uppercase tracking-widest opacity-40 truncate"><%= t('collection.duplicates_filter') %></label>
+                    <select id="duplicatesSelect" class="xf-select block w-full p-2.5 text-sm card-theme rounded-lg border focus:ring-1 focus:ring-primary-theme outline-none cursor-pointer"
+                        data-param="duplicates">
+                        <option value="" class="bg-white dark:bg-[#1a1a1a]"><%= t('common.all') %></option>
+                        <option value="only" class="bg-white dark:bg-[#1a1a1a]" <%= locals.queryDuplicates === 'only' ? 'selected' : '' %>><%= t('collection.duplicates_only') %></option>
+                    </select>
+                </div>
+            <% } %>
             <% xFilters.forEach(xf => { %>
                 <div class="min-w-0 <%= xf.kind === 'range' ? 'sm:col-span-2' : '' %>">
                     <label class="block mb-1 text-[10px] font-bold uppercase tracking-widest opacity-40 truncate" title="<%= xf.label %>"><%= xf.label %></label>

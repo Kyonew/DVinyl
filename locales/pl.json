@@ -944,6 +944,8 @@
     "unique_titles_few": "Unikalne tytuły: {{count}}",
     "unique_titles_many": "Unikalne tytuły: {{count}}",
     "unique_titles_hint": "Różne dzieła — kilka formatów lub wydań tego samego tytułu liczy się jako jedno (remaki są rozróżniane na podstawie twórcy).",
+    "duplicates_filter": "Duplikaty",
+    "duplicates_only": "Tylko duplikaty",
     "sort_added": "Data dodania",
     "sort_title": "Tytuł",
     "sort_artist": "Wykonawca",

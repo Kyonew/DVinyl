@@ -939,6 +939,8 @@
     "unique_titles_one": "{{count}} titre unique",
     "unique_titles_other": "{{count}} titres uniques",
     "unique_titles_hint": "Œuvres distinctes, comptant les formats ou éditions d'un même titre comme un seul (les remakes restent distincts par leur créateur).",
+    "duplicates_filter": "Doublons",
+    "duplicates_only": "Doublons uniquement",
     "sort_title": "Titre",
     "sort_year": "Année",
     "decade_filter": "Décennie",

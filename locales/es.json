@@ -670,6 +670,8 @@
     "unique_titles_one": "{{count}} título único",
     "unique_titles_other": "{{count}} títulos únicos",
     "unique_titles_hint": "Obras distintas; los formatos o ediciones de un mismo título cuentan como uno (los remakes se distinguen por su creador).",
+    "duplicates_filter": "Duplicados",
+    "duplicates_only": "Solo duplicados",
     "sort_title": "Título",
     "sort_year": "Año",
     "decade_filter": "Década",

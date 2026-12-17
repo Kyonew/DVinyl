@@ -24,6 +24,7 @@ import { itemSearchFilter } from '../itemSearch';
 import { filterCandidates, filterOverrides, activeFilters, CORE_FILTER_IDS, oneSpellingEach } from '../filterFields';
 import { isTranslationKey } from '../cardFields';
 import { canonicalQuery, MAX_SAVED_FILTERS, newSavedFilter, savedFiltersOf, VIEW_SHORTCUT_PREFIX } from '../savedFilters';
+import { duplicateItemIds } from '../duplicateWorks';
 import { anyTypeMovesItems, outByItem, outItemIds, requestsEnabled } from '../requests';
 
 const router = express.Router();
@@ -196,6 +197,28 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
       conditions.push(awayFilter === 'out' ? isIn('_id', away) : notIn('_id', away));
     }
 
+    // The page as it stands before any of the user's criteria, built through the same
+    // narrowing as the query itself so it can never show what the query would hide.
+    const unfilteredQuery = shelfFilter({
+      collectionId: activeCollectionId,
+      inWishlist,
+      isAdmin: res.locals.isCollectionAdmin,
+      settings,
+      shareScope: res.locals.isShareView ? shareScope : null,
+      keepInside: !!trimmedSearch
+    });
+
+    // DUPLICATES FILTER
+    // The items owned more than once as the same work (core/duplicateWorks.ts), found
+    // over the whole shelf of the selected type: a vinyl whose CD is also there counts
+    // even when the page is narrowed to vinyls. The wishlist has no copies to compare.
+    const duplicatesOffered = !inWishlist;
+    const duplicatesFilter = duplicatesOffered && req.query.duplicates === 'only' ? 'only' : '';
+    if (duplicatesFilter) {
+      const ids = await duplicateItemIds(and(unfilteredQuery, typeFilter), selectedPlugin ? [selectedPlugin] : enabledPlugins);
+      conditions.push(isIn('_id', ids));
+    }
+
     // ARTIST / CREATOR FILTER
     if (trimmedArtist) {
       const fields = new Set<string>();
@@ -270,16 +293,6 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
       : filterMode === 'hide' ? not(and(...conditions))
         : and(...conditions);
 
-    // The page as it stands before any of the user's criteria, built through the same
-    // narrowing as the query itself so it can never show what the query would hide.
-    const unfilteredQuery = shelfFilter({
-      collectionId: activeCollectionId,
-      inWishlist,
-      isAdmin: res.locals.isCollectionAdmin,
-      settings,
-      shareScope: res.locals.isShareView ? shareScope : null,
-      keepInside: !!trimmedSearch
-    });
     const query = and(unfilteredQuery, typeFilter, criteria);
     const isNarrowed = conditions.length > 0 || typeFilter.op !== 'all';
 
@@ -542,6 +555,8 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
       querySearch: trimmedSearch,
       queryLocation: res.locals.isShareView ? '' : (location || ''),
       queryAway: awayFilter,
+      queryDuplicates: duplicatesFilter,
+      duplicatesOffered,
       awayFilterOffered,
       awayItems,
       queryGenre: genre || '',
