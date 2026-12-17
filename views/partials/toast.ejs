@@ -32,7 +32,8 @@
     window.showToast = function (message, options) {
         options = options || {};
         const ok = options.ok !== false;
-        const durationMs = 5000;
+        // Longer when there is something to do about it (options.link).
+        const durationMs = options.durationMs || 5000;
         const container = document.getElementById('toastContainer');
         if (!container) { if (options.onDismiss) options.onDismiss(); return; }
 
@@ -43,6 +44,16 @@
             + '<p class="text-sm font-bold whitespace-pre-line flex-1">' + String(message)
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</p>'
             + '<div class="toast-timer-bar absolute left-0 bottom-0 h-1 w-full bg-primary-theme/50" style="animation-duration:' + durationMs + 'ms"></div>';
+
+        // An optional way on, below the message: { label, href }.
+        if (options.link && options.link.href) {
+            const link = document.createElement('a');
+            link.href = options.link.href;
+            link.textContent = options.link.label || '';
+            link.className = 'block mt-2 text-sm font-bold text-primary-theme underline';
+            link.addEventListener('click', event => event.stopPropagation());
+            toast.querySelector('p').appendChild(link);
+        }
 
         let dismissed = false;
         const dismiss = () => {

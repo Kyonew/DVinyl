@@ -8,6 +8,7 @@ import {
 import { gamesImporters } from './importers';
 import { escapeRegExp, fetchJson } from '../../core/helpers';
 import { igdbRequest } from './igdbHelper';
+import { browseAddedRoute, browseRoute } from './browseRoute';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, missing, ne, or, textOrUnset, Filter } from '../../core/db/query';
 import { withRegion } from '../../core/metadataLanguage';
@@ -151,7 +152,12 @@ export const gamesPlugin: PluginDefinition = {
   // search form.
   apiRoutes: [
     { method: 'get', path: '/api/games/screenscraper/media', requireEditor: true, handler: screenScraperMediaRoute },
-    { method: 'get', path: '/api/games/screenscraper/systems', requireEditor: true, handler: screenScraperSystemsRoute }
+    { method: 'get', path: '/api/games/screenscraper/systems', requireEditor: true, handler: screenScraperSystemsRoute },
+    // One console's games on IGDB, against what the collection holds. A page, not an API:
+    // the core mounts plugin routes as they are declared.
+    { method: 'get', path: '/browse-games', requireEditor: true, handler: (req: any, res: any) => browseRoute(gamesPlugin)(req, res) },
+    // What a card shows after a quick add made without leaving the list.
+    { method: 'get', path: '/browse-games/added', requireEditor: true, handler: (req: any, res: any) => browseAddedRoute(gamesPlugin)(req, res) }
   ],
   // The system to search ScreenScraper in, which the form offers while it is the source
   // picked. IGDB ignores it.

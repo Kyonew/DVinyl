@@ -1,0 +1,356 @@
+<%- include('../../../views/partials/header') %>
+<%
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const linkTo = (changes) => {
+        const params = new URLSearchParams();
+        const next = { platform: browse.platform, region: browse.region, sort: browse.sort, q: browse.q, hide_owned: browse.hideOwned ? '1' : '', hide_wished: browse.hideWished ? '1' : '', page: browse.page, ...changes };
+        for (const [key, value] of Object.entries(next)) {
+            if (value === null || value === undefined || value === '' || (key === 'page' && Number(value) === 1)) continue;
+            params.set(key, String(value));
+        }
+        return `${baseUrl}/browse-games?${params.toString()}`;
+    };
+    const selectClass = 'bg-black/5 dark:bg-white/5 border border-transparent text-sm rounded-lg p-2 outline-none cursor-pointer focus:ring-2 focus:ring-primary-theme';
+    const pill = (active) => `inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-bold transition-colors ${active ? 'bg-primary-theme text-white' : 'bg-black/5 dark:bg-white/10 hover:bg-primary-theme/20'}`;
+%>
+
+<div class="max-w-screen-lg mx-auto pb-20 px-4 max-sm:px-2">
+
+    <div class="pt-4 md:pt-8 mb-6">
+        <a href="<%= baseUrl %>/add-<%= plugin.id %>" class="text-sm opacity-60 hover:opacity-100 inline-flex items-center gap-2 mb-4">
+            <i class="fa-solid fa-arrow-left"></i> <%= t('browse_games.back') %>
+        </a>
+        <h1 class="text-3xl md:text-4xl font-black flex items-center gap-3">
+            <i class="fa-solid fa-layer-group text-primary-theme"></i>
+            <%= platform ? platform.name : t('browse_games.title') %>
+        </h1>
+        <p class="opacity-60 mt-2"><%= t('browse_games.desc') %></p>
+    </div>
+
+    <%# The console to browse: those on the shelf in one tap, any other one by name. %>
+    <section class="card-theme rounded-2xl p-4 mb-6">
+        <h2 class="text-xs font-bold uppercase opacity-50 mb-3"><%= t('browse_games.your_consoles') %></h2>
+        <% if (consoles.length > 0) { %>
+            <div class="flex flex-wrap gap-2 mb-4">
+                <% consoles.forEach(c => { %>
+                    <a href="<%= linkTo({ platform: c.id, page: 1, q: '' }) %>" class="<%= pill(platform && platform.id === c.id) %>"><%= c.name %></a>
+                <% }) %>
+            </div>
+        <% } else { %>
+            <p class="text-sm opacity-60 mb-4"><%= t('browse_games.no_consoles') %></p>
+        <% } %>
+        <form action="<%= baseUrl %>/browse-games" method="GET" class="flex gap-2">
+            <input type="search" name="pq" value="<%= platformQuery %>" placeholder="<%= t('browse_games.search_platform') %>"
+                class="flex-1 min-w-0 bg-black/5 dark:bg-white/5 border border-transparent text-sm rounded-lg p-2 outline-none focus:ring-2 focus:ring-primary-theme">
+            <button class="px-4 rounded-lg bg-primary-theme text-white text-sm font-bold"><i class="fa-solid fa-magnifying-glass"></i></button>
+        </form>
+        <% if (platformQuery) { %>
+            <div class="flex flex-wrap gap-2 mt-3">
+                <% if (platformResults.length === 0) { %>
+                    <p class="text-sm opacity-60"><%= t('browse_games.no_platform') %></p>
+                <% } %>
+                <% platformResults.forEach(p => { %>
+                    <a href="<%= linkTo({ platform: p.id, page: 1, q: '' }) %>" class="<%= pill(false) %>"><%= p.name %></a>
+                <% }) %>
+            </div>
+        <% } %>
+    </section>
+
+    <% if (error) { %>
+        <div role="status" class="p-4 mb-6 rounded-2xl bg-amber-500/10 border border-amber-500/40 text-amber-700 dark:text-amber-400 text-sm font-bold">
+            <i class="fa-solid fa-triangle-exclamation mr-2"></i><%= error %>
+        </div>
+    <% } %>
+
+    <% if (platform) { %>
+        <%# On a phone: the title on its own row, then region and sort side by side, then the two
+            switches side by side, short-labelled; from sm up, everything on one line as before. %>
+        <form action="<%= baseUrl %>/browse-games" method="GET" id="browse-filters" class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center mb-4">
+            <input type="hidden" name="platform" value="<%= platform.id %>">
+            <input type="search" name="q" value="<%= browse.q %>" placeholder="<%= t('browse_games.filter_title') %>"
+                class="col-span-2 sm:col-span-1 sm:flex-1 min-w-0 sm:min-w-[10rem] bg-black/5 dark:bg-white/5 border border-transparent text-sm rounded-lg p-2 outline-none focus:ring-2 focus:ring-primary-theme">
+            <select name="region" class="<%= selectClass %> w-full sm:w-auto min-w-0" aria-label="<%= t('browse_games.region') %>">
+                <% ['eu', 'na', 'jp', 'all'].forEach(r => { %>
+                    <option value="<%= r %>" <%= browse.region === r ? 'selected' : '' %>><%= t('browse_games.region_' + r) %></option>
+                <% }) %>
+            </select>
+            <select name="sort" class="<%= selectClass %> w-full sm:w-auto min-w-0" aria-label="<%= t('browse_games.sort') %>">
+                <% ['popular', 'az', 'date'].forEach(s => { %>
+                    <option value="<%= s %>" <%= browse.sort === s ? 'selected' : '' %>><%= t('browse_games.sort_' + s) %></option>
+                <% }) %>
+            </select>
+            <%# Two switches, each leaving its own games out of the list; the form sends itself
+                on change, like the selects. %>
+            <% [['hide_owned', browse.hideOwned, 'browse_games.hide_owned', 'fa-circle-check', 'peer-checked:bg-emerald-600'],
+                ['hide_wished', browse.hideWished, 'browse_games.hide_wished', 'fa-heart', 'peer-checked:bg-pink-500']].forEach(([name, on, label, icon, color]) => { %>
+                <label class="cursor-pointer select-none min-w-0" title="<%= t(label) %>">
+                    <input type="checkbox" name="<%= name %>" value="1" class="peer sr-only" <%= on ? 'checked' : '' %>>
+                    <span class="flex sm:inline-flex items-center gap-1.5 sm:gap-2 pl-1 sm:pl-1.5 pr-2.5 sm:pr-3 py-1 sm:py-1.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition-colors bg-black/5 dark:bg-white/10 <%= color %> peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-primary-theme">
+                        <span class="relative flex-shrink-0 inline-block w-6 h-4 sm:w-8 sm:h-5 rounded-full <%= on ? 'bg-white/40' : 'bg-black/20 dark:bg-white/20' %>">
+                            <span class="absolute top-0.5 <%= on ? 'left-[0.625rem] sm:left-[0.875rem]' : 'left-0.5' %> w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-white shadow transition-all"></span>
+                        </span>
+                        <i class="fa-solid <%= icon %>"></i>
+                        <span class="sm:hidden truncate"><%= t(label + '_short') %></span>
+                        <span class="hidden sm:inline"><%= t(label) %></span>
+                    </span>
+                </label>
+            <% }) %>
+        </form>
+
+        <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+            <p class="text-sm font-bold">
+                <span class="text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-circle-check"></i> <%= t('browse_games.owned_count', { count: ownedHere }) %><% if (locals.ownedOutside > 0) { %><span class="opacity-70 font-normal" title="<%= t('browse_games.owned_outside_hint') %>">, <%= t('browse_games.owned_outside', { count: ownedOutside }) %></span><% } %></span>
+                <% if (locals.wishedHere > 0) { %>
+                    <span class="text-pink-600 dark:text-pink-400"> · <i class="fa-solid fa-heart"></i> <%= t('browse_games.wished_count', { count: wishedHere }) %></span>
+                <% } %>
+                <span class="opacity-50"> · <%= t('browse_games.total_count', { count: total }) %></span>
+            </p>
+            <p class="text-[11px] opacity-40"><%= t('browse_games.approx_note') %></p>
+        </div>
+
+        <% if (games.length === 0 && !error) { %>
+            <div class="text-center py-12 card-theme rounded-xl border-dashed opacity-70">
+                <i class="fa-solid fa-ghost text-4xl mb-3 opacity-50"></i>
+                <p><%= t('browse_games.no_results') %></p>
+            </div>
+        <% } else { %>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                <% games.forEach(game => { %>
+                    <%# The card opens the game's page; its foot holds the two quick adds, which save
+                        it at once and come back here (a link cannot hold links, hence the split). %>
+                    <div data-game-card data-game-id="<%= game.id %>" data-title="<%= game.title %>" data-confirm="<%= baseUrl %><%= game.confirmPath %>" class="card-theme rounded-xl overflow-hidden hover:border-primary-theme transition-all group flex flex-col hover:shadow-lg hover:-translate-y-1 <%= game.owned && game.owned.here > 0 ? 'ring-2 ring-emerald-500/60' : '' %>">
+                    <a href="<%= baseUrl %><%= game.confirmPath %>" class="flex flex-col flex-grow">
+                        <div class="relative aspect-[3/4] bg-black/5 dark:bg-white/5">
+                            <% if (game.cover_image && !game.cover_image.includes('logo.png')) { %>
+                                <img src="<%= game.cover_image %>" loading="lazy" onerror="this.onerror=null; this.src='<%= baseUrl %>/ressources/logo.png';" class="w-full h-full object-cover">
+                            <% } else { %>
+                                <div class="w-full h-full flex items-center justify-center opacity-30"><i class="fa-solid fa-gamepad text-3xl"></i></div>
+                            <% } %>
+                        </div>
+                        <div class="p-2.5 flex flex-col flex-grow">
+                            <h3 class="font-bold text-sm leading-tight mb-1 line-clamp-2"><%= game.title %></h3>
+                            <p class="opacity-40 text-[10px] mb-1.5 line-clamp-1"><%= [game.developer || game.publisher, game.year].filter(Boolean).join(' • ') %></p>
+                            <div data-owned-badge>
+                            <% if (game.owned && game.owned.here > 0) { %>
+                                <div class="flex items-center gap-1 mb-1 text-[10px] font-bold <%= game.owned.exact ? 'text-emerald-600 dark:text-emerald-400' : 'text-emerald-600/70 dark:text-emerald-400/70' %>">
+                                    <i class="fa-<%= game.owned.exact ? 'solid' : 'regular' %> fa-circle-check text-[9px]"></i>
+                                    <span class="truncate"><%= t('owned.badge', { count: game.owned.here }) %></span>
+                                </div>
+                            <% } %>
+                            </div>
+                            <% if (game.owned && game.owned.elsewhere.length > 0) { %>
+                                <div class="flex items-center gap-1 mb-1 text-[10px] font-bold opacity-50" title="<%= game.owned.elsewhere.join('\n') %>">
+                                    <i class="fa-regular fa-circle-check text-[9px]"></i>
+                                    <span class="truncate"><%= t('browse_games.elsewhere', { platforms: game.owned.elsewhere.join(', '), interpolation: { escapeValue: false } }) %></span>
+                                </div>
+                            <% } %>
+                            <div data-wish-badge>
+                            <% if (game.memberWishes && game.memberWishes.length > 0) { const first = game.memberWishes[0]; %>
+                                <div class="flex items-center gap-1 text-[10px] font-bold text-pink-500">
+                                    <i class="fa-solid fa-heart text-[9px]"></i>
+                                    <span class="truncate"><%= first.member ? t('wishes.badge_member', { member: first.member, interpolation: { escapeValue: false } }) : t('wishes.badge_self') %></span>
+                                </div>
+                            <% } %>
+                            </div>
+                        </div>
+                    </a>
+                    <% if (game.quickPaths) { %>
+                        <div class="flex gap-1.5 px-2.5 pb-2.5">
+                            <a href="<%= baseUrl %><%= game.quickPaths.wishlist %>" data-quick-add="wishlist"
+                                title="<%= t('confirm_' + plugin.i18nKey + '.btn_wishlist', { defaultValue: t('confirm_vinyl.btn_wishlist') }) %>"
+                                aria-label="<%= t('confirm_' + plugin.i18nKey + '.btn_wishlist', { defaultValue: t('confirm_vinyl.btn_wishlist') }) %> : <%= game.title %>"
+                                class="flex-shrink-0 border border-pink-500/60 text-pink-600 dark:text-pink-400 hover:bg-pink-500 hover:text-white rounded-lg text-xs px-2.5 py-1.5 transition-colors flex items-center justify-center">
+                                <i class="fa-solid fa-gift"></i>
+                            </a>
+                            <a href="<%= baseUrl %><%= game.quickPaths.collection %>" data-quick-add="collection"
+                                title="<%= t('confirm_' + plugin.i18nKey + '.btn_collection', { defaultValue: t('confirm_vinyl.btn_collection') }) %>"
+                                aria-label="<%= t('confirm_' + plugin.i18nKey + '.btn_collection', { defaultValue: t('confirm_vinyl.btn_collection') }) %> : <%= game.title %>"
+                                class="flex-1 min-w-0 text-white bg-primary-theme hover:brightness-110 font-bold rounded-lg text-xs px-2 py-1.5 transition flex items-center justify-center gap-1.5 shadow shadow-primary-theme/20">
+                                <i class="fa-solid fa-check"></i><span class="truncate"><%= t('browse_games.quick_add') %></span>
+                            </a>
+                        </div>
+                    <% } %>
+                    </div>
+                <% }) %>
+            </div>
+
+            <nav class="flex items-center justify-center gap-3 mt-8" aria-label="pagination">
+                <% if (browse.page > 1) { %>
+                    <a href="<%= linkTo({ page: browse.page - 1 }) %>" class="<%= pill(false) %>"><i class="fa-solid fa-chevron-left"></i> <%= t('browse_games.prev') %></a>
+                <% } %>
+                <span class="text-sm opacity-60"><%= t('browse_games.page', { page: browse.page, pages }) %></span>
+                <% if (browse.page < pages) { %>
+                    <a href="<%= linkTo({ page: browse.page + 1 }) %>" class="<%= pill(false) %>"><%= t('browse_games.next') %> <i class="fa-solid fa-chevron-right"></i></a>
+                <% } %>
+            </nav>
+        <% } %>
+    <% } %>
+</div>
+
+<script>
+    // The filters apply as soon as they change; the title waits for Enter.
+    (() => {
+        const form = document.getElementById('browse-filters');
+        if (!form) return;
+        form.querySelectorAll('select, input[type="checkbox"]').forEach(el => el.addEventListener('change', () => form.submit()));
+    })();
+</script>
+
+<%- include('../../../views/partials/toast') %>
+<% if (locals.platform) { const quickText = {
+            added: t('add.added', { title: '__TITLE__', interpolation: { escapeValue: false } }),
+            addedWish: t('browse_games.added_wish', { title: '__TITLE__', interpolation: { escapeValue: false } }),
+            ownedOne: t('owned.badge', { count: 1 }),
+            ownedMany: t('owned.badge', { count: 987 }).replace('987', '__N__'),
+            wished: t('wishes.badge_self'),
+            conditionUnset: t('browse_games.condition_unset'),
+            conditionRate: t('browse_games.condition_rate')
+        }; %>
+<script>
+    <%# The quick adds, made without leaving the list: the game's confirm page is fetched as
+        it would open, its form sent as is (the add to the collection or to the wishlist,
+        whichever button), and the card says what it now is. Anything off (no script, an
+        answer that is not the save's redirect) and the button is the plain link it is, the
+        page saving itself and coming back here. %>
+    (() => {
+        const TEXT = <%- JSON.stringify(quickText).replace(/</g, '\\u003c') %>;
+        const PLATFORM = <%= Number(platform.id) %>;
+        const HIDE = { collection: <%= browse.hideOwned ? 'true' : 'false' %>, wishlist: <%= browse.hideWished ? 'true' : 'false' %> };
+        const ADDED_URL = <%- JSON.stringify(baseUrl + '/browse-games/added').replace(/</g, '\\u003c') %>;
+
+        async function save(card, choice) {
+            const page = await fetch(card.dataset.confirm, { credentials: 'same-origin' });
+            if (!page.ok) throw new Error('confirm ' + page.status);
+            const doc = new DOMParser().parseFromString(await page.text(), 'text/html');
+            const form = doc.getElementById('confirm-form');
+            if (!form) throw new Error('no form');
+            const data = new URLSearchParams(new FormData(form));
+            data.set('in_wishlist', choice === 'wishlist' ? 'true' : 'false');
+            // The save answers an add with a redirect; not following it keeps the list where
+            // it is, and anything else (the form sent back with an error) is not an add.
+            const sent = await fetch(form.getAttribute('action'), { method: 'POST', body: data, credentials: 'same-origin', redirect: 'manual' });
+            if (sent.type !== 'opaqueredirect') throw new Error('save ' + sent.status);
+        }
+
+        function badge(html) {
+            const div = document.createElement('div');
+            div.innerHTML = html;
+            return div.firstElementChild;
+        }
+
+        async function after(card, choice) {
+            const title = card.dataset.title;
+            if (choice === 'wishlist') {
+                const slot = card.querySelector('[data-wish-badge]');
+                if (slot && !slot.children.length) {
+                    const line = badge('<div class="flex items-center gap-1 text-[10px] font-bold text-pink-500"><i class="fa-solid fa-heart text-[9px]"></i><span class="truncate"></span></div>');
+                    line.querySelector('span').textContent = TEXT.wished;
+                    slot.appendChild(line);
+                }
+                window.showToast && window.showToast(TEXT.addedWish.replace('__TITLE__', title));
+                return;
+            }
+            let result = { here: 0, editPath: '' };
+            try {
+                const url = ADDED_URL + '?' + new URLSearchParams({ platform: PLATFORM, id: card.dataset.gameId, title });
+                const answer = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+                if (answer.ok) result = await answer.json();
+            } catch (e) {}
+            const slot = card.querySelector('[data-owned-badge]');
+            if (slot && result.here > 0) {
+                const line = badge('<div class="flex items-center gap-1 mb-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-circle-check text-[9px]"></i><span class="truncate"></span></div>');
+                line.querySelector('span').textContent = result.here > 1 ? TEXT.ownedMany.replace('__N__', result.here) : TEXT.ownedOne;
+                slot.replaceChildren(line);
+                card.classList.add('ring-2', 'ring-emerald-500/60');
+            }
+            const message = TEXT.added.replace('__TITLE__', title);
+            if (!window.showToast) return;
+            if (result.editPath) window.showToast(message + '\n' + TEXT.conditionUnset, { link: { label: TEXT.conditionRate, href: result.editPath }, durationMs: 9000 });
+            else window.showToast(message);
+        }
+
+        document.addEventListener('click', async (event) => {
+            const button = event.target.closest('a[data-quick-add]');
+            if (!button || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            const card = button.closest('[data-game-card]');
+            if (!card || !window.fetch || !window.DOMParser) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (card.dataset.busy) return;
+            card.dataset.busy = '1';
+            const choice = button.dataset.quickAdd;
+            const icon = button.querySelector('i');
+            const iconClass = icon ? icon.className : '';
+            if (icon) icon.className = 'fa-solid fa-spinner fa-spin';
+            card.querySelectorAll('a[data-quick-add]').forEach(a => a.classList.add('pointer-events-none', 'opacity-60'));
+            try {
+                await save(card, choice);
+            } catch (e) {
+                // Not saved this way: the button's own link does it the long way round.
+                window.location.href = button.href;
+                return;
+            }
+            if (icon) icon.className = iconClass;
+            card.querySelectorAll('a[data-quick-add]').forEach(a => a.classList.remove('pointer-events-none', 'opacity-60'));
+            delete card.dataset.busy;
+            await after(card, choice);
+            // What a switch hides goes, as it would on the next load of the list.
+            if (HIDE[choice]) {
+                card.style.transition = 'opacity .3s, transform .3s';
+                card.style.opacity = '0';
+                card.style.transform = 'scale(.95)';
+                setTimeout(() => card.remove(), 300);
+            }
+        }, true);
+    })();
+</script>
+<% } %>
+<%
+    const addedMessage = !locals.addedTitle ? '' : locals.addedToWishlist
+        ? t('browse_games.added_wish', { title: addedTitle, interpolation: { escapeValue: false } })
+        : (locals.addedQuantity > 1
+        ? t('add.added_again', { title: addedTitle, quantity: addedQuantity, interpolation: { escapeValue: false } })
+        : t('add.added', { title: addedTitle, interpolation: { escapeValue: false } }));
+%>
+<script>
+    <%# Scan mode brings an add back to this page (see browseReturnPath). The page is a fresh
+        load, so where the list was scrolled to is kept at the click on a game and put back
+        here, only for the very page it was kept on; the notice floats, since the top of the
+        page where a banner would sit is out of sight. The cards keep their shape before
+        their covers load, so the height is right at once. %>
+    (() => {
+        const KEY = 'dvinyl:browse-scroll';
+        const listPath = () => {
+            const url = new URL(location.href);
+            url.searchParams.delete('added');
+            url.searchParams.delete('qty');
+            url.searchParams.delete('wish');
+            url.searchParams.delete('quick');
+            return url.pathname + url.search;
+        };
+        document.addEventListener('click', (event) => {
+            if (!event.target.closest('a[href*="/confirm-"]')) return;
+            try { sessionStorage.setItem(KEY, JSON.stringify({ path: listPath(), y: window.scrollY })); } catch (e) {}
+        });
+
+        const added = <%- JSON.stringify(addedMessage).replace(/</g, '\\u003c') %>;
+        if (!added) return;
+        try {
+            const kept = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+            sessionStorage.removeItem(KEY);
+            if (kept && kept.path === listPath() && Number.isFinite(kept.y)) {
+                if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+                window.scrollTo(0, kept.y);
+            }
+        } catch (e) {}
+        // A reload or a later back shows the list, not this add's notice again.
+        history.replaceState(history.state, '', listPath());
+        <%# A quick add to the collection skipped the form, condition included: said so, with
+            the way to the copy's edit page (only when the plugin rates the condition). %>
+        const editPath = <%- JSON.stringify(locals.addedEditPath ? baseUrl + addedEditPath : '').replace(/</g, '\\u003c') %>;
+        if (window.showToast) window.showToast(editPath ? added + '\n' + <%- JSON.stringify(t('browse_games.condition_unset')).replace(/</g, '\\u003c') %> : added,
+            editPath ? { link: { label: <%- JSON.stringify(t('browse_games.condition_rate')).replace(/</g, '\\u003c') %>, href: editPath }, durationMs: 9000 } : {});
+    })();
+</script>
+
+<%- include('../../../views/partials/footer') %>

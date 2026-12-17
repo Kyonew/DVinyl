@@ -9,7 +9,11 @@
             page is that result list, though: a history entry alone could be another site
             or a blank tab. The href covers every other case. A form opened from an item
             (a copy) goes back to that item instead. %>
-        <% if (locals.backHref) { %>
+        <% if (locals.listReturn) { %>
+        <a href="<%= listReturn %>" class="opacity-60 hover:opacity-100 transition-opacity flex items-center py-2">
+            <i class="fa-solid fa-arrow-left mr-2"></i> <%= t('common.back_to_search') %>
+        </a>
+        <% } else if (locals.backHref) { %>
         <a href="<%= baseUrl %><%= backHref %>" class="opacity-60 hover:opacity-100 transition-opacity flex items-center py-2">
             <i class="fa-solid fa-arrow-left mr-2"></i> <%= t('common.cancel_back') %>
         </a>
@@ -155,7 +159,11 @@
                             collection, so the next item goes straight in. Read by the save
                             handler for a collection add only: "add to wishlist" is a
                             deliberate detour and lands on the wishlist, as it always has. %>
-                        <input type="hidden" name="after_add" value="<%= baseUrl %>/add-<%= plugin.id %>">
+                        <input type="hidden" name="after_add" value="<%= locals.listReturn || (baseUrl + '/add-' + plugin.id) %>">
+                        <% if (locals.listReturn) { %>
+                            <%# From a console's list, "add to wishlist" goes back to it as well. %>
+                            <input type="hidden" name="wish_return" value="<%= listReturn %>">
+                        <% } %>
                     <% } %>
                     <%
                     // Everything the API provided must reach the save handler, even without a visible input:
@@ -315,7 +323,9 @@
             // Which button submits matters: "add to collection" and "add to wishlist" are two
             // submitters on this one form, and a submit with neither would post no in_wishlist
             // at all. Named explicitly rather than left to a default.
-            const submitter = form && form.querySelector('button[name="in_wishlist"][value="false"]');
+            // A quick add from a list's wishlist button saves to the wishlist; anything else
+            // that submits itself is an add to the collection.
+            const submitter = form && form.querySelector('button[name="in_wishlist"][value="<%= locals.quickWish ? 'true' : 'false' %>"]');
             if (!form || !submitter) return;
 
             // Coming back with Back, or reloading, re-runs the script on a page that already
