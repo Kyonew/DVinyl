@@ -65,9 +65,9 @@ export const onePiecePlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'onepiece_total', label: 'stats.onepiece_total_label', icon: 'fa-anchor', color: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600', kind: 'count' },
-    { id: 'onepiece_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' },
-    { id: 'onepiece_color', label: 'stats.top_color_label', icon: 'fa-palette', color: 'bg-purple-100 dark:bg-purple-500/20', kind: 'top' }
+    { id: 'onepiece_total', label: 'stats.onepiece_total_label', icon: 'fa-anchor', color: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600', kind: 'count', link: {} },
+    { id: 'onepiece_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'set_name' } },
+    { id: 'onepiece_color', label: 'stats.top_color_label', icon: 'fa-palette', color: 'bg-purple-100 dark:bg-purple-500/20', kind: 'top', link: { field: 'card_color' } }
   ],
 
   duplicateCheckFields: ['card_condition'],

@@ -43,9 +43,9 @@ export const lorcanaPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'lorcana_total', label: 'stats.lorcana_total_label', icon: 'fa-wand-magic-sparkles', color: 'bg-sky-100 dark:bg-sky-900/30', text: 'text-sky-600', kind: 'count' },
-    { id: 'lorcana_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' },
-    { id: 'lorcana_color', label: 'stats.top_color_label', icon: 'fa-palette', color: 'bg-purple-100 dark:bg-purple-500/20', kind: 'top' }
+    { id: 'lorcana_total', label: 'stats.lorcana_total_label', icon: 'fa-wand-magic-sparkles', color: 'bg-sky-100 dark:bg-sky-900/30', text: 'text-sky-600', kind: 'count', link: {} },
+    { id: 'lorcana_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'set_name' } },
+    { id: 'lorcana_color', label: 'stats.top_color_label', icon: 'fa-palette', color: 'bg-purple-100 dark:bg-purple-500/20', kind: 'top', link: { field: 'ink_color' } }
   ],
 
   duplicateCheckFields: ['card_condition'],

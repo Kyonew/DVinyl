@@ -67,9 +67,9 @@ export const pokemonPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'pokemon_total', label: 'stats.pokemon_total_label', icon: 'fa-circle-half-stroke', color: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-600', kind: 'count' },
-    { id: 'pokemon_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' },
-    { id: 'pokemon_type', label: 'stats.top_type_label', icon: 'fa-fire', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top' }
+    { id: 'pokemon_total', label: 'stats.pokemon_total_label', icon: 'fa-circle-half-stroke', color: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-600', kind: 'count', link: {} },
+    { id: 'pokemon_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'set_name' } },
+    { id: 'pokemon_type', label: 'stats.top_type_label', icon: 'fa-fire', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top', link: { field: 'genre' } }
   ],
 
   duplicateCheckFields: ['card_condition'],

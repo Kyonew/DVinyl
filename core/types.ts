@@ -506,6 +506,13 @@ export interface StatWidget {
   color: string; // Tailwind classes for the badge background
   text?: string; // Tailwind class for the text (count widgets)
   kind: 'count' | 'top'; // 'count' -> number; 'top' -> { name, count }
+  // What a click on the widget opens on the collection page: the plugin's items, then
+  // narrowed to a format, to fixed values of its filters (`where`, field name to
+  // value), and for a 'top' widget to the value it names (`field`, the item field it
+  // counts). Each one goes through a filter the collection shows; when one is switched
+  // off the widget is not a link, rather than open a page wider than what it counts.
+  // Left out, the widget is not a link either.
+  link?: { format?: string; where?: Record<string, string>; field?: string };
 }
 
 export interface RequestTemplate {

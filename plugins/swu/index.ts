@@ -62,8 +62,8 @@ export const swuPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'swu_total', label: 'stats.swu_total_label', icon: 'fa-jedi', color: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600', kind: 'count' },
-    { id: 'swu_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' },
+    { id: 'swu_total', label: 'stats.swu_total_label', icon: 'fa-jedi', color: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600', kind: 'count', link: {} },
+    { id: 'swu_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'set_name' } },
     { id: 'swu_aspect', label: 'stats.top_aspect_label', icon: 'fa-palette', color: 'bg-purple-100 dark:bg-purple-500/20', kind: 'top' }
   ],
 

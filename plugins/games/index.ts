@@ -57,6 +57,8 @@ const igdbConsoles = sourceFromProvider(new IGDBPlatformsProvider(), {
 const GAME_ONLY = { field: 'item_kind', values: ['game', ''] };
 const HARDWARE_ONLY = { field: 'item_kind', values: ['console', 'accessory'] };
 const isHardware = (item: any) => item?.item_kind === 'console' || item?.item_kind === 'accessory';
+// The stats leave consoles out (getStats), so the items their widgets open do too.
+const GAME_LINK = { item_kind: 'game' };
 
 // The retro side of the catalogue: MS-DOS, arcade and the 8 and 16-bit consoles, which
 // ScreenScraper documents far better than IGDB. Second in line, so IGDB stays the default
@@ -195,15 +197,15 @@ export const gamesPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'game_total', label: 'stats.games_total_label', icon: 'fa-gamepad', color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count' },
-    { id: 'game_physical', label: 'media.physical', icon: 'fa-box', color: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-600', kind: 'count' },
-    { id: 'game_collector', label: 'media.collector', icon: 'fa-gem', color: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-600', kind: 'count' },
-    { id: 'game_limited', label: 'media.limited', icon: 'fa-star', color: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-600', kind: 'count' },
-    { id: 'game_steelbook', label: 'media.steelbook', icon: 'fa-shield', color: 'bg-sky-100 dark:bg-sky-900/30', text: 'text-sky-600', kind: 'count' },
-    { id: 'game_digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count' },
-    { id: 'game_developer', label: 'stats.top_developer_label', icon: 'fa-code', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top' },
-    { id: 'game_publisher', label: 'stats.top_game_publisher_label', icon: 'fa-building-columns', color: 'bg-teal-100 dark:bg-teal-500/20', kind: 'top' },
-    { id: 'game_platform', label: 'stats.top_platform_label', icon: 'fa-tv', color: 'bg-indigo-100 dark:bg-indigo-500/20', kind: 'top' }
+    { id: 'game_total', label: 'stats.games_total_label', icon: 'fa-gamepad', color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count', link: { where: GAME_LINK } },
+    { id: 'game_physical', label: 'media.physical', icon: 'fa-box', color: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-600', kind: 'count', link: { format: 'physical', where: GAME_LINK } },
+    { id: 'game_collector', label: 'media.collector', icon: 'fa-gem', color: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-600', kind: 'count', link: { format: 'collector', where: GAME_LINK } },
+    { id: 'game_limited', label: 'media.limited', icon: 'fa-star', color: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-600', kind: 'count', link: { format: 'limited', where: GAME_LINK } },
+    { id: 'game_steelbook', label: 'media.steelbook', icon: 'fa-shield', color: 'bg-sky-100 dark:bg-sky-900/30', text: 'text-sky-600', kind: 'count', link: { format: 'steelbook', where: GAME_LINK } },
+    { id: 'game_digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count', link: { format: 'digital', where: GAME_LINK } },
+    { id: 'game_developer', label: 'stats.top_developer_label', icon: 'fa-code', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top', link: { field: 'developer', where: GAME_LINK } },
+    { id: 'game_publisher', label: 'stats.top_game_publisher_label', icon: 'fa-building-columns', color: 'bg-teal-100 dark:bg-teal-500/20', kind: 'top', link: { field: 'publisher', where: GAME_LINK } },
+    { id: 'game_platform', label: 'stats.top_platform_label', icon: 'fa-tv', color: 'bg-indigo-100 dark:bg-indigo-500/20', kind: 'top', link: { field: 'platform', where: GAME_LINK } }
   ],
 
   defaultCardFields: ['developer'],

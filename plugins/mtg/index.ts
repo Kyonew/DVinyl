@@ -70,9 +70,9 @@ export const mtgPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'mtg_total', label: 'stats.mtg_total_label', icon: 'fa-hat-wizard', color: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-600', kind: 'count' },
-    { id: 'mtg_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' },
-    { id: 'mtg_color', label: 'stats.top_color_label', icon: 'fa-palette', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top' }
+    { id: 'mtg_total', label: 'stats.mtg_total_label', icon: 'fa-hat-wizard', color: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-600', kind: 'count', link: {} },
+    { id: 'mtg_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'set_name' } },
+    { id: 'mtg_color', label: 'stats.top_color_label', icon: 'fa-palette', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top', link: { field: 'genre' } }
   ],
 
   duplicateCheckFields: ['card_condition'],

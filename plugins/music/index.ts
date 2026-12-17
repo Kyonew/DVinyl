@@ -118,13 +118,13 @@ export const musicPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'vinyl', label: 'media.vinyls', icon: 'fa-record-vinyl', color: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-600', kind: 'count' },
-    { id: 'cd', label: 'media.cds', icon: 'fa-compact-disc', color: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-600', kind: 'count' },
-    { id: 'cassette', label: 'media.cassettes', icon: 'fa-tape', color: 'bg-orange-100 dark:bg-orange-900/30', text: 'text-orange-600', kind: 'count' },
-    { id: 'digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count' },
-    { id: 'artist', label: 'stats.top_artist_label', icon: 'fa-crown', color: 'bg-purple-100 dark:bg-purple-500/20', kind: 'top' },
-    { id: 'music_genre', label: 'stats.top_genre_label', icon: 'fa-music', color: 'bg-pink-100 dark:bg-pink-500/20', kind: 'top' },
-    { id: 'label', label: 'stats.top_label_label', icon: 'fa-building', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top' }
+    { id: 'vinyl', label: 'media.vinyls', icon: 'fa-record-vinyl', color: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-600', kind: 'count', link: { format: 'vinyl' } },
+    { id: 'cd', label: 'media.cds', icon: 'fa-compact-disc', color: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-600', kind: 'count', link: { format: 'cd' } },
+    { id: 'cassette', label: 'media.cassettes', icon: 'fa-tape', color: 'bg-orange-100 dark:bg-orange-900/30', text: 'text-orange-600', kind: 'count', link: { format: 'cassette' } },
+    { id: 'digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count', link: { format: 'digital' } },
+    { id: 'artist', label: 'stats.top_artist_label', icon: 'fa-crown', color: 'bg-purple-100 dark:bg-purple-500/20', kind: 'top', link: { field: 'artist' } },
+    { id: 'music_genre', label: 'stats.top_genre_label', icon: 'fa-music', color: 'bg-pink-100 dark:bg-pink-500/20', kind: 'top', link: { field: 'genre' } },
+    { id: 'label', label: 'stats.top_label_label', icon: 'fa-building', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top', link: { field: 'label' } }
   ],
 
   defaultCardFields: ['artist', 'format_type', 'variant_color'],

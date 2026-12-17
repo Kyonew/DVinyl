@@ -88,9 +88,9 @@ export const yugiohPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'yugioh_total', label: 'stats.yugioh_total_label', icon: 'fa-dragon', color: 'bg-fuchsia-100 dark:bg-fuchsia-900/30', text: 'text-fuchsia-700', kind: 'count' },
-    { id: 'yugioh_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' },
-    { id: 'yugioh_race', label: 'stats.top_race_label', icon: 'fa-paw', color: 'bg-orange-100 dark:bg-orange-500/20', kind: 'top' }
+    { id: 'yugioh_total', label: 'stats.yugioh_total_label', icon: 'fa-dragon', color: 'bg-fuchsia-100 dark:bg-fuchsia-900/30', text: 'text-fuchsia-700', kind: 'count', link: {} },
+    { id: 'yugioh_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'set_name' } },
+    { id: 'yugioh_race', label: 'stats.top_race_label', icon: 'fa-paw', color: 'bg-orange-100 dark:bg-orange-500/20', kind: 'top', link: { field: 'race' } }
   ],
 
   duplicateCheckFields: ['card_condition'],

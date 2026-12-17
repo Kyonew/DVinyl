@@ -212,8 +212,8 @@ export function createCustomPlugin(config: CustomPluginConfig): PluginDefinition
 
   // ---- Widgets / navbar -----------------------------------------------------
   const statsWidgets: StatWidget[] = [
-    { id: `${config.id}_total`, label: config.label, icon: faIcon, ...widgetCountClasses(color), kind: 'count' },
-    { id: `${config.id}_creator`, label: config.creatorLabel, icon: 'fa-user', color: `bg-${color}-100 dark:bg-${color}-500/20`, kind: 'top' }
+    { id: `${config.id}_total`, label: config.label, icon: faIcon, ...widgetCountClasses(color), kind: 'count', link: {} },
+    { id: `${config.id}_creator`, label: config.creatorLabel, icon: 'fa-user', color: `bg-${color}-100 dark:bg-${color}-500/20`, kind: 'top', link: { field: 'creator' } }
   ];
   for (const f of config.formats || []) {
     statsWidgets.push({
@@ -221,7 +221,8 @@ export function createCustomPlugin(config: CustomPluginConfig): PluginDefinition
       label: f.label,
       icon: faIcon,
       ...widgetCountClasses(f.color || color),
-      kind: 'count'
+      kind: 'count',
+      link: { format: f.value }
     });
   }
 

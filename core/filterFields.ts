@@ -1,6 +1,6 @@
-import { PluginDefinition } from './types';
+import { PluginDefinition, StatWidget } from './types';
 import { RESERVED_FIELD_NAMES } from './customPluginStore';
-import { ExtraFieldConfig, FilterableField, isFilterable } from './pluginExtraFields';
+import { ExtraFieldConfig, FilterableField, filterParam, getExtraFields, isFilterable } from './pluginExtraFields';
 
 /**
  * Which filters the collection page offers once a type is selected.
@@ -150,4 +150,52 @@ export function oneSpellingEach(values: any[]): string[] {
     if (tidy && !byKey.has(key)) byKey.set(key, tidy);
   }
   return [...byKey.values()];
+}
+
+/**
+ * The query of the collection page a stats widget opens (see StatWidget.link), or null
+ * when the widget is not a link. Every narrowing goes through a filter this collection
+ * shows for the plugin, since the page drops a parameter whose filter is switched off
+ * and would then list more than the widget counted. `topValue` is the name a 'top'
+ * widget shows.
+ */
+export function statLinkQuery(
+  plugin: PluginDefinition,
+  widget: StatWidget,
+  settings: any,
+  topValue?: string
+): Record<string, string> | null {
+  const link = widget.link;
+  if (!link) return null;
+  const shown = activeFilters(
+    filterCandidates(plugin, getExtraFields(settings, plugin.id)),
+    filterOverrides(settings?.pluginCustomization, plugin.id)
+  );
+  const isShown = (id: string) => shown.some(c => c.id === id);
+
+  // The URL parameter that filters on an item field: the field's own filter first, as
+  // it matches the exact value, then the core control covering it.
+  const paramFor = (field: string): string | null => {
+    const own = shown.find(c => c.field?.name === field);
+    if (own?.field) return filterParam(own.field);
+    if ((field === plugin.creatorField || (plugin.creatorSearchFields || []).includes(field)) && isShown(CORE_FILTER_IDS.creator)) return 'artist';
+    if (field === 'genre' && isShown(CORE_FILTER_IDS.genre)) return 'genre';
+    if (field === 'platform' && isShown(CORE_FILTER_IDS.platform)) return 'platform';
+    return null;
+  };
+
+  const query: Record<string, string> = { type: plugin.id };
+  if (link.format) query.format = link.format;
+  for (const [field, value] of Object.entries(link.where || {})) {
+    const param = paramFor(field);
+    if (!param) return null;
+    query[param] = value;
+  }
+  if (link.field) {
+    if (typeof topValue !== 'string' || !topValue) return null;
+    const param = paramFor(link.field);
+    if (!param) return null;
+    query[param] = topValue;
+  }
+  return query;
 }

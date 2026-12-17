@@ -76,8 +76,8 @@ export const boardGamesPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'boardgames_total', label: 'stats.boardgames_total_label', icon: 'fa-dice-d20', color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count' },
-    { id: 'boardgames_designer', label: 'stats.top_designer_label', icon: 'fa-pen-nib', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' }
+    { id: 'boardgames_total', label: 'stats.boardgames_total_label', icon: 'fa-dice-d20', color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count', link: {} },
+    { id: 'boardgames_designer', label: 'stats.top_designer_label', icon: 'fa-pen-nib', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'designer' } }
   ],
 
   defaultCardFields: ['designer', 'players'],

@@ -6,6 +6,7 @@ import { resolveShelfItems } from '../utils/itemHelpers';
 import { dashboardWidgets, WidgetChoice, WidgetEnv, WidgetOption } from './dashboard';
 import { renderMarkdown } from './markdown';
 import { isCollectionInfoVisible } from './collectionInfo';
+import { statLinkQuery } from './filterFields';
 
 /**
  * The built-in home page widgets, and the per-request context their data comes from.
@@ -133,11 +134,17 @@ dashboardWidgets.register({
   load: async (context, options) => {
     const stats = await context.stats();
     if (options.stat === 'total') {
-      return { kind: 'count', label: 'stats.total_label', icon: 'fa-database', color: 'bg-primary-theme/20', text: '', value: stats.total, unit: true };
+      return { kind: 'count', label: 'stats.total_label', icon: 'fa-database', color: 'bg-primary-theme/20', text: '', value: stats.total, unit: true, href: '/collection' };
     }
-    const declared = registry.getAll().flatMap(p => p.statsWidgets || []).find(w => w.id === options.stat);
-    if (!declared) return null;
-    return { ...declared, value: stats[declared.id] };
+    const plugin = registry.getAll().find(p => (p.statsWidgets || []).some(w => w.id === options.stat));
+    const declared = plugin?.statsWidgets?.find(w => w.id === options.stat);
+    if (!plugin || !declared) return null;
+    const value = stats[declared.id];
+    // A top with nothing counted names no value to open.
+    const top = declared.kind === 'top' ? (value?.count > 0 ? String(value.name) : '') : undefined;
+    const query = (declared.kind === 'top' && !top) ? null : statLinkQuery(plugin, declared, context.settings, top);
+    const href = query ? `/collection?${new URLSearchParams(query).toString()}` : null;
+    return { ...declared, value, href };
   }
 });
 

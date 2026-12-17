@@ -202,15 +202,15 @@ export const dvdPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'dvd_total', label: 'stats.dvd_total_label', icon: 'fa-film', color: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-600', kind: 'count' },
-    { id: 'dvd_dvd', label: 'media.dvds', icon: 'fa-compact-disc', color: 'bg-sky-100 dark:bg-sky-900/30', text: 'text-sky-600', kind: 'count' },
-    { id: 'dvd_bluray', label: 'media.blurays', icon: 'fa-circle-dot', color: 'bg-indigo-100 dark:bg-indigo-900/30', text: 'text-indigo-600', kind: 'count' },
-    { id: 'dvd_4k', label: 'media.4k_pl', icon: 'fa-wand-magic-sparkles', color: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600', kind: 'count' },
-    { id: 'dvd_vhs', label: 'media.vhss', icon: 'fa-tape', color: 'bg-stone-100 dark:bg-stone-900/30', text: 'text-stone-600', kind: 'count' },
-    { id: 'dvd_laserdisc', label: 'media.laserdiscs', icon: 'fa-compact-disc', color: 'bg-teal-100 dark:bg-teal-900/30', text: 'text-teal-600', kind: 'count' },
-    { id: 'dvd_digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count' },
-    { id: 'director', label: 'stats.top_director_label', icon: 'fa-clapperboard', color: 'bg-red-100 dark:bg-red-500/20', kind: 'top' },
-    { id: 'studio', label: 'stats.top_studio_label', icon: 'fa-video', color: 'bg-rose-100 dark:bg-rose-500/20', kind: 'top' }
+    { id: 'dvd_total', label: 'stats.dvd_total_label', icon: 'fa-film', color: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-600', kind: 'count', link: {} },
+    { id: 'dvd_dvd', label: 'media.dvds', icon: 'fa-compact-disc', color: 'bg-sky-100 dark:bg-sky-900/30', text: 'text-sky-600', kind: 'count', link: { format: 'dvd' } },
+    { id: 'dvd_bluray', label: 'media.blurays', icon: 'fa-circle-dot', color: 'bg-indigo-100 dark:bg-indigo-900/30', text: 'text-indigo-600', kind: 'count', link: { format: 'bluray' } },
+    { id: 'dvd_4k', label: 'media.4k_pl', icon: 'fa-wand-magic-sparkles', color: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600', kind: 'count', link: { format: '4k' } },
+    { id: 'dvd_vhs', label: 'media.vhss', icon: 'fa-tape', color: 'bg-stone-100 dark:bg-stone-900/30', text: 'text-stone-600', kind: 'count', link: { format: 'vhs' } },
+    { id: 'dvd_laserdisc', label: 'media.laserdiscs', icon: 'fa-compact-disc', color: 'bg-teal-100 dark:bg-teal-900/30', text: 'text-teal-600', kind: 'count', link: { format: 'laserdisc' } },
+    { id: 'dvd_digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count', link: { format: 'digital' } },
+    { id: 'director', label: 'stats.top_director_label', icon: 'fa-clapperboard', color: 'bg-red-100 dark:bg-red-500/20', kind: 'top', link: { field: 'director' } },
+    { id: 'studio', label: 'stats.top_studio_label', icon: 'fa-video', color: 'bg-rose-100 dark:bg-rose-500/20', kind: 'top', link: { field: 'studio' } }
   ],
 
   defaultCardFields: ['director'],

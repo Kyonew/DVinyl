@@ -60,11 +60,11 @@ export const legoPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'lego_total', label: 'stats.lego_total_label', icon: 'fa-cubes', color: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600', kind: 'count' },
+    { id: 'lego_total', label: 'stats.lego_total_label', icon: 'fa-cubes', color: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600', kind: 'count', link: {} },
     { id: 'lego_pieces', label: 'stats.lego_pieces_label', icon: 'fa-puzzle-piece', color: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-600', kind: 'count' },
     { id: 'lego_minifigs', label: 'stats.lego_minifigs_label', icon: 'fa-person', color: 'bg-yellow-100 dark:bg-yellow-900/30', text: 'text-yellow-600', kind: 'count' },
-    { id: 'lego_sealed', label: 'stats.lego_sealed_label', icon: 'fa-box', color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count' },
-    { id: 'lego_theme', label: 'stats.top_theme_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' }
+    { id: 'lego_sealed', label: 'stats.lego_sealed_label', icon: 'fa-box', color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count', link: { format: 'sealed' } },
+    { id: 'lego_theme', label: 'stats.top_theme_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'theme' } }
   ],
 
   defaultCardFields: ['theme'],

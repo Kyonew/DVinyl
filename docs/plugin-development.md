@@ -242,12 +242,20 @@ navbarShortcuts: [
 ```ts
 statsWidgets: [
   { id: 'boardgames_total', label: 'stats.boardgames_total_label', icon: 'fa-dice',
-    color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count' }
+    color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count', link: {} },
+  { id: 'boardgames_designer', label: 'stats.top_designer_label', icon: 'fa-pen-nib',
+    color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'designer' } }
 ]
 ```
 
 `kind: 'count'` shows a number. `kind: 'top'` shows a `{ name, count }` pair (for a "top publisher"
 style widget).
+
+`link` makes the widget open what it counts on the collection page: `{}` opens the plugin's items,
+`format` narrows them to a format, `where` to fixed values of the plugin's own filters
+(`{ item_kind: 'game' }`), and `field` (on a `top` widget) to the value it shows. Each narrowing
+goes through a filter of the collection page, so when the collection has switched that filter off,
+the widget stays a plain card. Without `link` the widget is not clickable.
 
 **Quick add** button on the dashboard:
 
