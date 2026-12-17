@@ -84,10 +84,16 @@ function renderShelfPartial(res: any, data: Record<string, any>, isWishlist: boo
 // shelf, so they share everything below and differ only on `inWishlist`.
 // Returns null once it has answered on its own (no collection to show, or a
 // failure): the caller must not render on top of a response already sent.
-async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<Record<string, any> | null> {
+//
+// With `orderOnly`, nothing is answered or remembered: it gives the items the page lists
+// and their order, all pages together (see listingNeighbors), or null.
+async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<Record<string, any> | null>;
+async function buildShelfView(req: any, res: any, inWishlist: boolean, orderOnly: true): Promise<{ itemQuery: Filter; itemSort: Sort } | null>;
+async function buildShelfView(req: any, res: any, inWishlist: boolean, orderOnly = false): Promise<any> {
   try {
     const activeCollectionId = res.locals.activeCollectionId;
     if (!activeCollectionId) {
+      if (orderOnly) return null;
       res.render('no-collection', { user: res.locals.user, msgKey: req.query.msg });
       return null;
     }
@@ -98,7 +104,7 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
 
     let sort = req.query.sort;
     if (sort) {
-      res.cookie('sortPref', sort, { maxAge: 365 * 24 * 60 * 60 * 1000 });
+      if (!orderOnly) res.cookie('sortPref', sort, { maxAge: 365 * 24 * 60 * 60 * 1000 });
     } else {
       sort = (req.cookies.sortPref as string) || 'added_desc';
     }
@@ -112,7 +118,7 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
     let limit;
     if (req.query.limit) {
       limit = clampLimit(req.query.limit);
-      res.cookie('limitPref', String(limit), { maxAge: 365 * 24 * 60 * 60 * 1000 });
+      if (!orderOnly) res.cookie('limitPref', String(limit), { maxAge: 365 * 24 * 60 * 60 * 1000 });
     } else {
       limit = clampLimit(req.cookies.limitPref);
     }
@@ -296,46 +302,6 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
     const query = and(unfilteredQuery, typeFilter, criteria);
     const isNarrowed = conditions.length > 0 || typeFilter.op !== 'all';
 
-    const totalItems = await db.items.count(query);
-
-    // UNIQUE TITLES
-    // The same work owned in several formats (a film on Blu-ray and 4K, a book in
-    // paperback and hardcover) is several items but one work, so a plain item count
-    // overstates how many distinct works the collection holds. Grouped on the normalized
-    // title plus the creator, the same pair the "other formats" block on the detail page
-    // matches on, so the two agree: editions of one work fold together, while a remake
-    // stays apart through its different director/creator. The year is deliberately not
-    // used - it belongs to the edition (a reissue, a new pressing), not to the work.
-    //
-    // The all-types view has no single creator field, so each item keys on its OWN type's
-    // creator field. That keeps the all-types number equal to the sum of the per-type
-    // counts: two different-type items sharing a title stay apart.
-    //
-    // Skipped entirely when there are 0 or 1 items: the count then equals the item count
-    // and the badge hides anyway, so there is no reason to pay for it.
-    //
-    // A failure here only costs the badge (it then equals the item count and hides),
-    // never the page.
-    let uniqueTitles: number = totalItems;
-    if (totalItems > 1) {
-      try {
-        uniqueTitles = await db.items.countDistinctWorks(query, { selected: selectedPlugin, plugins: enabledPlugins });
-      } catch (aggErr: any) {
-        console.error('Unique titles count error:', aggErr.message);
-      }
-    }
-
-    // A code scanned from the filter bar names one item more often than not: open it
-    // rather than showing a list of one. Anything else falls through to the list.
-    if (req.query.scanned && totalItems === 1 && !isPartialRequest(req)) {
-      const hit: any = await db.items.findOne(query, { fields: ['_id', 'kind'] });
-      const hitPlugin = hit ? registry.getByKind(hit.kind) : undefined;
-      if (hit && hitPlugin) {
-        res.redirect(`${hitPlugin.routePrefix}/${hit._id}`);
-        return null;
-      }
-    }
-
     // BUILD SORT
     const buildSort = (): Sort => {
       const extraSort = parseExtraSort(sort as string, extraDefs);
@@ -376,6 +342,48 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
     };
 
     const itemSort = buildSort();
+
+    if (orderOnly) return { itemQuery: query, itemSort };
+
+    const totalItems = await db.items.count(query);
+
+    // UNIQUE TITLES
+    // The same work owned in several formats (a film on Blu-ray and 4K, a book in
+    // paperback and hardcover) is several items but one work, so a plain item count
+    // overstates how many distinct works the collection holds. Grouped on the normalized
+    // title plus the creator, the same pair the "other formats" block on the detail page
+    // matches on, so the two agree: editions of one work fold together, while a remake
+    // stays apart through its different director/creator. The year is deliberately not
+    // used - it belongs to the edition (a reissue, a new pressing), not to the work.
+    //
+    // The all-types view has no single creator field, so each item keys on its OWN type's
+    // creator field. That keeps the all-types number equal to the sum of the per-type
+    // counts: two different-type items sharing a title stay apart.
+    //
+    // Skipped entirely when there are 0 or 1 items: the count then equals the item count
+    // and the badge hides anyway, so there is no reason to pay for it.
+    //
+    // A failure here only costs the badge (it then equals the item count and hides),
+    // never the page.
+    let uniqueTitles: number = totalItems;
+    if (totalItems > 1) {
+      try {
+        uniqueTitles = await db.items.countDistinctWorks(query, { selected: selectedPlugin, plugins: enabledPlugins });
+      } catch (aggErr: any) {
+        console.error('Unique titles count error:', aggErr.message);
+      }
+    }
+
+    // A code scanned from the filter bar names one item more often than not: open it
+    // rather than showing a list of one. Anything else falls through to the list.
+    if (req.query.scanned && totalItems === 1 && !isPartialRequest(req)) {
+      const hit: any = await db.items.findOne(query, { fields: ['_id', 'kind'] });
+      const hitPlugin = hit ? registry.getByKind(hit.kind) : undefined;
+      if (hit && hitPlugin) {
+        res.redirect(`${hitPlugin.routePrefix}/${hit._id}`);
+        return null;
+      }
+    }
 
     const found = await db.items.find(query, { sort: itemSort, skip: (page - 1) * limit, limit });
 
@@ -605,9 +613,63 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
     return viewModel;
   } catch (err: any) {
     console.error("Collection page loading error:", err.message);
+    if (orderOnly) return null;
     res.status(500).send(req.t('errors.generic_server_error'));
     return null;
   }
+}
+
+/**
+ * The items before and after one in the listing it was opened from (`listing`, the
+ * same-site path the item page keeps to go back), in that listing's order and through
+ * its filters, its pages followed on. Only the collection and the wishlist are listings
+ * here; any other page, or one that no longer holds the item, gives null.
+ */
+export async function listingNeighbors(req: any, res: any, listing: string, itemId: string): Promise<{
+  prev: { href: string; title: string } | null;
+  next: { href: string; title: string } | null;
+  position: number;
+  total: number;
+} | null> {
+  let url: URL;
+  try {
+    url = new URL(listing, 'http://listing.invalid');
+  } catch {
+    return null;
+  }
+  const path = BASE_URL && url.pathname.startsWith(BASE_URL) ? url.pathname.slice(BASE_URL.length) : url.pathname;
+  const inWishlist = path === '/wishlist';
+  if (!inWishlist && path !== '/collection') return null;
+  // The wishlist is for members: a share link only ever lists the collection.
+  if (inWishlist && res.locals.isShareView) return null;
+
+  // The listing's own request, its parameters in place of the item page's ones. The
+  // query is a getter of the request, hence a property of its own rather than a value.
+  // A parameter given twice keeps its first value.
+  const query: Record<string, string> = {};
+  for (const [key, value] of url.searchParams) if (!(key in query)) query[key] = value;
+  const listingReq = Object.create(req);
+  Object.defineProperty(listingReq, 'query', { value: query });
+  let items: any[];
+  try {
+    const order = await buildShelfView(listingReq, res, inWishlist, true);
+    if (!order) return null;
+    items = await db.items.find(order.itemQuery, { sort: order.itemSort, fields: ['_id', 'kind', 'title'] });
+  } catch (err: any) {
+    // Only the steps are lost, never the item page.
+    console.error('Listing neighbors error:', err.message);
+    return null;
+  }
+  const index = items.findIndex(i => String(i._id) === String(itemId));
+  if (index === -1) return null;
+  const link = (item: any) => {
+    // Items from before types belong to the plugin claiming them.
+    const plugin = item && (registry.getByKind(item.kind)
+      || (item.kind === undefined ? registry.getAll().find(p => p.matchesLegacyItems) : undefined));
+    if (!plugin) return null;
+    return { href: `${plugin.routePrefix}/${item._id}?from=${encodeURIComponent(listing)}`, title: String(item.title || '') };
+  };
+  return { prev: link(items[index - 1]), next: link(items[index + 1]), position: index + 1, total: items.length };
 }
 
 // How many labels one sheet may hold. Not a storage limit but a latency one: every

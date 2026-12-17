@@ -9,7 +9,7 @@
 
 <div class="max-w-screen-xl mx-auto px-4 max-sm:px-0 pb-20">
 
-    <nav class="flex py-6 max-md:pt-0 max-md:pb-4 text-sm max-md:text-base max-md:font-semibold opacity-60 max-md:opacity-100 max-md:text-primary-theme transition-colors">
+    <nav class="flex items-center justify-between gap-3 py-6 max-md:pt-0 max-md:pb-4 text-sm max-md:text-base max-md:font-semibold max-md:text-primary-theme transition-colors">
         <%# A contained item is reachable from its holder alone, so that is where back
             leads: sending it to a collection it deliberately never appears in would be a
             dead end. %>
@@ -24,15 +24,41 @@
                 || (item.in_wishlist ? baseUrl + '/wishlist' : baseUrl + '/collection?type=' + plugin.id);
         %>
         <% if (locals.holder) { %>
-            <a href="<%= baseUrl %><%= plugin.routePrefix %>/<%= holder._id %><%= locals.backUrl ? '?from=' + encodeURIComponent(backUrl) : '' %>" class="hover:opacity-100 hover:text-primary-theme transition-colors flex items-center gap-2">
+            <a href="<%= baseUrl %><%= plugin.routePrefix %>/<%= holder._id %><%= locals.backUrl ? '?from=' + encodeURIComponent(backUrl) : '' %>" class="opacity-60 max-md:opacity-100 hover:opacity-100 hover:text-primary-theme transition-colors flex items-center gap-2">
                 <i class="fa-solid fa-arrow-left"></i>
                 <%= holder.title %>
             </a>
         <% } else { %>
-            <a href="<%= listingUrl %>" class="hover:opacity-100 hover:text-primary-theme transition-colors flex items-center gap-2">
+            <a href="<%= listingUrl %>" class="opacity-60 max-md:opacity-100 hover:opacity-100 hover:text-primary-theme transition-colors flex items-center gap-2">
                 <i class="fa-solid fa-arrow-left"></i>
                 <%= cameFromWishlist ? t('detail.back_to_wishlist') : t('detail.back_to_collection') %>
             </a>
+        <% } %>
+        <%# The items around this one in the listing it was opened from, in its order and
+            through its filters (listingNeighbors in collectionRoute.ts). The arrow keys
+            step too, see the script at the end of this page. %>
+        <% if (locals.neighbors) {
+            const stepClass = 'w-9 h-9 rounded-full card-theme flex items-center justify-center';
+        %>
+            <div class="flex items-center gap-2 flex-none max-md:font-normal" data-listing-steps>
+                <% if (neighbors.prev) { %>
+                    <a href="<%= baseUrl + neighbors.prev.href %>" data-step="prev" class="<%= stepClass %> hover:text-primary-theme hover:border-primary-theme transition-colors"
+                        aria-label="<%= t('detail.previous_item') %>" title="<%= t('detail.previous_item') %>: <%= neighbors.prev.title %>">
+                        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                    </a>
+                <% } else { %>
+                    <span class="<%= stepClass %> opacity-30" aria-hidden="true"><i class="fa-solid fa-chevron-left"></i></span>
+                <% } %>
+                <span class="text-xs opacity-60 tabular-nums whitespace-nowrap"><%= t('detail.listing_position', { position: neighbors.position, total: neighbors.total }) %></span>
+                <% if (neighbors.next) { %>
+                    <a href="<%= baseUrl + neighbors.next.href %>" data-step="next" class="<%= stepClass %> hover:text-primary-theme hover:border-primary-theme transition-colors"
+                        aria-label="<%= t('detail.next_item') %>" title="<%= t('detail.next_item') %>: <%= neighbors.next.title %>">
+                        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                    </a>
+                <% } else { %>
+                    <span class="<%= stepClass %> opacity-30" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+                <% } %>
+            </div>
         <% } %>
     </nav>
 
@@ -1488,5 +1514,22 @@
         background: rgba(255, 255, 255, 0.2);
     }
 </style>
+
+<% if (locals.neighbors) { %>
+<script>
+    // The arrow keys step through the listing like the buttons at the top, unless
+    // something else has them: a field being typed in, or an open overlay (the image
+    // viewer pages through its pictures with them).
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const target = event.target;
+        if (target.closest && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+        if (document.querySelector('.dv-overlay:not(.hidden), dialog[open]')) return;
+        const step = document.querySelector(`[data-listing-steps] a[data-step="${event.key === 'ArrowLeft' ? 'prev' : 'next'}"]`);
+        if (step) window.location.href = step.href;
+    });
+</script>
+<% } %>
 
 <%- include('../../views/partials/footer') %>

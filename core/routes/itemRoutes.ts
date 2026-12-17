@@ -6,6 +6,7 @@ import { PluginDefinition } from '../types';
 import { BASE_URL } from '../../config/constants';
 import { requireAuth, requireAuthOrShareView, requireCollectionRole } from '../../middleware/authMiddleware';
 import { parseGenresAndStyles, isBarcodeQuery, lookupBarcodeTitle, searchWithTitleFallback, searchWithGuess, editStamp, syncStamp, safeReturnPath, confirmPathFor, getPublicProtocol, generateBarcodeDataUrl, isItemSubPage, buildCopySeed } from '../helpers';
+import { listingNeighbors } from './collectionRoute';
 import { DEFAULT_PLACEHOLDER_IMAGE } from '../placeholderImage';
 import { alignImagesAfterRefresh, imagesForItem, imagesFromForm, ItemImageValidationError, MAX_ITEM_IMAGES, MAX_ITEM_IMAGE_BYTES } from '../itemImages';
 import { deleteUnusedManagedItemImages } from '../itemImageStorage';
@@ -1249,6 +1250,10 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
       const backUrl = safeReturnPath(req.query.from, req.get('host'))
         || (isItemSubPage(refererPath, plugin.routePrefix) ? '' : refererPath);
 
+      // The items around this one in that listing, to step through it without going back.
+      // Not for a contained item, which no listing shows.
+      const neighbors = backUrl && !item.parent ? await listingNeighbors(req, res, backUrl, String(item._id)) : null;
+
       // And what holds this one, if anything: a season is absent from every listing, so
       // "back to the collection" would send its page nowhere useful. The show it belongs
       // to is the place to go back to.
@@ -1282,6 +1287,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         insideBox: insideBox ? asLink(insideBox) : null,
         boxContents: boxContents.map(asLink).filter(Boolean),
         backUrl,
+        neighbors,
         containsLabel: plugin.cardContains ? plugin.cardContains(item, contained) : null,
         user: res.locals.user
       });
