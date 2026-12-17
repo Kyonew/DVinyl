@@ -191,10 +191,19 @@
         layout. %>
     <%
         const phoneImages = item.images || [];
+        // A plugin's own drawing of the item instead of its main image (the games' 3D
+        // boxes): above the gallery on a phone, over the main image frame on a computer.
+        const detailCover = (plugin.detailCoverPartial && plugin.partialsPath && typeof plugin.customCover === 'function')
+            ? plugin.customCover(item, locals.settings?.pluginSettings?.[plugin.id] || {})
+            : null;
+        const detailCoverPath = detailCover ? '../../' + plugin.partialsPath + '/' + plugin.detailCoverPartial : '';
         const phoneSlideBox = (plugin.aspectRatioClass || 'aspect-square') === 'aspect-square'
             ? 'h-64 aspect-square' : 'h-72 ' + plugin.aspectRatioClass;
     %>
     <div class="md:hidden mb-5">
+        <% if (detailCover) { %>
+            <%- include(detailCoverPath, { item, cover: detailCover, layout: 'phone' }) %>
+        <% } %>
         <% if (phoneImages.length) { %>
         <div id="phoneGallery" class="relative flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 -mx-4 px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden <%= phoneImages.length > 1 ? '' : 'justify-center' %>">
             <% phoneImages.forEach((image, index) => { %>
@@ -238,6 +247,10 @@
         <div class="lg:col-span-6 min-w-0 flex flex-col items-center <%= sidebarZones.length ? '' : 'max-md:hidden' %>">
             <div class="max-md:hidden relative w-full <%= coverMaxWidth %> <%= coverAspect %> card-theme rounded-2xl shadow-xl overflow-hidden flex items-center justify-center group transition-colors">
                 <img id="mainImage" src="<%= itemImageUrl(item.images[0]) %>" class="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.02] cursor-zoom-in" alt="<%= item.title %>" onclick="openLightbox()">
+
+                <% if (detailCover) { %>
+                    <%- include(detailCoverPath, { item, cover: detailCover, layout: 'desktop' }) %>
+                <% } %>
 
                 <span id="imageBadge" class="absolute top-4 right-4 bg-white/90 dark:bg-black/60 backdrop-blur-md text-neutral-900 dark:text-white text-xs px-3 py-1 rounded-full border border-black/5 dark:border-white/10 shadow-sm transition-colors">
                     <%= mainImageLabel %>

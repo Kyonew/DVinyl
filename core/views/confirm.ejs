@@ -203,6 +203,7 @@
                     Object.keys(plugin.storedFields || {}).forEach(k => {
                         if (visibleNames.has(k) || hiddenInputs.includes(k) || customNames.has(k)) return;
                         if (postsSourcePair && (k === 'source' || k === 'source_id')) return;
+                        if (plugin.storedFields[k].systemOnly) return;
                         const v = item[k];
                         if (v === undefined || v === null) return;
                         // Scalars and string arrays (genres, styles...) are submitted; other objects (tracklist) have dedicated inputs

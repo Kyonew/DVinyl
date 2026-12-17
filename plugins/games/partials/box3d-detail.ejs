@@ -1,0 +1,107 @@
+<%# The 3D box of the detail page (#272), to turn by hand. Included by core/views/detail.ejs
+    twice: on a phone as a block of its own in place of the swiping gallery (inside it, a
+    sideways drag would both turn the box and swipe the gallery), and on a computer over the
+    main image frame. A 3D / photos switch shows one or the other, never both; the choice is
+    remembered by the browser, and a thumbnail of the gallery switches to the photos.
+    Params: item, cover (box3dView), layout ('phone' | 'desktop'). %>
+<% const interactive = cover.mode !== 'render'; %>
+<% const viewSwitch = (extra) => `
+    <div class="box3d-switch ${extra}" role="group" aria-label="${t('box3d.switch_label')}" data-box3d-switch hidden>
+        <button type="button" data-box3d-view="3d" aria-pressed="true"><i class="fa-solid fa-cube mr-1" aria-hidden="true"></i>${t('box3d.view_3d')}</button>
+        <button type="button" data-box3d-view="photo" aria-pressed="false"><i class="fa-regular fa-image mr-1" aria-hidden="true"></i>${t('box3d.view_photo')}</button>
+    </div>`; %>
+<% if (layout === 'phone') { %>
+    <div class="flex justify-center mb-3"><%- viewSwitch('') %></div>
+    <div class="relative h-80" data-box3d-phone>
+        <div class="box3d-frame">
+            <%- include('box3d', { cover, mode: interactive ? 'interactive' : 'still', title: item.title }) %>
+        </div>
+    </div>
+<% } else { %>
+    <div class="absolute inset-0 z-[5] card-theme" data-cover-layer>
+        <div class="box3d-frame">
+            <%- include('box3d', { cover, mode: interactive ? 'interactive' : 'still', title: item.title }) %>
+        </div>
+    </div>
+    <%- viewSwitch('absolute top-4 left-4 z-[6]') %>
+    <script>
+    (() => {
+        // Drag to turn, double tap or double click back to the front, arrow keys when
+        // focused. Half a turn on arrival says the box turns, unless the reader asked
+        // their system for less motion.
+        const FRONT = 28;
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        document.querySelectorAll('.box3d[data-box3d="interactive"]').forEach(box => {
+            let angle = FRONT;
+            let from = null;
+            const body = box.querySelector('.box3d-body');
+            const set = value => { angle = value; body.style.setProperty('--ry', angle + 'deg'); };
+            box.addEventListener('pointerdown', event => {
+                from = event.clientX;
+                box.classList.add('is-turning');
+                box.setPointerCapture(event.pointerId);
+            });
+            box.addEventListener('pointermove', event => {
+                if (from === null) return;
+                set(angle + (event.clientX - from) * 0.5);
+                from = event.clientX;
+            });
+            const stop = () => { from = null; box.classList.remove('is-turning'); };
+            box.addEventListener('pointerup', stop);
+            box.addEventListener('pointercancel', stop);
+            box.addEventListener('dblclick', () => set(FRONT));
+            box.addEventListener('keydown', event => {
+                if (event.key === 'ArrowLeft') { set(angle - 15); event.preventDefault(); }
+                if (event.key === 'ArrowRight') { set(angle + 15); event.preventDefault(); }
+            });
+            if (!reduced) {
+                body.style.transition = 'none';
+                set(FRONT - 180);
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    body.style.transition = 'transform 2.4s ease-in-out';
+                    set(FRONT);
+                    setTimeout(() => { body.style.transition = ''; }, 2500);
+                }));
+            } else {
+                set(FRONT);
+            }
+        });
+
+        // One view at a time: the box, or the photos (the phone's swiping gallery, the
+        // computer's main image). The switch shows only where there are photos to switch to.
+        const KEY = 'dvinyl.box3d.view';
+        const layer = document.querySelector('[data-cover-layer]');
+        const phoneBox = document.querySelector('[data-box3d-phone]');
+        const phoneGallery = document.getElementById('phoneGallery');
+        const phoneDots = document.querySelector('[data-phone-dot]')?.parentElement || null;
+        const remembered = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+        const show = (view, keep) => {
+            const box = view !== 'photo';
+            // Through display, not `hidden`: the gallery's own `flex` class would win over it.
+            const shown = (element, visible) => { if (element) element.style.display = visible ? '' : 'none'; };
+            shown(layer, box);
+            if (phoneGallery) {
+                shown(phoneBox, box);
+                shown(phoneGallery, !box);
+                shown(phoneDots, !box);
+            }
+            document.querySelectorAll('[data-box3d-view]').forEach(button => {
+                button.setAttribute('aria-pressed', String((button.dataset.box3dView === '3d') === box));
+            });
+            if (keep) { try { localStorage.setItem(KEY, box ? '3d' : 'photo'); } catch {} }
+        };
+        document.querySelectorAll('[data-box3d-switch]').forEach(group => {
+            // Without photos (on a phone: no gallery) there is nothing to switch to.
+            const phone = !!group.closest('.md\\:hidden');
+            group.hidden = phone && !phoneGallery;
+        });
+        document.querySelectorAll('[data-box3d-view]').forEach(button => {
+            button.addEventListener('click', () => show(button.dataset.box3dView, true));
+        });
+        document.querySelectorAll('[data-gallery-label]').forEach(button => {
+            button.addEventListener('click', () => show('photo', false));
+        });
+        show(remembered() === 'photo' ? 'photo' : '3d', false);
+    })();
+    </script>
+<% } %>

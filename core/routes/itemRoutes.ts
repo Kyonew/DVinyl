@@ -792,7 +792,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
 
       // Plugin schema fields without a form field (external ids like discogs_id,
       // tmdb_id, igdb_id, hardcover_slug...) are posted as hidden inputs
-      for (const key of Object.keys(plugin.storedFields || {})) {
+      for (const [key, field] of Object.entries(plugin.storedFields || {})) {
+        if (field.systemOnly) continue;
         if (updateData[key] === undefined && req.body[key] !== undefined && req.body[key] !== '') {
           updateData[key] = req.body[key];
         }

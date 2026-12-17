@@ -2909,5 +2909,21 @@
     "invalid_message": "Ce lien d'invitation est invalide, a déjà servi ou a expiré. Demande-en un nouveau à l'admin de la collection.",
     "err_missing": "Remplis tous les champs.",
     "err_mismatch": "Les deux mots de passe ne correspondent pas."
+  },
+  "box3d": {
+    "setting": "Jaquettes 3D",
+    "setting_hint": "Affiche les jeux en boîte 3D à faire tourner sur la fiche. Les images viennent de ScreenScraper. Les vraies jaquettes demandent un compte membre ScreenScraper ; sans lui, la boîte est faite à partir de la jaquette.",
+    "turn_label": "Boîte de {{title}}, glisser pour la tourner",
+    "choose": "Choisir une autre jaquette 3D",
+    "close": "Fermer",
+    "searching": "Recherche sur ScreenScraper…",
+    "no_candidates": "Aucun jeu trouvé sur ScreenScraper pour ce titre et cette console.",
+    "unavailable": "ScreenScraper n'est pas disponible pour le moment. Réessayez plus tard.",
+    "saving": "Enregistrement…",
+    "none": "Pas de jaquette 3D",
+    "retry": "Réessayer automatiquement",
+    "switch_label": "Afficher la boîte 3D ou les photos",
+    "view_3d": "3D",
+    "view_photo": "Photos"
   }
 }

@@ -88,7 +88,10 @@ const isEmptyValue = (value: any): boolean =>
  * of the same file see a different item and import everything a second time.
  */
 function enrichableFields(plugin: PluginDefinition): Set<string> {
-  const fields = new Set([...Object.keys(plugin.storedFields || {}), ...ENRICHABLE_BASE_FIELDS]);
+  const fields = new Set([
+    ...Object.entries(plugin.storedFields || {}).filter(([, field]) => !field.systemOnly).map(([name]) => name),
+    ...ENRICHABLE_BASE_FIELDS
+  ]);
   for (const field of plugin.duplicateCheckFields || []) fields.delete(field);
   return fields;
 }

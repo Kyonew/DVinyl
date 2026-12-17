@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { boxFor } from '../plugins/games/caseSizes';
+import { parseGeometry } from '../plugins/games/box3d';
+import gamesPlugin from '../plugins/games/index';
+
+const PS3_PRINT = 'width=1224,height=680,front=581,spine=65';
+const MD_PRINT = 'width=1061,height=680,front=484,spine=96';
+const size = (item: any, print = '') => {
+  const { width, height, depth } = boxFor({ item_kind: 'game', format: 'physical', ...item }, parseGeometry(print));
+  return [width, height, depth];
+};
+
+test('a case has the size of its platform, in millimetres', () => {
+  assert.deepEqual(size({ platform: 'PlayStation 3' }), [135, 171.5, 14]);
+  assert.deepEqual(size({ platform: 'PlayStation 2' }), [135, 190, 14]);
+  assert.deepEqual(size({ platform: 'Nintendo Switch' }), [104, 170, 10]);
+  assert.deepEqual(size({ platform: 'Sega Mega Drive/Genesis' }), [128, 178, 26]);
+  assert.deepEqual(size({ platform: 'Nintendo GameCube' }), [135, 190, 14]);
+});
+
+test('a platform is recognised whichever source named it', () => {
+  for (const platform of ['Genesis', 'Megadrive', 'Sega Mega Drive / Genesis', 'sega mega drive']) {
+    assert.deepEqual(size({ platform }), [128, 178, 26], platform);
+  }
+  assert.deepEqual(size({ platform: 'Xbox Series X|S' }), size({ platform: 'Xbox One' }));
+});
+
+test('the paper sits inside the plastic at its own size', () => {
+  const ps3 = boxFor({ platform: 'PlayStation 3' }, parseGeometry(PS3_PRINT));
+  // A 149 mm sleeve in a 171.5 mm case: the band of bare plastic is above it.
+  assert.equal(ps3.paper.height, 149);
+  assert.ok(ps3.paper.top > ps3.height - ps3.paper.top - ps3.paper.height);
+  // Drawn undistorted: the paper's own proportions are the print's, within 2%.
+  assert.ok(Math.abs(ps3.paper.width / ps3.paper.height / (581 / 680) - 1) < 0.02);
+  const md = boxFor({ platform: 'Sega Mega Drive/Genesis' }, parseGeometry(MD_PRINT));
+  assert.ok(Math.abs(md.paper.width / md.paper.height / (484 / 680) - 1) < 0.02);
+});
+
+test('a print of another shape than the platform\'s case keeps its own proportions', () => {
+  const box = boxFor({ platform: 'PlayStation 3' }, parseGeometry('width=2200,height=680,front=1000,spine=200'));
+  assert.ok(Math.abs(box.width / box.height - 1000 / 680) < 0.01);
+  assert.ok(Math.abs(box.depth / box.height - 200 / 680) < 0.01);
+});
+
+test('a thicker case, for several discs, is as thick as its print says', () => {
+  const [width, height, depth] = size({ platform: 'PlayStation 3' }, 'width=1290,height=680,front=581,spine=128');
+  assert.deepEqual([width, height], [135, 171.5]);
+  assert.equal(Math.round(depth!), 28);
+});
+
+test('an unknown platform without a print is a plain case', () => {
+  assert.deepEqual(size({ platform: 'Some Console' }), [135, 190, 14]);
+  assert.deepEqual(size({}), [135, 190, 14]);
+});
+
+test('a moulded case has rounded edges, a CD case, a hinged case and a carton do not', () => {
+  for (const platform of ['PlayStation 2', 'PlayStation 3', 'PlayStation 4', 'PlayStation 5']) {
+    assert.ok(boxFor({ platform }).round > 0, platform);
+  }
+  for (const platform of ['PlayStation', 'Sega Mega Drive/Genesis', 'Nintendo 64']) {
+    assert.equal(boxFor({ platform }).round, 0, platform);
+  }
+});
+
+test('the rounded edges are drawn as facets, only where the edges are rounded', async () => {
+  const ejs = require('ejs');
+  const facets = async (platform: string, mode: string) => {
+    const cover = gamesPlugin.customCover!({ title: 'T', platform, box3d_source: 'texture', box3d_texture: 't.jpg', box3d_geometry: PS3_PRINT }, {});
+    const html = await ejs.renderFile('plugins/games/partials/box3d.ejs', { cover, mode, title: 'T', itemImageUrl: (v: string) => v, t: (k: string) => k });
+    assert.doesNotMatch(html, /NaN|undefined/);
+    return (html.match(/box3d-facet/g) || []).length;
+  };
+  assert.equal(await facets('PlayStation 3', 'interactive'), 16);
+  // A grid holds up to 200 boxes that never turn: only the edges that show.
+  assert.equal(await facets('PlayStation 3', 'still'), 4);
+  assert.equal(await facets('PlayStation', 'interactive'), 0);
+});
+
+test('a title and an address are text in the box, never markup', async () => {
+  const cover = gamesPlugin.customCover!({ title: 'x', platform: 'PlayStation 3', cover_image: `https://x.test/a.jpg?a=1&copy=2"><b>'` }, {});
+  const html = await require('ejs').renderFile('plugins/games/partials/box3d.ejs', { cover, mode: 'interactive', title: '<img src=x onerror=alert(1)> & co', itemImageUrl: (v: string) => v, t: (k: string) => k });
+  assert.doesNotMatch(html, /<img|<b>/);
+  assert.match(html, /&#60;img src=x/);
+  assert.match(html, /a=1&amp;copy=2/);
+});

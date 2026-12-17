@@ -1,0 +1,106 @@
+<%# "Choisir une autre jaquette" (#272): the games ScreenScraper finds for this title, to
+    pick the right box from, or no 3D box, or another try by the background lookup. A
+    sidebar zone of the detail page rather than a part of the box, so a game set to "no 3D
+    box" can still get one back. Editors only; the routes check it again. %>
+<%
+    const box3dOn = locals.settings?.pluginSettings?.games?.box3d !== false;
+    const kind = item.item_kind || 'game';
+    const choosable = box3dOn && locals.user && locals.canEditCollection
+        && kind === 'game' && String(item.format || '').toLowerCase() !== 'digital';
+    const chooserBase = (locals.baseUrl || '') + '/api/games/box3d/' + encodeURIComponent(String(item._id));
+%>
+<% if (choosable) { %>
+<div class="w-full max-w-sm mt-4">
+    <button type="button" data-box3d-choose
+        class="w-full flex items-center justify-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+        <i class="fa-solid fa-cube" aria-hidden="true"></i><%= t('box3d.choose') %>
+    </button>
+</div>
+
+<dialog id="box3dChooser" class="card-theme rounded-2xl shadow-2xl p-0 w-[min(32rem,92vw)] backdrop:bg-black/60">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-black/10 dark:border-white/10">
+        <h2 class="font-bold"><%= t('box3d.choose') %></h2>
+        <button type="button" data-box3d-close class="w-8 h-8 rounded-full hover:bg-black/5 dark:hover:bg-white/10" aria-label="<%= t('box3d.close') %>">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div class="max-h-[60vh] overflow-y-auto p-3">
+        <p data-box3d-status class="text-sm opacity-70 px-2 py-3"><%= t('box3d.searching') %></p>
+        <ul data-box3d-list class="grid grid-cols-3 gap-3"></ul>
+    </div>
+    <div class="flex flex-wrap gap-2 justify-end px-5 py-4 border-t border-black/10 dark:border-white/10">
+        <button type="button" data-box3d-pick="retry" class="text-sm px-3 py-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10">
+            <i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i><%= t('box3d.retry') %>
+        </button>
+        <button type="button" data-box3d-pick="none" class="text-sm px-3 py-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10">
+            <i class="fa-solid fa-ban mr-1" aria-hidden="true"></i><%= t('box3d.none') %>
+        </button>
+    </div>
+</dialog>
+
+<script>
+(() => {
+    const BASE = <%- JSON.stringify(chooserBase).replace(/</g, '\\u003c') %>;
+    const TEXT = <%- JSON.stringify({ none: t('box3d.no_candidates'), unavailable: t('box3d.unavailable'), saving: t('box3d.saving') }).replace(/</g, '\\u003c') %>;
+    const dialog = document.getElementById('box3dChooser');
+    const status = dialog.querySelector('[data-box3d-status]');
+    const list = dialog.querySelector('[data-box3d-list]');
+    let loaded = false;
+
+    const choose = async body => {
+        status.hidden = false;
+        status.textContent = TEXT.saving;
+        dialog.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        try {
+            const reply = await fetch(BASE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            if (!reply.ok) throw new Error(String(reply.status));
+            location.reload();
+        } catch {
+            status.textContent = TEXT.unavailable;
+            dialog.querySelectorAll('button').forEach(b => { b.disabled = false; });
+        }
+    };
+
+    const load = async () => {
+        loaded = true;
+        try {
+            const reply = await fetch(BASE + '/candidates');
+            const data = await reply.json();
+            if (!reply.ok || !data.success) throw new Error('unavailable');
+            if (data.candidates.length === 0) { status.textContent = TEXT.none; return; }
+            status.hidden = true;
+            for (const game of data.candidates) {
+                const item = document.createElement('li');
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'w-full text-left rounded-xl overflow-hidden border border-black/10 dark:border-white/10 hover:ring-2 hover:ring-primary-theme transition';
+                const image = document.createElement('img');
+                image.src = game.thumb;
+                image.alt = '';
+                image.loading = 'lazy';
+                image.className = 'w-full aspect-[3/4] object-contain bg-black/5';
+                const label = document.createElement('span');
+                label.className = 'block px-2 py-1 text-xs font-semibold leading-tight';
+                label.textContent = game.year ? `${game.title} (${game.year})` : game.title;
+                button.append(image, label);
+                button.addEventListener('click', () => choose({ game: game.id }));
+                item.append(button);
+                list.append(item);
+            }
+        } catch {
+            status.textContent = TEXT.unavailable;
+            loaded = false;
+        }
+    };
+
+    document.querySelector('[data-box3d-choose]').addEventListener('click', () => {
+        dialog.showModal();
+        if (!loaded) load();
+    });
+    dialog.querySelector('[data-box3d-close]').addEventListener('click', () => dialog.close());
+    dialog.querySelectorAll('[data-box3d-pick]').forEach(button => {
+        button.addEventListener('click', () => choose({ [button.dataset.box3dPick]: true }));
+    });
+})();
+</script>
+<% } %>
