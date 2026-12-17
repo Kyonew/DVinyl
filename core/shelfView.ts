@@ -125,7 +125,7 @@ export const SHELF_VIEW: CollectionView = {
     // types can hold rather than from what survived the filters, so the shelf keeps its
     // shape whatever is being looked at.
     const reference = tallestFormat(registry.getEnabled(res.locals.settings));
-    measureSpines([...shelvedView, ...unsorted], (item: any) => registry.getByKind(item.kind as any), reference);
+    measureSpines([...shelvedView, ...unsorted], (item: any) => registry.getByKind(item.kind as any), reference, res.locals.settings);
 
     const byLocation = new Map<string, any[]>();
     for (const item of shelvedView) {
