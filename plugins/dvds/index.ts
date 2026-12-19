@@ -1,7 +1,7 @@
 import path from 'path';
 import { PluginDefinition } from '../../core/types';
 import { sourceFromProvider } from '../../core/sources';
-import { TMDBProvider, tmdbFetch, isProfilePath, MAX_CAST } from './tmdb';
+import { TMDBProvider, tmdbFetch, isProfilePath, configuredCastLimit } from './tmdb';
 import { dvdImporters } from './importers';
 import { escapeRegExp, PermanentRefreshError, editStamp, splitTagFields } from '../../core/helpers';
 import { db } from '../../core/db';
@@ -230,7 +230,7 @@ export const dvdPlugin: PluginDefinition = {
     if (data.cast_details !== undefined) {
       data.cast_details = (Array.isArray(data.cast_details) ? data.cast_details : [])
         .filter((c: any) => c && typeof c.name === 'string' && c.name.trim())
-        .slice(0, MAX_CAST)
+        .slice(0, configuredCastLimit())
         .map((c: any) => ({
           name: c.name.trim().slice(0, 200),
           character: typeof c.character === 'string' ? c.character.trim().slice(0, 200) : '',

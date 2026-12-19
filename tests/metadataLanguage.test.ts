@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { baseLanguage, metadataLanguage, withRegion } from '../core/metadataLanguage';
-import { castCredits, castOf, TMDBProvider } from '../plugins/dvds/tmdb';
+import { castCredits, castOf, configuredCastLimit, TMDBProvider } from '../plugins/dvds/tmdb';
 import { formatSeasonCount } from '../plugins/dvds/constants';
 import dvdPlugin from '../plugins/dvds/index';
 
@@ -71,7 +71,40 @@ describe('TMDB cast and original title', () => {
     assert.deepEqual(castOf(SHAWSHANK.credits), ['Tim Robbins', 'Morgan Freeman']);
     assert.deepEqual(castOf(undefined), []);
     const crowd = { cast: Array.from({ length: 30 }, (_, i) => ({ name: `Actor ${i}`, order: i })) };
-    assert.equal(castOf(crowd).length, 10);
+    assert.equal(castOf(crowd).length, Math.min(30, configuredCastLimit()));
+  });
+
+  it('validates the configurable cast limit', () => {
+    assert.equal(configuredCastLimit(''), 10);
+    for (const invalid of ['0', '-1', '51', '30.5', 'not-a-number']) {
+      assert.equal(configuredCastLimit(invalid), 10);
+    }
+    for (const valid of [1, 10, 20, 30, 50]) {
+      assert.equal(configuredCastLimit(String(valid)), valid);
+    }
+  });
+
+  it('uses the same configured limit on TMDB imports, refreshes and form saves', async () => {
+    const previous = process.env.TMDB_MAX_CAST;
+    process.env.TMDB_MAX_CAST = '30';
+    const crowd = { ...SHAWSHANK, credits: { ...SHAWSHANK.credits,
+      cast: Array.from({ length: 60 }, (_, i) => ({ id: i+1, name: `Actor ${i}`, order: i })) } };
+    try {
+      await withTmdb({ 'movie/278': crowd }, async () => {
+        const film: any = await new TMDBProvider().getDetails('movie_278', { language: 'pl' });
+        assert.equal(film.cast.length, 30);
+        assert.equal(film.cast_details.length, 30);
+        const patch = await dvdPlugin.refreshItem!({ tmdb_id: 278, media_type: 'movie' }, { language: 'pl' });
+        assert.equal(patch.cast.length, 30);
+        assert.equal(patch.cast_details.length, 30);
+        const data = { cast_details: crowd.credits.cast.map(actor => ({ name: actor.name, character: '', photo: '', tmdb_id: actor.id })) };
+        dvdPlugin.normalizeForSave!(data);
+        assert.equal(data.cast_details.length, 30);
+      });
+    } finally {
+      if (previous === undefined) delete process.env.TMDB_MAX_CAST;
+      else process.env.TMDB_MAX_CAST = previous;
+    }
   });
 
   it('keeps each actor\'s part and portrait, only ever as a TMDB image path', () => {
