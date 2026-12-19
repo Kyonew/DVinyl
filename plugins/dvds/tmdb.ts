@@ -40,8 +40,17 @@ function toEpisodes(seasonData: any): { number: number; name: string; runtime: n
   }));
 }
 
-// Enough to find a film by the actors anyone remembers it for, not the whole call sheet.
+// Keep the existing default, while allowing an instance to store more supporting actors.
 export const MAX_CAST = 10;
+export const MAX_CONFIGURABLE_CAST = 50;
+
+/** Read at use time so this works with environment files loaded at startup, too. */
+export function configuredCastLimit(value = process.env.TMDB_MAX_CAST): number {
+  const limit = Number(value);
+  return value && Number.isInteger(limit) && limit >= 1 && limit <= MAX_CONFIGURABLE_CAST
+    ? limit
+    : MAX_CAST;
+}
 
 export interface CastCredit {
   name: string;
@@ -62,6 +71,7 @@ export const isProfilePath = (value: unknown): value is string =>
  */
 export function castCredits(credits: any): CastCredit[] {
   const cast = Array.isArray(credits?.cast) ? credits.cast : [];
+  const limit = configuredCastLimit();
   const seen = new Set<string>();
   const out: CastCredit[] = [];
   for (const person of [...cast].sort((a: any, b: any) => (a.order ?? Infinity) - (b.order ?? Infinity))) {
@@ -77,7 +87,7 @@ export function castCredits(credits: any): CastCredit[] {
       photo: isProfilePath(person.profile_path) ? person.profile_path : '',
       tmdb_id: Number.isInteger(person.id) ? person.id : null
     });
-    if (out.length >= MAX_CAST) break;
+    if (out.length >= limit) break;
   }
   return out;
 }
