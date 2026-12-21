@@ -428,6 +428,10 @@ export interface FieldDefinition {
   conditionParts?: import('./copyCondition').ConditionPart[];
   conditionScale?: import('./copyCondition').ConditionScale;
   conditionKindField?: string;
+  // Set on the field one part of a condition stands for (core/bulkEdit.ts): the part, and
+  // its name for the label.
+  conditionPart?: string;
+  labelPart?: string;
   default?: any;
   showIn: ('edit' | 'add' | 'confirm' | 'detail' | 'manual')[];
   group?: 'main' | 'metadata' | 'status' | 'hidden';

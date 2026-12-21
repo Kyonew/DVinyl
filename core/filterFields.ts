@@ -1,5 +1,6 @@
 import { PluginDefinition, StatWidget } from './types';
 import { RESERVED_FIELD_NAMES } from './customPluginStore';
+import { ConditionPart, conditionPartField, conditionPartsFor, conditionScale, gradeOptions } from './copyCondition';
 import { ExtraFieldConfig, FilterableField, filterParam, getExtraFields, isFilterable } from './pluginExtraFields';
 
 /**
@@ -29,6 +30,8 @@ export interface FilterCandidate {
   defaultOn: boolean;
   // The field behind a native or user-defined filter, ready for the query builder.
   field?: FilterableField;
+  // The part a condition filter is about, which its label names ("Condition: {{part}}").
+  labelPart?: string;
 }
 
 // Namespaced, so a plugin field that happens to be called "style" or "decade" cannot
@@ -78,9 +81,10 @@ function nativeFilterFields(plugin: PluginDefinition): FilterableField[] {
 /**
  * Every filter a plugin could show, in the order the bar lays them out. `plugin` must
  * be the bare registry entry: the decorated one already lists the user-defined fields
- * among its own, and they come in through `extraDefs` instead.
+ * among its own, and they come in through `extraDefs` instead. `parts` are those the
+ * collection rates a copy by (conditionPartsFor), each a filter of its own.
  */
-export function filterCandidates(plugin: PluginDefinition, extraDefs: ExtraFieldConfig[]): FilterCandidate[] {
+export function filterCandidates(plugin: PluginDefinition, extraDefs: ExtraFieldConfig[], parts: ConditionPart[] = conditionPartsFor(null, plugin)): FilterCandidate[] {
   const stored = plugin.storedFields || {};
   const creatorDef = (plugin.formFields || []).find(f => f.name === plugin.creatorField);
 
@@ -103,6 +107,14 @@ export function filterCandidates(plugin: PluginDefinition, extraDefs: ExtraField
 
   for (const field of nativeFilterFields(plugin)) {
     out.push({ id: field.name, label: field.label, source: 'native', defaultOn: (plugin.defaultFilters || []).includes(field.name), field });
+  }
+  const grades = parts.length > 0 ? gradeOptions(conditionScale(plugin), key => key) : [];
+  for (const part of parts) {
+    const id = conditionPartField(part.id);
+    out.push({
+      id, label: 'condition.csv_column', labelPart: part.label, source: 'native', defaultOn: false,
+      field: { name: id, label: 'condition.csv_column', labelPart: part.label, type: 'select', options: grades, native: true, conditionPart: part.id }
+    });
   }
   for (const field of extraDefs.filter(isFilterable)) {
     out.push({ id: field.name, label: field.label, source: 'extra', defaultOn: true, field });
@@ -168,7 +180,7 @@ export function statLinkQuery(
   const link = widget.link;
   if (!link) return null;
   const shown = activeFilters(
-    filterCandidates(plugin, getExtraFields(settings, plugin.id)),
+    filterCandidates(plugin, getExtraFields(settings, plugin.id), conditionPartsFor(settings, plugin)),
     filterOverrides(settings?.pluginCustomization, plugin.id)
   );
   const isShown = (id: string) => shown.some(c => c.id === id);

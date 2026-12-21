@@ -24,6 +24,7 @@ import { itemSearchFilter } from '../itemSearch';
 import { filterCandidates, filterOverrides, activeFilters, CORE_FILTER_IDS, oneSpellingEach } from '../filterFields';
 import { isTranslationKey } from '../cardFields';
 import { canonicalQuery, MAX_SAVED_FILTERS, newSavedFilter, savedFiltersOf, VIEW_SHORTCUT_PREFIX } from '../savedFilters';
+import { conditionPartsFor } from '../copyCondition';
 import { duplicateItemIds } from '../duplicateWorks';
 import { anyTypeMovesItems, outByItem, outItemIds, requestsEnabled } from '../requests';
 
@@ -153,7 +154,7 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean, orderOnly
       : undefined;
     const extraDefs = selectedPlugin ? getExtraFields(settings, selectedPlugin.id) : [];
     const shownFilters = selectedPlugin
-      ? activeFilters(filterCandidates(selectedPlugin, extraDefs), filterOverrides(settings?.pluginCustomization, selectedPlugin.id))
+      ? activeFilters(filterCandidates(selectedPlugin, extraDefs, conditionPartsFor(settings, selectedPlugin)), filterOverrides(settings?.pluginCustomization, selectedPlugin.id))
       : null;
     const filterShown = (id: string) => !shownFilters || shownFilters.some(c => c.id === id);
     const shownParam = (id: string, value: any) => (filterShown(id) ? value : undefined);
@@ -526,7 +527,7 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean, orderOnly
       fieldFilters.map(async (field) => {
         const control = {
           name: field.name,
-          label: shownLabel(field.label),
+          label: field.labelPart ? req.t(field.label, { part: shownLabel(field.labelPart), interpolation: { escapeValue: false } }) : shownLabel(field.label),
           type: field.type,
           // "Filled in" and "empty" mean nothing for a plugin field that falls back to a
           // default: every item reads as one of its values.

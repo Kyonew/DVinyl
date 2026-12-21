@@ -1,5 +1,6 @@
 import { PluginDefinition, FieldDefinition } from './types';
-import { blank, contains, eq, filled, Filter, isIn, ne, range, Sort } from './db/filter';
+import { and, blank, contains, eq, filled, Filter, isIn, ne, not, range, some, Sort } from './db/filter';
+import { CONDITION_FIELD } from './copyCondition';
 import { CustomFieldConfig } from './customPlugin';
 import { MAX_COLUMNS } from './rowsField';
 import { sanitizeFieldDefault } from './fieldDefaults';
@@ -176,7 +177,8 @@ export const EXTRA_NONE = '__none__';
  * item.extra, or one of the plugin's own fields (`native`), stored on a real schema
  * path. See core/filterFields.ts for which of them a collection shows.
  */
-export type FilterableField = ExtraFieldConfig & { native?: boolean };
+// `conditionPart`: the field is one part of a copy's condition, named by `labelPart`.
+export type FilterableField = ExtraFieldConfig & { native?: boolean; conditionPart?: string; labelPart?: string };
 
 // Types the collection search box looks into: the ones holding words. Numbers, dates
 // and booleans are reached through their filter instead.
@@ -284,6 +286,14 @@ export function buildExtraFieldConditions(defs: FilterableField[], query: any): 
     const raw = query[filterParam(field)];
     const value = typeof raw === 'string' ? raw.trim() : '';
     if (!value) continue;
+
+    if (field.conditionPart) {
+      // One part of the copy's condition: a line of its list, with that grade.
+      const rated = (grade: Filter) => some(CONDITION_FIELD, and(eq('part', field.conditionPart!), grade));
+      conditions.push(value === EXTRA_NONE ? not(rated(filled('grade')))
+        : rated(value === EXTRA_ANY ? filled('grade') : eq('grade', value)));
+      continue;
+    }
 
     if (value === EXTRA_ANY) {
       // "Filled in": neither the items predating the field nor the empty strings an

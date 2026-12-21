@@ -10,7 +10,8 @@ A share link is **read-only**. Whoever opens it can browse the collection, searc
 item's detail page and, for a TV show, follow it to a season and its episode list. It can never:
 
 - Add, edit, delete or refresh an item, or annotate an episode
-- See the wishlist, the dashboard, the admin panel, settings, backups or any other collection
+- See the dashboard, the admin panel, settings, backups or any other collection, nor the wishlist
+  unless you open it on that link (see below)
 - Create an account or otherwise leave a trace
 
 Two things a `viewer` member sees are kept from a share link, because a public link reaches further
@@ -21,6 +22,10 @@ than a member ever does:
   display it there. Handing out a link should not tell anyone which room, shelf or safe holds what.
 - **Who is behind the collection.** "Added by" and "Last modified" are not shown, so a link says
   what is on the shelf without naming the household around it.
+
+**The wishlist** is closed by default. Each link has a box to open it, when you create the link or
+later with its scope: visitors then see the wishes the link's scope allows, never the notes on them
+or who added them. Fields you added yourself do show, so keep a "gift for" out of them.
 
 A collection's **info page** is the one page besides the collection itself a link can open: if the
 collection has one and it is set to be visible from share links, visitors get a link to it and can

@@ -140,6 +140,17 @@ export function conditionMap(value: unknown): Record<string, string> {
   return map;
 }
 
+/** One part of the condition named as a field of its own: a filter, a bulk edit, an import mark. */
+export const conditionPartField = (part: string): string => `${CONDITION_FIELD}:${part}`;
+
+/** A stored condition with one part's grade set, or taken out with null; the other parts stay. */
+export function withGrade(value: unknown, part: string, grade: string | null, order: string[]): ConditionGrade[] {
+  const map = conditionMap(value);
+  if (grade) map[part] = grade; else delete map[part];
+  const names = [...new Set([...order, ...Object.keys(map)])];
+  return names.filter(name => map[name]).map(name => ({ part: name, grade: map[name]! }));
+}
+
 /** Whether two stored conditions say the same thing (two copies in different states stay apart). */
 export function sameCondition(a: unknown, b: unknown): boolean {
   const left = conditionMap(a);

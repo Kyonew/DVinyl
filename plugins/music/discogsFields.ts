@@ -1,3 +1,4 @@
+import { CONDITION_FIELD, ConditionGrade, conditionMap, conditionPartField, withGrade } from '../../core/copyCondition';
 import { PluginDefinition } from '../../core/types';
 import { ExtraFieldConfig, MAX_EXTRA_FIELDS_PER_PLUGIN, sanitizeExtraFields } from '../../core/pluginExtraFields';
 
@@ -148,14 +149,25 @@ export function addedDate(dateAdded: unknown): Date {
 export function missingValues(item: any, values: Record<string, any>): Record<string, any> {
   const filled = new Set<string>(Array.isArray(item?.import_filled) ? item.import_filled : []);
   const missing: Record<string, any> = {};
+  const brought: string[] = [];
   for (const [path, value] of Object.entries(values)) {
+    if (path === CONDITION_FIELD) {
+      // Part by part: a graded sleeve says nothing of the disc.
+      const has = conditionMap(item?.[CONDITION_FIELD]);
+      const parts = (value as ConditionGrade[]).filter(({ part }) => !has[part] && !filled.has(conditionPartField(part)));
+      if (parts.length === 0) continue;
+      missing[path] = parts.reduce((all: unknown, { part, grade }) => withGrade(all, part, grade, ['media', 'sleeve']), item?.[CONDITION_FIELD]);
+      brought.push(...parts.map(({ part }) => conditionPartField(part)));
+      continue;
+    }
     if (filled.has(path)) continue;
     const current = path.startsWith('extra.') ? item?.extra?.[path.slice('extra.'.length)] : item?.[path];
-    // An empty list says nothing either: a record whose condition nobody rated yet.
-    const empty = current === undefined || current === null || current === '' || current === 0 || (Array.isArray(current) && current.length === 0);
-    if (empty) missing[path] = value;
+    if (current === undefined || current === null || current === '' || current === 0) {
+      missing[path] = value;
+      brought.push(path);
+    }
   }
-  if (Object.keys(missing).length > 0) missing.import_filled = [...filled, ...Object.keys(missing)];
+  if (brought.length > 0) missing.import_filled = [...filled, ...brought];
   return missing;
 }
 
@@ -168,6 +180,8 @@ export function asNewItemFields(values: Record<string, any>): Record<string, any
     else out[path] = value;
   }
   if (Object.keys(extra).length > 0) out.extra = extra;
-  if (Object.keys(values).length > 0) out.import_filled = Object.keys(values);
+  const brought = Object.entries(values).flatMap(([path, value]) =>
+    (path === CONDITION_FIELD ? (value as ConditionGrade[]).map(({ part }) => conditionPartField(part)) : [path]));
+  if (brought.length > 0) out.import_filled = brought;
   return out;
 }

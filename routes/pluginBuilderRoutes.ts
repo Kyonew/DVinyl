@@ -133,11 +133,13 @@ router.get('/', async (req: any, res: any) => {
       filterChoices: (() => {
         const bare = registry.get(p.id);
         if (!bare) return [];
-        const candidates = filterCandidates(bare, getExtraFields(settings, p.id));
+        const candidates = filterCandidates(bare, getExtraFields(settings, p.id), conditionPartsFor(settings, bare));
         const on = new Set(activeFilters(candidates, filterOverrides(customization, p.id)).map(c => c.id));
         return candidates.map(c => ({
           id: c.id,
-          label: isTranslationKey(c.label) ? req.t(c.label, { defaultValue: c.label }) : c.label,
+          label: c.labelPart
+            ? req.t(c.label, { part: isTranslationKey(c.labelPart) ? req.t(c.labelPart) : c.labelPart, interpolation: { escapeValue: false } })
+            : isTranslationKey(c.label) ? req.t(c.label, { defaultValue: c.label }) : c.label,
           on: on.has(c.id)
         }));
       })()
@@ -246,7 +248,7 @@ router.post('/customize/:pluginId', async (req: any, res: any) => {
     // came stores nothing. Read against the fields declared before this save: one added
     // in the same submission has no box yet and simply keeps its default.
     if (Array.isArray(req.body.filters)) {
-      const candidates = filterCandidates(plugin, getExtraFields(res.locals.settings, plugin.id));
+      const candidates = filterCandidates(plugin, getExtraFields(res.locals.settings, plugin.id), conditionPartsFor(res.locals.settings, plugin));
       const filters = sanitizeFilterSelection(candidates, req.body.filters);
       if (Object.keys(filters).length > 0) cosmetics.filters = filters;
     }

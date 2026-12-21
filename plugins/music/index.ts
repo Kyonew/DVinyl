@@ -1,4 +1,6 @@
 import { discogsGrade } from './discogsFields';
+import { conditionPartField } from '../../core/copyCondition';
+import { migrateSleeveSettings } from './sleeveSettings';
 import { PluginDefinition } from '../../core/types';
 import { sourceFromProvider, imageSourceFrom } from '../../core/sources';
 import { DiscogsProvider } from './discogs';
@@ -701,8 +703,9 @@ export const musicPlugin: PluginDefinition = {
   // artist only on a record that came from Discogs. A field the owner rewrote by hand
   // (core/keptFields.ts) is left exactly as they wrote it.
   async migrateItems(): Promise<number> {
+    await migrateSleeveSettings();
     const items = await db.items.find(eq('kind', 'Music'), {
-      fields: ['media_type', 'format_type', 'variant_color', 'disc_size', 'speed', 'release_type', 'disc_count', 'label', 'artist', 'discogs_id', 'kept_fields', 'sleeve_condition', 'condition']
+      fields: ['media_type', 'format_type', 'variant_color', 'disc_size', 'speed', 'release_type', 'disc_count', 'label', 'artist', 'discogs_id', 'kept_fields', 'import_filled', 'sleeve_condition', 'condition']
     });
     const changes: { id: any; patch: any }[] = [];
     for (const item of items as any[]) {
@@ -744,6 +747,10 @@ export const musicPlugin: PluginDefinition = {
         }
       } else if (item.sleeve_condition !== undefined) {
         unset.push('sleeve_condition');
+      }
+      // A sleeve an import graded, and its owner cleared since, stays cleared.
+      if (Array.isArray(item.import_filled) && item.import_filled.includes('sleeve_condition')) {
+        set.import_filled = item.import_filled.map((path: string) => (path === 'sleeve_condition' ? conditionPartField('sleeve') : path));
       }
       if (Object.keys(set).length > 0 || unset.length > 0) changes.push({ id: item._id, patch: unset.length ? { set, unset } : { set } });
     }
