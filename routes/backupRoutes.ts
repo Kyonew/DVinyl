@@ -16,6 +16,7 @@ import { sortCreatorOf } from '../core/sortCreators';
 import { DEFAULT_SORT_ARTICLES } from '../core/sortArticles';
 import { reconcileSortTitles } from '../core/sortTitles';
 import { duringRestore } from '../core/itemEvents';
+import { isConditionValue } from '../core/copyCondition';
 import { importableFields, fieldValue, ImportTargetField } from '../core/csvMapping';
 
 // Stamped into every dump so a restore log says which build produced the file.
@@ -941,6 +942,12 @@ const restoreCollection = async (req: any, res: any) => {
                 && registry.getByKind(fixed.kind)?.formFields?.some(field => field.name === 'purchase_currency_field')) {
                 fixed.purchase_currency_field = fixed.purchase_currency;
                 delete fixed.purchase_currency;
+            }
+            // The same for a plugin field named "Condition", from before copies had one.
+            if (fixed.condition !== undefined && fixed.condition !== null && !isConditionValue(fixed.condition)
+                && registry.getByKind(fixed.kind)?.formFields?.some(field => field.name === 'condition_field')) {
+                if (fixed.condition_field === undefined) fixed.condition_field = fixed.condition;
+                delete fixed.condition;
             }
             if (fixed.extra) fixed.extra = { ...fixed.extra };
             reviveExtraDates(fixed, extraDateFields);

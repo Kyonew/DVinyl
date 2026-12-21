@@ -663,7 +663,9 @@
                 <div class="max-md:order-4 card-theme rounded-xl max-md:rounded-2xl p-6 max-md:p-4 shadow-sm transition-colors">
                     <div class="flex justify-between items-center mb-2">
                         <span class="text-xs opacity-50 uppercase font-bold"><%= t('detail.estimation_title') %></span>
-                        <button id="btnEstimate" onclick="fetchEstimation('<%= estimateId %>', '<%= item.quantity || 1 %>', '<%= ((item.condition || []).find(c => c && c.part === 'media') || {}).grade || '' %>')" class="text-xs bg-black/5 dark:bg-white/5 hover:bg-primary-theme hover:text-white px-2 py-1 rounded transition-colors flex items-center gap-1 border border-transparent">
+                        <%# Values as data attributes, never inside the handler: a quote in one would end the script's string. %>
+                        <button id="btnEstimate" data-id="<%= estimateId %>" data-quantity="<%= item.quantity || 1 %>" data-condition="<%= ((Array.isArray(item.condition) ? item.condition : []).find(c => c && c.part === 'media') || {}).grade || '' %>"
+                            onclick="fetchEstimation(this.dataset.id, this.dataset.quantity, this.dataset.condition)" class="text-xs bg-black/5 dark:bg-white/5 hover:bg-primary-theme hover:text-white px-2 py-1 rounded transition-colors flex items-center gap-1 border border-transparent">
                             <i class="fa-solid fa-calculator"></i> <%= t('detail.calculate_btn') %>
                         </button>
                     </div>
@@ -1363,7 +1365,7 @@
         loader.classList.remove('hidden');
 
         try {
-            const res = await fetch(`<%= baseUrl %>/api/estimate/${id}?condition=${encodeURIComponent(condition || '')}`);
+            const res = await fetch(`<%= baseUrl %>/api/estimate/${encodeURIComponent(id)}?condition=${encodeURIComponent(condition || '')}`);
             const data = await res.json();
 
             if (data.success && data.price) {

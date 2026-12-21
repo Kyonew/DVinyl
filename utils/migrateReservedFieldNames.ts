@@ -1,6 +1,7 @@
 import { db } from '../core/db';
 import { all, and, eq, exists, idOf, isId } from '../core/db/query';
 import { FIELD_NAME_RE, RESERVED_FIELD_NAMES } from '../core/customPluginStore';
+import { CONDITION_FIELD, isConditionValue } from '../core/copyCondition';
 import type { CustomPluginConfig } from '../core/customPlugin';
 
 // Item paths the core took after no-code plugins could already name a field after them.
@@ -9,7 +10,8 @@ import type { CustomPluginConfig } from '../core/customPlugin';
 // a plugin declaring one keeps it as the price of the copy (see core/registry.ts).
 export const LATER_CORE_PATHS = new Set([
   'parent', 'inside', 'kept_fields', 'source_values', 'import_filled', 'extra_formats',
-  'image_origins', 'image_download_failed', 'sort_creator', 'purchase_currency'
+  'image_origins', 'image_download_failed', 'sort_creator', 'purchase_currency',
+  CONDITION_FIELD
 ]);
 
 // Paths that point at another item. A value there that is not an item id was typed into
@@ -19,6 +21,12 @@ const LINK_PATHS = new Set(['inside', 'parent']);
 // The core writes the currency of a purchase price on save from then on, so a field of
 // that name would otherwise see its values replaced by the editor's currency.
 const FIELD_ONLY_PATHS = new Set(['purchase_currency']);
+
+/** Whether a value under a path the core took is the core's own, to be left where it is. */
+function belongsToCore(path: string, value: unknown): boolean {
+  if (LINK_PATHS.has(path)) return isId(String(value ?? ''));
+  return path === CONDITION_FIELD && isConditionValue(value);
+}
 
 /** A free name for `name` once it is taken by the core: `<name>_field`, then numbered. */
 export function freeFieldName(name: string, taken: Set<string>): string {
@@ -95,10 +103,10 @@ export async function migrateReservedFieldNames(): Promise<number> {
 
     // The values first, so a stop halfway leaves them where the next run looks.
     for (const [from, to] of renames) {
-      // Only a link can be told apart from what a builder field put there. The other
-      // paths have long held the core's own bookkeeping on every item, so the field is
+      // Only a link or a condition can be told apart from what a builder field put there.
+      // The other paths have long held the core's own bookkeeping on every item, so the field is
       // renamed and starts empty rather than taking those values with it.
-      if (!LINK_PATHS.has(from) && !FIELD_ONLY_PATHS.has(from)) {
+      if (!LINK_PATHS.has(from) && !FIELD_ONLY_PATHS.has(from) && from !== CONDITION_FIELD) {
         console.log(`[RESERVED FIELDS] "${config.id}": field "${from}" renamed to "${to}".`);
         continue;
       }
@@ -106,7 +114,7 @@ export async function migrateReservedFieldNames(): Promise<number> {
       let moved = 0;
       for (const item of items) {
         const value = item[from];
-        if (LINK_PATHS.has(from) && isId(String(value ?? ''))) continue;
+        if (belongsToCore(from, value)) continue;
         const patch: any = { set: { [to]: value }, unset: [from] };
         if (Array.isArray(item.kept_fields) && item.kept_fields.includes(from)) {
           patch.set.kept_fields = item.kept_fields.map((name: string) => (name === from ? to : name));

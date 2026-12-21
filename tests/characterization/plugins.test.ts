@@ -308,15 +308,27 @@ describe('custom plugins', { skip: !backend }, () => {
     assert.notEqual(reply.json().success, true, reply.text);
   });
 
+  it('keeps a new "Condition" field beside the condition of a copy', async () => {
+    const reply = await admin.postJson('/create-plugin/save', {
+      label: 'Watches', creatorLabel: 'Brand', fields: [{ label: 'Condition', type: 'select', options: ['Mint', 'Worn'] }]
+    });
+    assert.equal(reply.json().success, true, reply.text);
+    const watches = (await exportInstance(admin)).customPlugins.find((p: any) => p.id === 'watches');
+    assert.deepEqual(watches.config.fields.map((f: any) => [f.name, f.label]), [['condition_field', 'Condition']]);
+    assert.equal((await admin.postJson('/create-plugin/delete/watches', {})).status, 200);
+  });
+
   it('renames a field of an older plugin that a core path took, values and settings along', async () => {
     const dump: any = await exportInstance(admin);
     const comics = dump.customPlugins.find((p: any) => p.id === 'comics');
     comics.config.fields.push({ name: 'inside', label: 'Inside', type: 'text', group: 'metadata' });
     comics.config.fields.push({ name: 'purchase_currency', label: 'Paid in', type: 'text', group: 'metadata' });
+    comics.config.fields.push({ name: 'condition', label: 'Condition', type: 'date', group: 'metadata' });
     const item = itemByTitle(dump, 'Watchmen');
+    item.condition = '2020-05-04T00:00:00.000Z';
     item.inside = 'Top shelf';
     item.purchase_currency = 'Shells';
-    dump.settings[0].pluginCustomization = { comics: { cardFields: ['inside', 'issue'], detailFields: { inside: 'more' } } };
+    dump.settings[0].pluginCustomization = { comics: { cardFields: ['inside', 'issue', 'condition'], detailFields: { inside: 'more' } } };
     const reply = await admin.postJson('/backup/import', dump);
     assert.equal(reply.status, 200, reply.text);
     admin = await login(app, ADMIN.email, ADMIN.password);
@@ -328,9 +340,12 @@ describe('custom plugins', { skip: !backend }, () => {
     assert.equal(restored.purchase_currency, undefined, 'the core currency path is free again');
     assert.equal(restored.purchase_currency_field, 'Shells', 'and the value the field held went with it');
     const fields = after.customPlugins.find((p: any) => p.id === 'comics').config.fields.map((f: any) => f.name);
-    assert.deepEqual(fields, ['issue', 'publisher', 'inside_field', 'purchase_currency_field']);
+    assert.deepEqual(fields, ['issue', 'publisher', 'inside_field', 'purchase_currency_field', 'condition_field']);
+    assert.equal(restored.condition, undefined, 'the condition of the copy has the path to itself');
+    assert.equal(String(restored.condition_field).slice(0, 10), '2020-05-04');
     const cosmetics = after.settings[0].pluginCustomization.comics;
-    assert.deepEqual(cosmetics.cardFields, ['inside_field', 'issue']);
+    assert.deepEqual(cosmetics.cardFields, ['inside_field', 'issue', 'condition_field']);
+    assert.match((await admin.get(`/comics/edit/${restored._id}`)).text, /name="condition_field"/, 'the field is on the form');
     assert.deepEqual(cosmetics.detailFields, { inside_field: 'more' });
     assert.deepEqual(listedTitles((await admin.get('/collection?type=comics&limit=200')).text, after), ['Watchmen'],
       'the item is no longer taken as stored in a box');
@@ -343,6 +358,8 @@ describe('custom plugins', { skip: !backend }, () => {
     delete item.inside_field;
     item.purchase_currency = item.purchase_currency_field;
     delete item.purchase_currency_field;
+    item.condition = item.condition_field;
+    delete item.condition_field;
     backup.metadata.version = '3.3.0';
     const reply = await admin.postJson('/backup/collection/import', backup);
     assert.equal(reply.status, 200, reply.text);
@@ -351,5 +368,7 @@ describe('custom plugins', { skip: !backend }, () => {
     assert.equal(restored.inside_field, 'Top shelf');
     assert.equal(restored.purchase_currency, undefined);
     assert.equal(restored.purchase_currency_field, 'Shells');
+    assert.deepEqual(restored.condition || [], []);
+    assert.equal(String(restored.condition_field).slice(0, 10), '2020-05-04');
   });
 });

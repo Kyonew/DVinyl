@@ -59,7 +59,8 @@ export function decoratePlugin(
   const cosmetics = map?.[plugin.id];
   const extraDefs = settings ? getExtraFields(settings, plugin.id) : [];
   const hasCosmetics = !!cosmetics && (!!cosmetics.icon || !!cosmetics.formatColors || !!cosmetics.cardFields || !!cosmetics.sortFormats || !!cosmetics.cornerField || !!cosmetics.tableColumns || !!cosmetics.detailFields);
-  const hasCondition = (plugin.formFields || []).some(f => f.name === CONDITION_FIELD);
+  // By its type too: a plugin written by hand may have a field of its own by that name.
+  const hasCondition = (plugin.formFields || []).some(f => f.name === CONDITION_FIELD && f.type === 'condition');
   if (!hasCosmetics && extraDefs.length === 0 && !hasCondition) return plugin;
 
   const clone: any = { ...plugin };

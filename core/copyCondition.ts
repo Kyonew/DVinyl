@@ -121,6 +121,15 @@ export function cleanCondition(raw: unknown, parts: ConditionPart[], scale: Cond
     .filter(entry => allowed.has(entry.grade));
 }
 
+/**
+ * Whether a stored value is a copy's condition, as opposed to what a no-code plugin's own
+ * "Condition" field put there before the core took the name: text, a date, tags, rows.
+ */
+export function isConditionValue(value: unknown): boolean {
+  return Array.isArray(value) && value.every(entry =>
+    entry && typeof entry === 'object' && typeof entry.part === 'string' && typeof entry.grade === 'string');
+}
+
 /** The stored grades as a map, for the form to start from. */
 export function conditionMap(value: unknown): Record<string, string> {
   const map: Record<string, string> = {};

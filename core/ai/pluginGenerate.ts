@@ -3,7 +3,7 @@ import { aiChat } from './client';
 import { extractJsonObject } from './jsonExtract';
 import {
   CUSTOM_PLUGIN_PALETTE, isValidIcon, FIELD_TYPES, FIELD_NAME_RE,
-  MAX_FIELD_OPTIONS, RESERVED_FIELD_NAMES, slugify, cleanText
+  MAX_FIELD_OPTIONS, RESERVED_FIELD_NAMES, builderFieldName, slugify, cleanText
 } from '../customPluginStore';
 import { CARD_ASPECT_RATIOS, DEFAULT_ASPECT_RATIO } from '../customPlugin';
 
@@ -125,7 +125,7 @@ export function sanitizePluginDraft(raw: any): PluginDraft {
   for (const raw of rawFields.slice(0, MAX_DRAFT_FIELDS)) {
     const fieldLabel = cleanText(raw?.label, 40);
     if (!fieldLabel) continue;
-    const name = sanitizeFieldName(fieldLabel);
+    const name = builderFieldName(sanitizeFieldName(fieldLabel));
     if (!FIELD_NAME_RE.test(name) || RESERVED_FIELD_NAMES.has(name) || seenFieldNames.has(name)) continue;
     seenFieldNames.add(name);
 

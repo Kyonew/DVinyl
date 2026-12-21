@@ -34,6 +34,19 @@ describe('the condition of a copy', { skip: !backend }, () => {
     assert.deepEqual(await copies('Blue'), [['', 2], ['media=VG+,sleeve=NM', 2]]);
   });
 
+  it('stores no grade posted around the form, and prints one from a backup as plain text', async () => {
+    const grade = "');alert(1)//";
+    await addMusic(admin, { title: 'Clouds', artist: 'Joni Mitchell', discogs_id: '7', 'condition[0][part]': 'media', 'condition[0][grade]': grade });
+    assert.deepEqual(await copies('Clouds'), [['', 1]]);
+    const backup = (await admin.get('/backup/collection/export')).json();
+    backup.albums.find((item: any) => item.title === 'Clouds').condition = [{ part: 'media', grade }];
+    assert.equal((await admin.postJson('/backup/collection/import', backup)).status, 200);
+    const item = (await exportInstance(admin)).albums.find(a => a.title === 'Clouds');
+    const page = (await admin.get(`/album/${item._id}`)).text;
+    assert.match(page, /id="btnEstimate"/);
+    for (const [, handler] of page.matchAll(/\bon[a-z]+="([^"]*)"/g)) assert.doesNotMatch(handler!, /alert\(1\)/);
+  });
+
   it('exports the condition to a spreadsheet and reads it back', async () => {
     const sheet = (await admin.get('/backup/collection/export-csv')).text.replace(/^\ufeff/, '');
     assert.ok(sheet.split(/\r?\n/)[0]!.includes('Condition: Disc,Condition: Sleeve'));

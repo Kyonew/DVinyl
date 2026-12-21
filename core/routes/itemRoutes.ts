@@ -875,6 +875,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
       // tmdb_id, igdb_id, hardcover_slug...) are posted as hidden inputs
       for (const [key, field] of Object.entries(plugin.storedFields || {})) {
         if (field.systemOnly) continue;
+        // Read above from their own `_json` input, which checks them: never as posted.
+        if (plugin.formFields.some(f => f.name === key && (f.type === 'rows' || f.type === 'condition'))) continue;
         if (updateData[key] === undefined && req.body[key] !== undefined && req.body[key] !== '') {
           updateData[key] = req.body[key];
         }
