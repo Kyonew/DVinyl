@@ -1,7 +1,7 @@
 import path from 'path';
 import { PluginDefinition } from '../../core/types';
 import { sourceFromProvider } from '../../core/sources';
-import { TMDBProvider, tmdbFetch, isProfilePath, configuredCastLimit } from './tmdb';
+import { TMDBProvider, tmdbFetch, isProfilePath, MAX_CONFIGURABLE_CAST } from './tmdb';
 import { dvdImporters } from './importers';
 import { escapeRegExp, PermanentRefreshError, editStamp, splitTagFields } from '../../core/helpers';
 import { db } from '../../core/db';
@@ -226,11 +226,12 @@ export const dvdPlugin: PluginDefinition = {
   normalizeForSave(data: Record<string, any>): void {
     splitTagFields(data, ['cast']);
     // Posted by the confirm page, so anything could arrive: only plain text and TMDB
-    // portrait paths are kept.
+    // portrait paths are kept. Always allow previously imported credits, even if the
+    // instance's TMDB import limit has since been lowered.
     if (data.cast_details !== undefined) {
       data.cast_details = (Array.isArray(data.cast_details) ? data.cast_details : [])
         .filter((c: any) => c && typeof c.name === 'string' && c.name.trim())
-        .slice(0, configuredCastLimit())
+        .slice(0, MAX_CONFIGURABLE_CAST)
         .map((c: any) => ({
           name: c.name.trim().slice(0, 200),
           character: typeof c.character === 'string' ? c.character.trim().slice(0, 200) : '',

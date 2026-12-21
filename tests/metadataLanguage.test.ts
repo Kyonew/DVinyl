@@ -84,7 +84,7 @@ describe('TMDB cast and original title', () => {
     }
   });
 
-  it('uses the same configured limit on TMDB imports, refreshes and form saves', async () => {
+  it('uses the configured limit on TMDB imports and refreshes', async () => {
     const previous = process.env.TMDB_MAX_CAST;
     process.env.TMDB_MAX_CAST = '30';
     const crowd = { ...SHAWSHANK, credits: { ...SHAWSHANK.credits,
@@ -97,10 +97,45 @@ describe('TMDB cast and original title', () => {
         const patch = await dvdPlugin.refreshItem!({ tmdb_id: 278, media_type: 'movie' }, { language: 'pl' });
         assert.equal(patch.cast.length, 30);
         assert.equal(patch.cast_details.length, 30);
-        const data = { cast_details: crowd.credits.cast.map(actor => ({ name: actor.name, character: '', photo: '', tmdb_id: actor.id })) };
-        dvdPlugin.normalizeForSave!(data);
-        assert.equal(data.cast_details.length, 30);
       });
+    } finally {
+      if (previous === undefined) delete process.env.TMDB_MAX_CAST;
+      else process.env.TMDB_MAX_CAST = previous;
+    }
+  });
+
+  it('preserves imported cast details when the configured import limit is lowered', () => {
+    const previous = process.env.TMDB_MAX_CAST;
+    try {
+      process.env.TMDB_MAX_CAST = '50';
+      const credits = { cast: Array.from({ length: 60 }, (_, i) => ({
+        id: i + 1, name: `Actor ${i}`, order: i, character: `Role ${i}`, profile_path: `/actor${i}.jpg`
+      })) };
+      const saved = castCredits(credits);
+      assert.equal(saved.length, 50);
+
+      process.env.TMDB_MAX_CAST = '10';
+      assert.equal(castCredits(credits).length, 10);
+      const data = { cast: saved.map(actor => actor.name).join(', '), cast_details: saved.map(actor => ({ ...actor })) };
+      dvdPlugin.normalizeForSave!(data);
+      assert.deepEqual(data.cast, saved.map(actor => actor.name));
+      assert.deepEqual(data.cast_details, saved, 'editing must preserve all previously saved roles and portraits');
+    } finally {
+      if (previous === undefined) delete process.env.TMDB_MAX_CAST;
+      else process.env.TMDB_MAX_CAST = previous;
+    }
+  });
+
+  it('caps posted cast details at 50 independently of the import limit', () => {
+    const previous = process.env.TMDB_MAX_CAST;
+    process.env.TMDB_MAX_CAST = '1';
+    try {
+      const details = Array.from({ length: 60 }, (_, i) => ({
+        name: `Actor ${i}`, character: '', photo: '', tmdb_id: i + 1
+      }));
+      const data = { cast_details: details };
+      dvdPlugin.normalizeForSave!(data);
+      assert.deepEqual(data.cast_details, details.slice(0, 50));
     } finally {
       if (previous === undefined) delete process.env.TMDB_MAX_CAST;
       else process.env.TMDB_MAX_CAST = previous;
