@@ -516,15 +516,15 @@ export interface ExternalSource {
   // looked at. Left unset by any source whose search is fuzzy.
   exactQuery?(query: string): boolean;
 
-  // Optional recovery action offered on the add page when this source finds nothing for
-  // an exact identifier (an ISBN a source does not know, say). One per source: the add
-  // page shows its button and posts to the generic add-{type}/not-found-action endpoint.
+  // Optional recovery action offered on the add page when an exact identifier (an ISBN,
+  // say) is found neither by this source nor by the plugin's others. Needs exactQuery,
+  // which says what counts as an identifier. One per source: the add page shows its button and posts to the generic add-{type}/not-found-action endpoint.
   // Availability is checked when rendering and again when the action is called.
   notFoundAction?: NotFoundAction;
 }
 
 export interface NotFoundActionContext {
-  identifier: string;
+  identifier: string; // without spaces or hyphens, and accepted by the source's exactQuery
   settings: any;
   req: any;
   t: (key: string, options?: any) => string;

@@ -399,6 +399,33 @@ const openLibrary = imageSourceFrom({
 One source being down, rate limited or short of its key costs its own results and nobody
 else's. A plugin with no image source simply offers none, rather than another plugin's.
 
+**When nothing is found.** Some services let their users add what is missing. A source that reads
+exact identifiers (it declares `exactQuery`) can offer it with `notFoundAction`: the add page shows a
+button when neither this source nor your plugin's others know the identifier, then searches again.
+
+```ts
+const catalogue = sourceFromProvider(new CatalogueProvider(), {
+  id: 'catalogue',
+  exactQuery: (query: string) => isIsbn(query),
+  notFoundAction: {
+    id: 'add-to-catalogue',
+    label: 'add_book.catalogue_add',               // i18n key
+    description: 'add_book.catalogue_add_hint',    // optional, shown above the button
+    available: async ({ settings }) => !!process.env.CATALOGUE_TOKEN,   // optional
+    async handler({ identifier, t }) {
+      const answer = await addToCatalogue(identifier);
+      if (answer.forbidden) throw new NotFoundActionError(t('add_book.catalogue_no_permission'), 403);
+      return {};                                   // or { requery: { query, source } }
+    }
+  }
+});
+```
+
+It only ever runs on a click by an editor, on an identifier your `exactQuery` accepts. Throw a
+`NotFoundActionError` (`core/helpers.ts`) to show your own message; any other error reads as the
+service being unreachable. If the action writes somewhere public, check the identifier's check digit
+too: `exactQuery` usually looks at its shape alone.
+
 The older `imageSearchProvider` and `secondaryImageSearchPath` are still merged in alongside
 sources, so a plugin declaring only those keeps the picker it had.
 

@@ -242,8 +242,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         }
 
         // Whether the source the person asked missed an exact identifier, before any
-        // fallback source gets to answer for it. Kept because a source's not-found action
-        // is about this source's gap, even when another source found the book.
+        // fallback source gets to answer for it.
         const primaryIdentifierMissed = results.length === 0 && !guess && !resolvedTitle
           && !!source.exactQuery?.(searchQuery);
 
@@ -307,10 +306,10 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         }, results);
         results.forEach((result: any, index: number) => { result.owned = owned[index]; });
 
-        // The source that was asked could not find this exact identifier. Its optional
-        // not-found action gets the chance to offer a recovery, with no source-specific
-        // logic here.
-        const missedIdentifier = primaryIdentifierMissed ? searchQuery.replace(/[- ]/g, '') : null;
+        // No source knows this exact identifier. The one that was asked may offer a way out,
+        // its not-found action, with no source-specific logic here. Not when another source
+        // found the item: there is nothing left to recover from then.
+        const missedIdentifier = primaryIdentifierMissed && results.length === 0 ? searchQuery.replace(/[- ]/g, '') : null;
         let notFoundAction: { id: string; label: string; description?: string; source: string; identifier: string } | null = null;
         const action = source.notFoundAction;
         if (missedIdentifier && action) {
@@ -390,8 +389,10 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         if (!known || !action || action.id !== actionId) {
           return res.status(404).json({ success: false, error: req.t('errors.not_found') });
         }
-        const identifier = typeof rawIdentifier === 'string' ? rawIdentifier.trim() : '';
-        if (!identifier) {
+        // Held to what the search page offers the action for: an action may write to a public
+        // catalogue, so it never runs on something the source does not read as an identifier.
+        const identifier = typeof rawIdentifier === 'string' ? rawIdentifier.replace(/[- ]/g, '') : '';
+        if (!identifier || !known.exactQuery?.(identifier)) {
           return res.status(400).json({ success: false, error: req.t('errors.action_unavailable') });
         }
         const ctx = {
