@@ -68,8 +68,8 @@ export function formatOf(item: any): string {
   return String(item?.format || item?.media_type || '').toLowerCase();
 }
 
-export function sizeForItem(item: any, plugin?: PluginDefinition): SpineSize {
-  const exact = plugin?.spineSizeFor?.(item);
+export function sizeForItem(item: any, plugin?: PluginDefinition, pluginSettings: Record<string, any> = {}): SpineSize {
+  const exact = plugin?.spineSizeFor?.(item, pluginSettings);
   if (exact) return { ...exact, exact: true };
   return plugin?.spineSize?.[formatOf(item)] || SPINE_FALLBACK;
 }
@@ -105,12 +105,14 @@ export function measureSpines(
 
   for (const item of items) {
     const plugin = pluginFor(item);
-    const size = sizeForItem(item, plugin);
-    const art = plugin?.spineArt?.(item, settings?.pluginSettings?.[plugin.id] || {}) || null;
+    const pluginSettings = (plugin && settings?.pluginSettings?.[plugin.id]) || {};
+    const size = sizeForItem(item, plugin, pluginSettings);
+    const art = plugin?.spineArt?.(item, pluginSettings) || null;
     item.spine = {
       ...(art ? { art } : {}),
       width: size.exact
-        ? Math.max(EXACT_MIN_PX, Math.round(SPINE_MAX_HEIGHT_PX * size.thickness / reference))
+        // A box taller than the shelf is drawn as tall as it: narrower by as much.
+        ? Math.max(EXACT_MIN_PX, Math.round(SPINE_MAX_HEIGHT_PX * size.thickness / Math.max(reference, size.height)))
         : spineWidth(size.thickness),
       ...(size.exact ? { exact: true } : {}),
       ...(size.round ? { round: true } : {}),

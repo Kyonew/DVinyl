@@ -1,5 +1,5 @@
 import express from 'express';
-import { assetUrl } from './core/assetUrl';
+import { assetUrl, cssUrl } from './core/assetUrl';
 import { conditionOf } from './core/copyCondition';
 import { activeIntegrations } from './core/integrations';
 import { runAs, startItemEvents } from './core/itemEvents';
@@ -131,6 +131,7 @@ app.locals.conditionOf = conditionOf;
 app.locals.pixelIcon = pixelIcon;
 // A stylesheet's address with a fingerprint of its content (core/assetUrl.ts).
 app.locals.assetUrl = assetUrl;
+app.locals.cssUrl = cssUrl;
 app.locals.getTableColumns = getTableColumns;
 app.locals.getTableCell = getTableCell;
 app.locals.getCornerBadge = getCornerBadge;

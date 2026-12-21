@@ -2920,7 +2920,7 @@
   },
   "box3d": {
     "setting": "Cajas 3D",
-    "setting_hint": "Muestra los juegos como una caja 3D para girar en su ficha. Las imágenes vienen de ScreenScraper. Las carátulas reales necesitan una cuenta de miembro de ScreenScraper; sin ella, la caja se hace a partir de la portada.",
+    "setting_hint": "Muestra los juegos como cajas 3D: fijas en las cuadrículas, giratorias en su ficha y con su lomo real en el mueble. Las imágenes vienen de ScreenScraper. Las carátulas reales necesitan una cuenta de miembro de ScreenScraper; sin ella, la caja se hace a partir de la portada.",
     "turn_label": "Caja de {{title}}, arrastra para girarla",
     "choose": "Elegir otra caja 3D",
     "close": "Cerrar",

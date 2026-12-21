@@ -327,13 +327,14 @@ export const gamesPlugin: PluginDefinition = {
     digital: { thickness: 5, height: 170 }
   },
 
-  // A game takes the room of its platform's own case. A console stands in its carton: as
-  // wide as one, and as tall as the shelf allows.
-  spineSizeFor(item: any) {
+  // A game whose real spine is shown takes the room of its platform's own case. The others
+  // keep the width their name needs to be read, the true one being a few pixels next to
+  // records. A console stands in its carton: as wide as one, as tall as the shelf allows.
+  spineSizeFor(item: any, pluginSettings: Record<string, any>) {
+    if (pluginSettings?.box3d === false) return null;
     if (item.item_kind === 'console') return { thickness: 100, height: 200, shape: 'box' as const };
-    if (item.item_kind === 'accessory' || !CASED_FORMATS.has(String(item.format || 'physical'))) return null;
-    const print = item.box3d_source === 'texture' ? parseGeometry(item.box3d_geometry) : null;
-    const box = boxFor(item, print);
+    if (gamesPlugin.spineArt!(item, pluginSettings)?.mode !== 'strip') return null;
+    const box = boxFor(item, parseGeometry(item.box3d_geometry));
     return { thickness: box.depth, height: box.height, shape: box.shape, ...(box.round > 0 ? { round: true } : {}) };
   },
 

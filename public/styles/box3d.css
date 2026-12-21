@@ -9,6 +9,10 @@
  * it is.
  */
 
+/* A page of the grids can hold 200 boxes, each a dozen faces in 3D: only those in sight are
+   drawn, or scrolling past the others stutters. */
+.box3d-frame { content-visibility: auto; }
+
 .box3d-frame {
     position: absolute;
     inset: 0;

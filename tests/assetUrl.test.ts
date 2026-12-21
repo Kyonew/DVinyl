@@ -3,7 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { assetUrlIn } from '../core/assetUrl';
+import { assetUrlIn, cssUrl } from '../core/assetUrl';
 
 test('an asset address carries a fingerprint of its content, so a cache never serves an older copy', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'asset-url-'));
@@ -23,4 +23,12 @@ test('an asset address carries a fingerprint of its content, so a cache never se
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('an address written into a stylesheet cannot close its url() early, and still leads to the same picture', () => {
+  assert.equal(cssUrl("/covers/Assassin's Creed (EU).png?w=1&h=2"), "url('/covers/Assassin%27s%20Creed%20%28EU%29.png?w=1&h=2')");
+  const crafted = cssUrl("/x');position:fixed;--y:url('\"\\\n");
+  assert.equal(crafted, "url('/x%27%29;position:fixed;--y:url%28%27%22%5C%0A')");
+  assert.equal(cssUrl('/already%20encoded.png'), "url('/already%20encoded.png')");
+  assert.equal(cssUrl(undefined), "url('')");
 });

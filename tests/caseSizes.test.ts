@@ -4,6 +4,7 @@ import { boxFor } from '../plugins/games/caseSizes';
 import { parseGeometry } from '../plugins/games/box3d';
 import gamesPlugin from '../plugins/games/index';
 import { measureSpines } from '../core/spine';
+import { cssUrl } from '../core/assetUrl';
 
 const PS3_PRINT = 'width=1224,height=680,front=581,spine=65';
 const MD_PRINT = 'width=1061,height=680,front=484,spine=96';
@@ -11,11 +12,18 @@ const size = (item: any, print = '') => {
   const { width, height, depth } = boxFor({ item_kind: 'game', format: 'physical', ...item }, parseGeometry(print));
   return [width, height, depth];
 };
-const shelfSpine = (item: any, reference = 200) => {
+// The print of a platform's usual box, as ScreenScraper would have it.
+const printOf = (platform: string) => {
+  const { paper, depth } = boxFor({ platform });
+  const [front, spine] = [Math.round(paper.width * 10), Math.round(depth * 10)];
+  return { box3d_source: 'texture', box3d_texture: 't.jpg', box3d_geometry: `width=${front * 2 + spine},height=${Math.round(paper.height * 10)},front=${front},spine=${spine}` };
+};
+const shelfSpine = (item: any, reference = 200, games: any = {}) => {
   const items: any[] = [{ title: 'T', item_kind: 'game', format: 'physical', cover_image: 'c.jpg', ...item }];
-  measureSpines(items, () => gamesPlugin, reference, { pluginSettings: {} });
+  measureSpines(items, () => gamesPlugin, reference, { pluginSettings: { games } });
   return items[0].spine;
 };
+const printed = (platform: string, reference?: number) => shelfSpine({ platform, ...printOf(platform) }, reference);
 
 test('a case has the size of its platform, in millimetres', () => {
   assert.deepEqual(size({ platform: 'PlayStation 3' }), [135, 171.5, 14]);
@@ -61,20 +69,43 @@ test('an unknown platform without a print is a plain case', () => {
 });
 
 test('a game stands on the shelf at true scale: as thin as it is tall, for real', () => {
-  const ps3 = shelfSpine({ platform: 'PlayStation 3' });
+  const ps3 = printed('PlayStation 3');
   assert.deepEqual([ps3.width, ps3.height], [13, 154]);
-  const md = shelfSpine({ platform: 'Sega Mega Drive/Genesis' });
+  const md = printed('Sega Mega Drive/Genesis');
   assert.deepEqual([md.width, md.height], [23, 160]);
   assert.equal(ps3.exact, true);
 });
 
 test('on a shelf scaled for records, a game still has a spine to point at', () => {
-  assert.equal(shelfSpine({ platform: 'Nintendo Switch' }, 315).width, 8);
+  assert.equal(printed('Nintendo Switch', 315).width, 8);
+});
+
+test('a box taller than the shelf keeps its proportions', () => {
+  const neo = printed('Neo Geo AES', 190);
+  assert.equal(neo.height, 180);
+  assert.equal(neo.width, Math.round(180 * 43 / 219));
+});
+
+test('a game without its real spine keeps a width its name can be read at, as before', () => {
+  const plain = { ...gamesPlugin, spineSizeFor: undefined, spineArt: undefined } as any;
+  const before: any[] = [{ title: 'T', item_kind: 'game', format: 'physical', platform: 'PlayStation 3' }];
+  measureSpines(before, () => plain, 315);
+  const made = shelfSpine({ platform: 'PlayStation 3' }, 315);
+  assert.equal(made.exact, undefined);
+  assert.deepEqual([made.width, made.height, made.art.mode], [before[0].spine.width, before[0].spine.height, 'cover']);
+});
+
+test('turned off, the furniture is as it was, sizes included', () => {
+  for (const item of [{ platform: 'PlayStation 3', ...printOf('PlayStation 3') }, { platform: 'PlayStation 2', item_kind: 'console' }]) {
+    const spine = shelfSpine(item, 315, { box3d: false });
+    assert.deepEqual([spine.exact, spine.round, spine.art], [undefined, undefined, undefined]);
+    assert.ok(spine.width >= 20);
+  }
 });
 
 test('editions with no known size keep the room their format takes', () => {
-  assert.equal(gamesPlugin.spineSizeFor!({ platform: 'PlayStation 3', format: 'collector' }), null);
-  assert.equal(gamesPlugin.spineSizeFor!({ platform: 'PlayStation 3', format: 'digital' }), null);
+  assert.equal(gamesPlugin.spineSizeFor!({ platform: 'PlayStation 3', ...printOf('PlayStation 3'), format: 'collector' }, {}), null);
+  assert.equal(gamesPlugin.spineSizeFor!({ platform: 'PlayStation 3', ...printOf('PlayStation 3'), format: 'digital' }, {}), null);
 });
 
 test('a console takes the room of its carton, not of a game', () => {
@@ -96,11 +127,11 @@ test('a collector\'s print, which is the plain case\'s, is not stretched over it
 test('a moulded case has rounded edges, a CD case, a hinged case and a carton do not', () => {
   for (const platform of ['PlayStation 2', 'PlayStation 3', 'PlayStation 4', 'PlayStation 5']) {
     assert.ok(boxFor({ platform }).round > 0, platform);
-    assert.equal(shelfSpine({ platform }).round, true, platform);
+    assert.equal(printed(platform).round, true, platform);
   }
   for (const platform of ['PlayStation', 'Sega Mega Drive/Genesis', 'Nintendo 64']) {
     assert.equal(boxFor({ platform }).round, 0, platform);
-    assert.equal(shelfSpine({ platform }).round, undefined, platform);
+    assert.equal(printed(platform).round, undefined, platform);
   }
 });
 
@@ -108,7 +139,7 @@ test('the rounded edges are drawn as facets, only where the edges are rounded', 
   const ejs = require('ejs');
   const facets = async (platform: string, mode: string) => {
     const cover = gamesPlugin.customCover!({ title: 'T', platform, box3d_source: 'texture', box3d_texture: 't.jpg', box3d_geometry: PS3_PRINT }, {});
-    const html = await ejs.renderFile('plugins/games/partials/box3d.ejs', { cover, mode, title: 'T', itemImageUrl: (v: string) => v, t: (k: string) => k });
+    const html = await ejs.renderFile('plugins/games/partials/box3d.ejs', { cover, mode, title: 'T', itemImageUrl: (v: string) => v, cssUrl, t: (k: string) => k });
     assert.doesNotMatch(html, /NaN|undefined/);
     return (html.match(/box3d-facet/g) || []).length;
   };
@@ -120,8 +151,8 @@ test('the rounded edges are drawn as facets, only where the edges are rounded', 
 
 test('a title and an address are text in the box, never markup', async () => {
   const cover = gamesPlugin.customCover!({ title: 'x', platform: 'PlayStation 3', cover_image: `https://x.test/a.jpg?a=1&copy=2"><b>'` }, {});
-  const html = await require('ejs').renderFile('plugins/games/partials/box3d.ejs', { cover, mode: 'interactive', title: '<img src=x onerror=alert(1)> & co', itemImageUrl: (v: string) => v, t: (k: string) => k });
+  const html = await require('ejs').renderFile('plugins/games/partials/box3d.ejs', { cover, mode: 'interactive', title: '<img src=x onerror=alert(1)> & co', itemImageUrl: (v: string) => v, cssUrl, t: (k: string) => k });
   assert.doesNotMatch(html, /<img|<b>/);
   assert.match(html, /&#60;img src=x/);
-  assert.match(html, /a=1&amp;copy=2/);
+  assert.match(html, /a=1&(amp|#38);copy=2/);
 });

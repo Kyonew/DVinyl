@@ -30,3 +30,15 @@ export function assetUrlIn(root: string): (asset: string) => string {
 }
 
 export const assetUrl = assetUrlIn(path.join(__dirname, '..', 'public'));
+
+/**
+ * An address as a CSS `url('...')`, for a picture drawn as a background. An address is
+ * whatever its owner typed: what could close the url early is percent-encoded, which the
+ * server it leads to reads the same. encodeURIComponent() alone would not do, as it leaves
+ * quotes and brackets as they are. The result still has to be escaped for the HTML it goes in.
+ */
+export function cssUrl(address: unknown): string {
+  const safe = String(address ?? '').replace(/['"\\()\s]/g, c =>
+    (c.charCodeAt(0) < 128 ? `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}` : encodeURIComponent(c)));
+  return `url('${safe}')`;
+}

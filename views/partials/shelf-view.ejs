@@ -423,8 +423,7 @@
             const art = item.spine.art;
             let artStyle = '';
             if (art) {
-                const src = String(itemImageUrl(art.url)).replace(/['"\\()\s]/g, c => encodeURIComponent(c));
-                artStyle = ` --art: url('${src}');`;
+                artStyle = ` --art: ${cssUrl(itemImageUrl(art.url))};`;
                 if (art.mode === 'strip' && art.w > 0) {
                     artStyle += ` --art-cols: ${(art.textureW / art.w).toFixed(4)}; --art-x: ${(art.x / art.w).toFixed(4)};`;
                     if (art.paper) {

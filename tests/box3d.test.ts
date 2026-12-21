@@ -1,3 +1,4 @@
+import { cssUrl } from '../core/assetUrl';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -109,6 +110,7 @@ const coverLocals = (plugin: any) => ({
   settings: { pluginSettings: {} },
   showBadge: false,
   itemImageUrl: (v: string) => v,
+  cssUrl,
   t: (k: string) => k
 });
 

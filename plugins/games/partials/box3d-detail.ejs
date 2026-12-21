@@ -108,7 +108,10 @@
         document.querySelectorAll('[data-gallery-label]').forEach(button => {
             button.addEventListener('click', () => show('photo', false));
         });
-        show(remembered() === 'photo' ? 'photo' : '3d', false);
+        const start = () => show(remembered() === 'photo' ? 'photo' : '3d', false);
+        start();
+        // Once more when the page is whole: the badge comes after this script.
+        document.addEventListener('DOMContentLoaded', start, { once: true });
     })();
     </script>
 <% } %>

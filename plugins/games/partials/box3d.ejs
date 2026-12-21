@@ -16,9 +16,9 @@
     const paper = box.paper;
     const vars = `--rf:${fixed(box.width / box.height)};--rs:${fixed(box.depth / box.height)};--rr:${fixed((box.round || 0) / box.height)};--plastic:${box.color};`
         + `--pt:${fixed(paper.top / box.height * 100)}%;--ph:${fixed(paper.height / box.height * 100)}%;`;
-    // Quotes, brackets and spaces escaped, so the address cannot close the url() early.
     const src = itemImageUrl(cover.url);
-    const image = `background-image:url('${String(src).replace(/['"\\()\s]/g, c => encodeURIComponent(c)).replace(/&/g, '&amp;').replace(/</g, '%3C')}');`;
+    // Written into style attributes below, hence escaped for HTML on top of CSS.
+    const image = `background-image:${escaped(cssUrl(src))};`;
     const across = (left, width) => `left:${fixed(left / box.width * 100)}%;width:${fixed(width / box.width * 100)}%;`;
     const frontAt = across(paper.left, Math.min(paper.width, box.width - paper.left));
     // One strip of the print, from x and w of its pixels wide, filling its paper.

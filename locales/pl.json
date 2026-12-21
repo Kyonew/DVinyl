@@ -2950,7 +2950,7 @@
   },
   "box3d": {
     "setting": "Pudełka 3D",
-    "setting_hint": "Wyświetla na stronie szczegółów obracane modele pudełek gier w 3D. Grafiki pochodzą z serwisu ScreenScraper. Pełne grafiki oryginalnych pudełek wymagają konta użytkownika ScreenScraper; bez niego model powstaje na podstawie okładki.",
+    "setting_hint": "Wyświetla gry jako pudełka 3D: nieruchome w siatkach, obracane na stronie szczegółów, z prawdziwym grzbietem na meblu. Grafiki pochodzą z serwisu ScreenScraper. Pełne grafiki oryginalnych pudełek wymagają konta użytkownika ScreenScraper; bez niego model powstaje na podstawie okładki.",
     "turn_label": "Pudełko gry „{{title}}” — przeciągnij, aby je obrócić",
     "choose": "Wybierz inne pudełko 3D",
     "close": "Zamknij",
