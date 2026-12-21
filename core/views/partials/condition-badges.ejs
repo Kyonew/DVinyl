@@ -16,7 +16,7 @@
     <%# A missing part is its name struck out, which needs no word to agree with it. %>
     <span class="px-3 py-1 border rounded-full text-xs flex items-center gap-1.5 transition-colors <%= conditionTone(r) %>"
         title="<%= t('condition.field_label') %><%= r.missing ? ' : ' + t('condition.missing') : '' %>">
-        <i class="fa-solid <%= r.missing ? 'fa-xmark' : 'fa-shield-halved' %>" aria-hidden="true"></i>
+        <span class="<%= r.missing ? 'grayscale opacity-60' : '' %>"><%- pixelIcon(r.icon, 1.25) %></span>
         <% if (r.missing) { %>
             <span class="line-through"><%= conditionLabel(r.part.label) %></span>
             <span class="sr-only"><%= t('condition.missing') %></span>

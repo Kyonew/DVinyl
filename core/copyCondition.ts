@@ -28,6 +28,8 @@ export interface ConditionPart {
   kinds?: string[];
   // Column names a spreadsheet may give the part, besides its label: words, or keys.
   csvAliases?: string[];
+  // Its drawing (core/pixelIcons.ts), 'part' when a type names none.
+  icon?: string;
 }
 
 export interface ConditionGrade {
@@ -192,7 +194,11 @@ export function conditionOf(plugin: PluginDefinition | undefined, item: any) {
   const field = (plugin?.formFields || []).find(f => f.name === CONDITION_FIELD);
   const parts = field?.conditionParts;
   if (!plugin || !Array.isArray(parts) || parts.length === 0) return [];
-  return conditionRows(partsForKind(parts, kindOf(plugin, item)), item?.[CONDITION_FIELD], conditionScale(plugin));
+  // The drawing goes with the part's id, so a part the collection renamed keeps it.
+  const iconOf = (id: string) => plugin.conditionIcon?.(id, item)
+    || (plugin.conditionParts || []).find(p => p.id === id)?.icon || 'part';
+  return conditionRows(partsForKind(parts, kindOf(plugin, item)), item?.[CONDITION_FIELD], conditionScale(plugin))
+    .map(row => ({ ...row, icon: iconOf(row.part.id) }));
 }
 
 /**

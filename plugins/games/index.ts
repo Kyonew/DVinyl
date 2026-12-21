@@ -6,6 +6,7 @@ import {
   ScreenScraperProvider, screenScraperMediaRoute, screenScraperSystemsRoute, SCREENSCRAPER_LOOKUP_TIMEOUT_MS
 } from './screenscraper';
 import { gamesImporters } from './importers';
+import { isCartridgePlatform } from './gameMedia';
 import { escapeRegExp, fetchJson } from '../../core/helpers';
 import { igdbRequest } from './igdbHelper';
 import { browseAddedRoute, browseRoute } from './browseRoute';
@@ -148,16 +149,22 @@ export const gamesPlugin: PluginDefinition = {
   // (core/copyCondition.ts): a loose cartridge, then its box, then its manual.
   conditionKindField: 'item_kind',
   conditionParts: [
-    { id: 'game', label: 'condition.part_game', kinds: ['game'] },
-    { id: 'box', label: 'condition.part_box', kinds: ['game'] },
-    { id: 'manual', label: 'condition.part_manual', kinds: ['game'] },
-    { id: 'console', label: 'condition.part_console', kinds: ['console'] },
-    { id: 'cables', label: 'condition.part_cables', kinds: ['console'] },
-    { id: 'controllers', label: 'condition.part_controllers', kinds: ['console'] },
-    { id: 'accessories', label: 'condition.part_accessories', kinds: ['console'] },
-    { id: 'item', label: 'condition.part_item', kinds: ['accessory'] },
-    { id: 'packaging', label: 'condition.part_packaging' }
+    { id: 'game', label: 'condition.part_game', icon: 'disc', kinds: ['game'] },
+    { id: 'box', label: 'condition.part_box', icon: 'case', kinds: ['game'] },
+    { id: 'manual', label: 'condition.part_manual', icon: 'manual', kinds: ['game'] },
+    { id: 'console', label: 'condition.part_console', icon: 'console', kinds: ['console'] },
+    { id: 'cables', label: 'condition.part_cables', icon: 'cables', kinds: ['console'] },
+    { id: 'controllers', label: 'condition.part_controllers', icon: 'controllers', kinds: ['console'] },
+    { id: 'accessories', label: 'condition.part_accessories', icon: 'accessories', kinds: ['console'] },
+    { id: 'item', label: 'condition.part_item', icon: 'accessories', kinds: ['accessory'] },
+    { id: 'packaging', label: 'condition.part_packaging', icon: 'packaging' }
   ],
+  // A cartridge comes in a carton box, a disc in a plastic case.
+  conditionIcon(partId: string, item: any): string | undefined {
+    if (partId !== 'game' && partId !== 'box') return undefined;
+    const cartridge = isCartridgePlatform(item?.platform);
+    return partId === 'game' ? (cartridge ? 'cartridge' : 'disc') : (cartridge ? 'box' : 'case');
+  },
   extraSearchFields: ['platform', 'publisher', 'manufacturer', 'serial_number'],
   supportsBarcodeSearch: true,
   barcodeNoiseTerms: ['Nintendo', 'PlayStation', 'Xbox', 'PS2', 'PS3', 'PS4', 'PS5', 'Switch', 'Wii U', 'Wii', 'Series X', 'Series S', 'One'],

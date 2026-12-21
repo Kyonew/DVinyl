@@ -257,6 +257,21 @@ style widget).
 goes through a filter of the collection page, so when the collection has switched that filter off,
 the widget stays a plain card. Without `link` the widget is not clickable.
 
+**Condition of a copy**, rated part by part in the forms, on the item page and on the cards:
+
+```ts
+conditionScale: 'bar',            // five steps, or 'grades' for the record trade's (M, NM, VG+...)
+conditionParts: [
+  { id: 'box', label: 'condition.part_box', icon: 'box' },
+  { id: 'rules', label: 'condition.part_rules', icon: 'manual' }
+]
+```
+
+These are the parts a collection starts from: its admin can rename, remove or add some. `icon` names
+a drawing of `core/pixelIcons.ts`; `conditionIcon(partId, item)` picks one that depends on the item.
+When the parts depend on the kind of item, `conditionKindField` names the field holding the kind and
+each part lists its `kinds`.
+
 **Quick add** button on the dashboard:
 
 ```ts

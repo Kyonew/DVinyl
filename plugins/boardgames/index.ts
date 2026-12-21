@@ -53,9 +53,9 @@ export const boardGamesPlugin: PluginDefinition = {
   creatorField: 'designer',
   // The parts of a copy, rated apart (core/copyCondition.ts).
   conditionParts: [
-    { id: 'box', label: 'condition.part_box' },
-    { id: 'components', label: 'condition.part_components' },
-    { id: 'rules', label: 'condition.part_rules' }
+    { id: 'box', label: 'condition.part_box', icon: 'box' },
+    { id: 'components', label: 'condition.part_components', icon: 'meeple' },
+    { id: 'rules', label: 'condition.part_rules', icon: 'manual' }
   ],
   creatorSearchFields: ['designer', 'publisher'],
   extraSearchFields: ['bgg_id'],

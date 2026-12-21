@@ -18,7 +18,7 @@ import { and, filled } from '../core/db/filter';
 import { SUPPORTED_LANGUAGES } from '../config/constants';
 import { placeholderUrl } from '../core/placeholderImage';
 import { defaultPlacement, detailCandidates, placementOf, sanitizeDetailPlacement } from '../core/detailPlacement';
-import { conditionPartsFor, partsFromSubmission, sanitizeConditionParts } from '../core/copyCondition';
+import { CONDITION_FIELD, conditionPartsFor, partsFromSubmission, sanitizeConditionParts } from '../core/copyCondition';
 import { cardFieldCandidates, isTranslationKey, getCardLines, MAX_CARD_LINES, CORNER_POSITIONS, DEFAULT_CORNER_POSITION, defaultTableColumnNames, sanitizeTableColumns, tableColumnNames } from '../core/cardFields';
 import { filterCandidates, filterOverrides, activeFilters, sanitizeFilterSelection } from '../core/filterFields';
 import { registerPluginDirAtRuntime, unregisterPluginAtRuntime } from '../core/pluginRuntime';
@@ -116,6 +116,7 @@ router.get('/', async (req: any, res: any) => {
       })(),
       cardFieldChoices: cardFieldCandidates(p).map(f => ({
         name: f.name,
+        isIcons: f.type === 'condition',
         label: req.t(f.label, { defaultValue: f.label })
       })),
       // What the cards show today, so an untouched plugin opens on its real state
@@ -214,9 +215,12 @@ router.post('/customize/:pluginId', async (req: any, res: any) => {
       const decorated = res.locals.registry.get(plugin.id) || plugin;
       const picked = new Set(req.body.cardFields.filter((n: any) => typeof n === 'string'));
       cosmetics.cardFields = cardFieldCandidates(decorated)
-        .map(f => f.name)
-        .filter(name => picked.has(name))
-        .slice(0, MAX_CARD_LINES);
+        .filter(f => picked.has(f.name))
+        .filter(f => f.type !== 'condition')
+        .slice(0, MAX_CARD_LINES)
+        .map(f => f.name);
+      // The condition's icons come on top of the lines of text, and are there unless unticked.
+      if (!picked.has(CONDITION_FIELD) && cardFieldCandidates(decorated).some(f => f.name === CONDITION_FIELD)) cosmetics.hideConditionIcons = true;
     }
 
     // Table columns, after the card fields, which an untouched table follows.
@@ -273,7 +277,7 @@ router.post('/customize/:pluginId', async (req: any, res: any) => {
     const cosmeticsPath = `pluginCustomization.${plugin.id}`;
     const set: Record<string, any> = {};
     const unset: string[] = [];
-    if (cosmetics.icon || cosmetics.formatColors || cosmetics.cardFields || cosmetics.sortFormats || cosmetics.cornerField || cosmetics.filters || cosmetics.tableColumns || cosmetics.detailFields || cosmetics.conditionParts) set[cosmeticsPath] = cosmetics;
+    if (cosmetics.icon || cosmetics.formatColors || cosmetics.cardFields || cosmetics.sortFormats || cosmetics.cornerField || cosmetics.filters || cosmetics.tableColumns || cosmetics.detailFields || cosmetics.conditionParts || cosmetics.hideConditionIcons) set[cosmeticsPath] = cosmetics;
     else unset.push(cosmeticsPath);
     if (extraUpdate?.set) Object.assign(set, extraUpdate.set);
     if (extraUpdate?.unset) unset.push(extraUpdate.unset);

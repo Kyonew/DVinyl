@@ -26,9 +26,9 @@ export const legoPlugin: PluginDefinition = {
   creatorField: 'theme',
   // The parts of a copy, rated apart (core/copyCondition.ts).
   conditionParts: [
-    { id: 'pieces', label: 'condition.part_pieces' },
-    { id: 'instructions', label: 'condition.part_instructions' },
-    { id: 'box', label: 'condition.part_box' }
+    { id: 'pieces', label: 'condition.part_pieces', icon: 'brick' },
+    { id: 'instructions', label: 'condition.part_instructions', icon: 'manual' },
+    { id: 'box', label: 'condition.part_box', icon: 'box' }
   ],
   creatorSearchFields: ['theme'],
   extraSearchFields: ['set_num'],

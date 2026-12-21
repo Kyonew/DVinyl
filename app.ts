@@ -1,6 +1,7 @@
 import express from 'express';
 import { assetUrl } from './core/assetUrl';
 import { conditionOf } from './core/copyCondition';
+import { pixelIcon } from './core/pixelIcons';
 import session from 'express-session';
 import path from 'path';
 import { checkUser } from './middleware/authMiddleware.js';
@@ -125,6 +126,7 @@ app.set('views', [path.join(__dirname, 'views'), path.join(__dirname, 'core/view
 app.locals.getCardLines = getCardLines;
 // The rated parts of a copy, for the item page and the cards (core/copyCondition.ts).
 app.locals.conditionOf = conditionOf;
+app.locals.pixelIcon = pixelIcon;
 // A stylesheet's address with a fingerprint of its content (core/assetUrl.ts).
 app.locals.assetUrl = assetUrl;
 app.locals.getTableColumns = getTableColumns;

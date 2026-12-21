@@ -28,6 +28,9 @@ export interface PluginCosmetics {
   // The parts a copy's condition is told by, for this collection (core/copyCondition.ts).
   // Absent, the type's own; an empty list is a deliberate "no condition".
   conditionParts?: { id: string; label: string; kinds?: string[] }[];
+  // Set once a collection unticks the condition among the card fields. Kept apart from
+  // cardFields, which may have been saved before copies had a condition to show.
+  hideConditionIcons?: boolean;
   // Field shown in a free corner of a cover. Empty by default: the corner stays clean
   // unless a collection asks for something there.
   cornerField?: string;
@@ -90,6 +93,13 @@ export function decoratePlugin(
   }
   if (cosmetics?.cardFields) {
     clone.defaultCardFields = cosmetics.cardFields;
+  }
+  if (hasCondition) {
+    // The condition's icons are on the cards of any type with parts to rate, unless the
+    // collection took them off: only a rated copy shows any.
+    const lines = (clone.defaultCardFields || [clone.creatorField]).filter((name: string) => name !== CONDITION_FIELD);
+    const rated = clone.formFields.some((f: any) => f.name === CONDITION_FIELD);
+    clone.defaultCardFields = rated && !cosmetics?.hideConditionIcons ? [...lines, CONDITION_FIELD] : lines;
   }
   if (cosmetics?.tableColumns) {
     clone.tableColumns = cosmetics.tableColumns;

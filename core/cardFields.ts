@@ -28,7 +28,8 @@ export interface CardLine {
   value: string;
   translateValue: boolean;
   showLabel: boolean;
-  style: 'text' | 'pill' | 'dot';
+  // 'icons' is the condition of the copy, drawn part by part (partials/condition-icons).
+  style: 'text' | 'pill' | 'dot' | 'icons';
 }
 
 interface StringifiedValue {
@@ -185,7 +186,8 @@ export function getCornerBadge(
 
 /**
  * Lines to render under the cover, title excluded (the views own it).
- * Capped at MAX_CARD_LINES, empty values dropped.
+ * Capped at MAX_CARD_LINES, empty values dropped. The row of condition icons is not a line
+ * of text: it comes on top of them.
  */
 export function getCardLines(
   plugin: PluginDefinition | undefined,
@@ -200,11 +202,10 @@ export function getCardLines(
 
   const lines: CardLine[] = [];
   for (const name of names) {
-    if (lines.length >= MAX_CARD_LINES) break;
-    if (options.isShareView && SHARE_HIDDEN_FIELDS.has(name)) continue;
-
     const field = (plugin.formFields || []).find(f => f.name === name);
-    const style = plugin.cardFieldStyles?.[name] || 'text';
+    const style = field?.type === 'condition' ? 'icons' : plugin.cardFieldStyles?.[name] || 'text';
+    if (style !== 'icons' && lines.filter(l => l.style !== 'icons').length >= MAX_CARD_LINES) continue;
+    if (options.isShareView && SHARE_HIDDEN_FIELDS.has(name)) continue;
 
     const resolved = readField(plugin, field, name, item, options.lang);
     if (!resolved.value) continue;
@@ -217,7 +218,7 @@ export function getCardLines(
       // The creator reads naturally on its own, and the decorated styles are too
       // small to carry a label. A true boolean already renders as its own label,
       // so keeping it here would print the name twice.
-      showLabel: style === 'text' && name !== plugin.creatorField && field?.type !== 'boolean',
+      showLabel: (style === 'text' || style === 'icons') && name !== plugin.creatorField && field?.type !== 'boolean',
       style
     });
   }
@@ -249,7 +250,8 @@ export interface TableCell {
 /** What a type's table shows when nobody chose, in the order the type declares its fields. */
 export function defaultTableColumnNames(plugin: PluginDefinition): string[] {
   const wanted = new Set([...(plugin.defaultCardFields || [plugin.creatorField]), 'location']);
-  return cardFieldCandidates(plugin).map(f => f.name).filter(name => wanted.has(name));
+  // The condition is a card's icons, not a column every table should gain: it is there to pick.
+  return cardFieldCandidates(plugin).filter(f => f.type !== 'condition').map(f => f.name).filter(name => wanted.has(name));
 }
 
 /** The names of a type's columns, which `plugin.tableColumns` overrides once it is set. */

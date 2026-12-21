@@ -56,9 +56,9 @@ export const dvdPlugin: PluginDefinition = {
   creatorField: 'director',
   // The parts of a copy, rated apart (core/copyCondition.ts).
   conditionParts: [
-    { id: 'disc', label: 'condition.part_disc' },
-    { id: 'case', label: 'condition.part_case' },
-    { id: 'slipcover', label: 'condition.part_slipcover' }
+    { id: 'disc', label: 'condition.part_disc', icon: 'disc' },
+    { id: 'case', label: 'condition.part_case', icon: 'case' },
+    { id: 'slipcover', label: 'condition.part_slipcover', icon: 'slipcover' }
   ],
   // A film is also looked for by its original title and by who is in it.
   extraSearchFields: ['studio', 'original_title', 'cast'],

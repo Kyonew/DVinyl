@@ -43,8 +43,9 @@
                         const cells = columns.map(column => getTableCell(columnPlugin, column, album, { lang: currentLng }));
                         const cellText = cell => cell.translate ? tr(cell.value) : cell.value;
                         // The location has a column of its own there, so it is not a card line too.
+                        // The condition is a card's icons, which a line of text has no use for.
                         const cardLines = columnPlugin ? [] : getCardLines(itemPlugin, album, { lang: currentLng, isShareView: locals.isShareView === true })
-                            .filter(l => l.name !== 'location');
+                            .filter(l => l.name !== 'location' && l.style !== 'icons');
                         const infoText = cardLines.map(l => (l.showLabel ? tr(l.label) + ' : ' : '') + lineText(l)).join(' · ');
                         const infoHtml = cardLines.map(lineHtml).join(' · ');
                     %>

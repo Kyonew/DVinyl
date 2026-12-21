@@ -1521,7 +1521,8 @@
     const MAX_CARD_LINES = <%= maxCardLines %>;
 
     function czSyncCardFieldLimit() {
-        const boxes = Array.from(document.querySelectorAll('.cz-card-field'));
+        // The condition's icons are not a line of text, so they neither count nor get blocked.
+        const boxes = Array.from(document.querySelectorAll('.cz-card-field:not([data-icons])'));
         const reached = boxes.filter(b => b.checked).length >= MAX_CARD_LINES;
         boxes.forEach(b => {
             b.disabled = reached && !b.checked;
@@ -1585,7 +1586,8 @@
         const choices = data.cardFieldChoices || [];
         $('czCardFieldsWrap').classList.toggle('hidden', choices.length === 0);
 
-        const selected = new Set(data.current.cardFields || data.cardFields || []);
+        // What the cards show now, the collection's own choice included, as the server resolved it.
+        const selected = new Set(data.cardFields || []);
         choices.forEach(choice => {
             const label = document.createElement('label');
             label.className = CZ_TOGGLE_CLASSES;
@@ -1593,6 +1595,7 @@
             const box = document.createElement('input');
             box.type = 'checkbox';
             box.className = 'cz-card-field accent-primary-theme w-4 h-4 shrink-0';
+            if (choice.isIcons) box.dataset.icons = '';
             box.value = choice.name;
             box.checked = selected.has(choice.name);
             box.addEventListener('change', czSyncCardFieldLimit);
@@ -1958,7 +1961,7 @@
         const data = customizable.find(p => p.id === czPluginId);
         if (!data) return;
         const checked = selector => Array.from(document.querySelectorAll(selector)).filter(b => b.checked);
-        const cardBoxes = checked('.cz-card-field');
+        const cardBoxes = checked('.cz-card-field:not([data-icons])');
         const columns = checked('.cz-table-column');
         const rows = Array.from(document.querySelectorAll('.cz-field-row'));
         const counts = {

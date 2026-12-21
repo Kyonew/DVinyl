@@ -233,6 +233,9 @@ export interface PluginDefinition {
   conditionParts?: import('./copyCondition').ConditionPart[];
   conditionScale?: import('./copyCondition').ConditionScale;
   conditionKindField?: string;
+  // The drawing of a part (core/pixelIcons.ts) when it depends on the item: a cartridge or
+  // a disc, after the console. Undefined falls back to the part's own `icon`.
+  conditionIcon?(partId: string, item: any): string | undefined;
 
   // Shortcuts offered for the navbar (personalisation); ids are stored in settings.navbarShortcuts
   navbarShortcuts?: NavbarShortcut[];

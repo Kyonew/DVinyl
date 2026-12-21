@@ -70,8 +70,8 @@ export const musicPlugin: PluginDefinition = {
   // The record trade grades the disc and its sleeve apart (core/copyCondition.ts).
   conditionScale: 'grades',
   conditionParts: [
-    { id: 'media', label: 'condition.part_media', csvAliases: ['Media Condition', 'Collection Media Condition'] },
-    { id: 'sleeve', label: 'condition.part_sleeve', csvAliases: ['confirm_vinyl.sleeve_condition_label', 'sleeve_condition', 'Collection Sleeve Condition'] }
+    { id: 'media', label: 'condition.part_media', icon: 'record', csvAliases: ['Media Condition', 'Collection Media Condition'] },
+    { id: 'sleeve', label: 'condition.part_sleeve', icon: 'sleeve', csvAliases: ['confirm_vinyl.sleeve_condition_label', 'sleeve_condition', 'Collection Sleeve Condition'] }
   ],
   extraSearchFields: ['tracklist.title', 'tracklist.artist', 'tracklist.tags', 'runouts.inscription', 'runouts.matrix', 'runouts.stamper', 'runouts.notes', 'pressing_plant', 'mastering_studio', 'mastering_engineer', 'cutting_method', 'pressing_notes', 'catalog_number'],
   supportsBarcodeSearch: false,
