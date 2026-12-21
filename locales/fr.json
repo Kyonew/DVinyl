@@ -2213,7 +2213,10 @@
     "sort_updated": "Dernière modification",
     "sort_created": "Date de création",
     "sort_name": "Nom",
-    "sort_count": "Nombre d'éléments"
+    "sort_count": "Nombre d'éléments",
+    "sort_custom": "Ordre personnalisé",
+    "arrange_hint": "Glissez une liste par sa poignée pour la déplacer.",
+    "err_order_stale": "Les listes ont changé entre-temps. La page va se recharger."
   },
   "requests": {
     "title": "Demandes",

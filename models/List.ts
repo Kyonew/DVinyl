@@ -21,6 +21,9 @@ const listSchema = new mongoose.Schema({
   kind: { type: String, enum: ['items', 'tracks'], default: 'items' },
   // In the order they were arranged, first line first.
   entries: { type: [entrySchema], default: [] },
+  // Its place on the page of lists once someone arranged them. A list made since has none
+  // and comes first.
+  position: { type: Number },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'user' }
 }, {
   collection: 'lists',

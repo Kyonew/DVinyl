@@ -263,7 +263,22 @@ describe('lists', { skip: !backend }, () => {
     const first = await listNamed('Sort 10');
     await admin.postForm(`/lists/${first._id}/edit`, { name: 'Sort 10', description: 'touched' });
     assert.deepEqual(await order('?sort=updated'), ['Sort 10', 'Sort 1', 'sort 2']);
-    for (const name of ['Sort 10', 'sort 2', 'Sort 1']) {
+
+    // Arranged by hand: every list named once, and moving one is not a change to it.
+    const all = (await exportInstance(admin)).lists;
+    const wanted = ['sort 2', 'Sort 10', 'Sort 1'].map(name => all.find((l: any) => l.name === name));
+    const ids = [...wanted, ...all.filter((l: any) => !wanted.includes(l))].map((l: any) => String(l._id));
+    assert.equal((await admin.postJson('/api/lists/reorder', { order: ids.slice(1) })).status, 409);
+    assert.equal((await admin.postJson('/api/lists/reorder', { order: [ids[0], ...ids.slice(0, -1)] })).status, 409);
+    assert.equal((await admin.postJson('/api/lists/reorder', { order: ids })).status, 200);
+    assert.deepEqual(await order('?sort=custom'), ['sort 2', 'Sort 10', 'Sort 1']);
+    assert.deepEqual(await order('?sort=updated'), ['Sort 10', 'Sort 1', 'sort 2']);
+    assert.equal((await listNamed('Sort 1')).position, 2);
+    // A list made since comes first.
+    await admin.postForm('/lists', { name: 'Sort 7', kind: 'items' });
+    assert.deepEqual(await order('?sort=custom'), ['Sort 7', 'sort 2', 'Sort 10', 'Sort 1']);
+
+    for (const name of ['Sort 10', 'sort 2', 'Sort 1', 'Sort 7']) {
       await admin.postForm(`/lists/${(await listNamed(name))._id}/delete`, {});
     }
   });

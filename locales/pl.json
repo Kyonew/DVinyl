@@ -2229,7 +2229,10 @@
     "sort_updated": "Ostatnia zmiana",
     "sort_created": "Data utworzenia",
     "sort_name": "Nazwa",
-    "sort_count": "Liczba pozycji"
+    "sort_count": "Liczba pozycji",
+    "sort_custom": "Własna kolejność",
+    "arrange_hint": "Przeciągnij listę za uchwyt, aby ją przenieść.",
+    "err_order_stale": "Listy w międzyczasie się zmieniły. Strona zostanie odświeżona."
   },
   "requests": {
     "title": "Prośby",

@@ -26,8 +26,9 @@
             <p class="text-sm opacity-60 max-w-md mx-auto"><%= t('lists.empty_hint') %></p>
         </div>
     <% } else { %>
+        <% const canArrange = !!locals.canEditCollection && listSort === 'custom' && lists.length > 1; %>
         <% if (lists.length > 1) { %>
-            <form method="GET" action="<%= baseUrl %>/lists" class="mb-5 flex items-center gap-3">
+            <form method="GET" action="<%= baseUrl %>/lists" class="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
                 <label for="listSort" class="text-xs font-bold uppercase tracking-widest opacity-60"><%= t('collection.sort_label') %></label>
                 <select id="listSort" name="sort" onchange="this.form.submit()"
                     class="card-theme border rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary-theme cursor-pointer">
@@ -36,12 +37,22 @@
                     <% }) %>
                 </select>
                 <noscript><button type="submit" class="text-sm font-bold text-primary-theme"><%= t('collection.sort_label') %></button></noscript>
+                <% if (canArrange) { %>
+                    <span class="text-xs opacity-60"><%= t('lists.arrange_hint') %></span>
+                <% } %>
             </form>
         <% } %>
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5">
+        <div id="listGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5">
             <% lists.forEach(list => { %>
+                <div class="relative" data-list-card="<%= list.id %>">
+                <% if (canArrange) { %>
+                    <button type="button" data-list-grip title="<%= t('dashboard.move') %>" aria-label="<%= t('dashboard.move') %> · <%= list.name %>"
+                        class="absolute top-2 right-2 z-10 w-10 h-10 rounded-full bg-black/60 text-white flex items-center justify-center shadow-lg cursor-grab touch-none select-none hover:bg-primary-theme focus-visible:ring-2 focus-visible:ring-primary-theme transition-colors">
+                        <i class="fa-solid fa-grip-vertical" aria-hidden="true"></i>
+                    </button>
+                <% } %>
                 <a href="<%= baseUrl %>/lists/<%= list.id %>"
-                    class="group card-theme rounded-2xl overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-primary-theme transition-all duration-300">
+                    class="block h-full group card-theme rounded-2xl overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-primary-theme transition-all duration-300">
                     <%# What the list holds, on its cover: four covers make a 2x2 grid, two or three
                         split it in halves, one fills it, and an empty list shows its kind. %>
                     <% const shown = list.covers.length >= 4 ? list.covers.slice(0, 4) : list.covers.slice(0, 2); %>
@@ -66,8 +77,111 @@
                         <% } %>
                     </div>
                 </a>
+                </div>
             <% }) %>
         </div>
+        <% if (canArrange) { %>
+            <style>
+                [data-list-card].is-dragging { z-index: 20; opacity: 0.75; }
+                [data-list-card].is-dragging > a { border-color: var(--highlight); box-shadow: 0 20px 45px rgb(0 0 0 / 0.35); }
+                html.list-dragging, html.list-dragging * { cursor: grabbing !important; }
+            </style>
+            <script>
+            (() => {
+                const grid = document.getElementById('listGrid');
+                const errorText = <%- JSON.stringify(t('errors.generic_server_error')).replace(/</g, '\\u003c') %>;
+                const cards = () => [...grid.querySelectorAll('[data-list-card]')];
+                const orderNow = () => cards().map(card => card.dataset.listCard).join();
+                let savedOrder = orderNow();
+                let saving = Promise.resolve();
+
+                // One save at a time, each sending the order as it then stands, so quick moves
+                // cannot reach the server in the wrong order.
+                function save() {
+                    saving = saving.then(async () => {
+                        const order = orderNow();
+                        if (order === savedOrder) return;
+                        try {
+                            const res = await fetch('<%= baseUrl %>/api/lists/reorder', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                                body: JSON.stringify({ order: order.split(',') })
+                            });
+                            const data = await res.json().catch(() => ({}));
+                            if (!res.ok || !data.success) throw new Error(data.error || errorText);
+                            savedOrder = order;
+                        } catch (err) {
+                            alert(err instanceof TypeError ? errorText : err.message);
+                            location.reload();
+                        }
+                    });
+                }
+
+                // Arrow keys on a grip move its list one place.
+                grid.addEventListener('keydown', event => {
+                    const grip = event.target.closest('[data-list-grip]');
+                    if (!grip) return;
+                    const back = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
+                    const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
+                    if (!back && !forward) return;
+                    event.preventDefault();
+                    const card = grip.closest('[data-list-card]');
+                    const sibling = back ? card.previousElementSibling : card.nextElementSibling;
+                    if (!sibling) return;
+                    grid.insertBefore(card, back ? sibling : sibling.nextElementSibling);
+                    grip.focus();
+                    save();
+                });
+
+                // The card stays in the grid and the others make room as the pointer crosses
+                // them, the same with a mouse or a finger.
+                grid.addEventListener('pointerdown', event => {
+                    const grip = event.target.closest('[data-list-grip]');
+                    if (!grip || event.button > 0 || !event.isPrimary) return;
+                    event.preventDefault();
+                    const card = grip.closest('[data-list-card]');
+                    card.classList.add('is-dragging');
+                    document.documentElement.classList.add('list-dragging');
+                    let x = event.clientX, y = event.clientY, lastOver = null, dragging = true;
+
+                    const place = () => {
+                        const over = document.elementFromPoint(x, y)?.closest('[data-list-card]');
+                        if (!over || over === card) { lastOver = null; return; }
+                        if (over === lastOver) return;
+                        lastOver = over;
+                        const all = cards();
+                        grid.insertBefore(card, all.indexOf(card) < all.indexOf(over) ? over.nextElementSibling : over);
+                    };
+                    // Near the top or bottom edge the page scrolls on its own, so a list can
+                    // travel further than the screen.
+                    const autoScroll = () => {
+                        if (!dragging) return;
+                        const edge = 90;
+                        const step = y < edge ? -Math.ceil((edge - y) / 6)
+                            : y > window.innerHeight - edge ? Math.ceil((y - window.innerHeight + edge) / 6) : 0;
+                        if (step) { window.scrollBy(0, step); place(); }
+                        requestAnimationFrame(autoScroll);
+                    };
+                    requestAnimationFrame(autoScroll);
+
+                    const move = ev => { if (ev.pointerId === event.pointerId) { x = ev.clientX; y = ev.clientY; place(); } };
+                    const end = ev => {
+                        if (ev.pointerId !== event.pointerId) return;
+                        dragging = false;
+                        card.classList.remove('is-dragging');
+                        document.documentElement.classList.remove('list-dragging');
+                        window.removeEventListener('pointermove', move);
+                        window.removeEventListener('pointerup', end);
+                        window.removeEventListener('pointercancel', end);
+                        save();
+                    };
+                    window.addEventListener('pointermove', move);
+                    window.addEventListener('pointerup', end);
+                    window.addEventListener('pointercancel', end);
+                });
+            })();
+            </script>
+        <% } %>
     <% } %>
 </div>
 

@@ -7,7 +7,8 @@ import { registry } from '../registry';
 import { itemImageUrl } from '../itemImageStorage';
 import {
   ownList, isListKind, cleanListName, cleanListDescription, resolveListEntries, listCovers,
-  pluginsWithTracks, MAX_LIST_ENTRIES, MAX_LIST_BULK_ADD, LIST_SORTS, listSortOf, sortLists
+  pluginsWithTracks, MAX_LIST_ENTRIES, MAX_LIST_BULK_ADD, LIST_SORTS, listSortOf,
+  defaultListSort, sortLists
 } from '../listStore';
 
 /**
@@ -30,8 +31,9 @@ router.get('/lists', requireAuth, requireCollectionRole('viewer'), async (req: a
     // Remembered per browser once picked, like the collection page's own sort.
     const picked = listSortOf(req.query.sort);
     if (picked) res.cookie('listSortPref', picked, { maxAge: 365 * 24 * 60 * 60 * 1000 });
-    const sort = picked || listSortOf(req.cookies.listSortPref) || LIST_SORTS[0];
-    const lists = sortLists(await db.lists.find(eq('collection', idOf(collectionId))), sort, req.language);
+    const stored = await db.lists.find(eq('collection', idOf(collectionId)));
+    const sort = picked || listSortOf(req.cookies.listSortPref) || defaultListSort(stored);
+    const lists = sortLists(stored, sort, req.language);
     const covers = await listCovers(lists, collectionId);
 
     res.render('lists', {
@@ -303,6 +305,30 @@ router.post('/api/lists/:id/remove', requireAuth, requireCollectionRole('editor'
     res.json({ success: true });
   } catch (err: any) {
     console.error('[ERR] List remove:', err.message);
+    res.status(500).json({ success: false, error: req.t('errors.generic_server_error') });
+  }
+});
+
+// POST /api/lists/reorder -> { order: [listIds] }, every list of the collection in its new
+// order. Refused unless it names exactly the lists there are, like the lines of a list below.
+router.post('/api/lists/reorder', requireAuth, requireCollectionRole('editor'), async (req: any, res: any) => {
+  try {
+    const collectionId = res.locals.activeCollectionId;
+    if (!collectionId) return res.status(404).json({ success: false, error: req.t('errors.not_found') });
+    const ofCollection = eq('collection', idOf(collectionId));
+    const known = new Set((await db.lists.find(ofCollection, { fields: ['_id'] })).map((l: any) => String(l._id)));
+
+    const order: string[] = Array.isArray(req.body?.order) ? req.body.order.map(String) : [];
+    const sameSet = order.length === known.size && new Set(order).size === order.length && order.every(id => known.has(id));
+    if (!sameSet) return res.status(409).json({ success: false, error: req.t('lists.err_order_stale') });
+
+    // As stored: moving a list is not a change to it, so its last change keeps its date.
+    for (const [position, id] of order.entries()) {
+      await db.lists.updateOne(and(eq('_id', idOf(id)), ofCollection), { set: { position } }, { asStored: true });
+    }
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[ERR] Lists reorder:', err.message);
     res.status(500).json({ success: false, error: req.t('errors.generic_server_error') });
   }
 });

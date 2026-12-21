@@ -140,12 +140,17 @@ export async function listCovers(lists: any[], collectionId: any): Promise<Map<s
   return out;
 }
 
-/** The orders the page of lists can be read in, the first one until someone picks another. */
-export const LIST_SORTS = ['updated', 'created', 'name', 'count'] as const;
+/** The orders the page of lists can be read in. `custom` is the one the collection's editors arranged. */
+export const LIST_SORTS = ['updated', 'created', 'name', 'count', 'custom'] as const;
 export type ListSort = typeof LIST_SORTS[number];
 
 export const listSortOf = (value: unknown): ListSort | null =>
   LIST_SORTS.find(sort => sort === value) || null;
+
+const placed = (list: any): boolean => Number.isFinite(list.position);
+
+/** Until someone picks an order: the arranged one when there is one, else the last changed first. */
+export const defaultListSort = (lists: any[]): ListSort => (lists.some(placed) ? 'custom' : 'updated');
 
 /** The lists in that order: the latest or the longest first, names as the reader's language files them. */
 export function sortLists(lists: any[], sort: ListSort, language?: string): any[] {
@@ -156,7 +161,12 @@ export function sortLists(lists: any[], sort: ListSort, language?: string): any[
     updated: (a, b) => time(b.updated_at) - time(a.updated_at),
     created: (a, b) => time(b.created_at) - time(a.created_at),
     name: names,
-    count: (a, b) => (b.entries || []).length - (a.entries || []).length
+    count: (a, b) => (b.entries || []).length - (a.entries || []).length,
+    custom: (a, b) => {
+      if (placed(a) && placed(b)) return a.position - b.position;
+      if (placed(a) || placed(b)) return placed(a) ? 1 : -1;
+      return time(b.created_at) - time(a.created_at);
+    }
   };
   return [...lists].sort((a, b) => orders[sort](a, b) || names(a, b));
 }
