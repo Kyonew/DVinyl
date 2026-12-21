@@ -154,7 +154,7 @@
         // is, its condition, its notes), the edition it belongs to next. These are the
         // fields that describe the copy rather than the release; location has a row of
         // its own at the top of that section.
-        const copyFieldNames = ['quantity', 'sleeve_condition', 'variant_color', 'user_rating', 'rating', 'purchase_price'];
+        const copyFieldNames = ['quantity', 'condition', 'variant_color', 'user_rating', 'rating', 'purchase_price'];
         const shownFields = detailFields.filter(f => !isEmptyValue(item[f.name]) || f.type === 'boolean');
         const copyFields = shownFields.filter(f => copyFieldNames.includes(f.name));
         const editionFields = shownFields.filter(f => !copyFieldNames.includes(f.name) && f.name !== 'location');
@@ -330,12 +330,8 @@
                         </span>
                     <% } %>
 
-                    <% if (item.sleeve_condition) { %>
-                        <span class="px-3 py-1 bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 rounded-full text-xs flex items-center gap-2 transition-colors" title="<%= t('detail.sleeve_condition') %>">
-                            <i class="fa-solid fa-folder-open"></i>
-                            <%= item.sleeve_condition === 'Generic' ? t('confirm_vinyl.sleeve_condition_generic') : item.sleeve_condition %>
-                        </span>
-                    <% } %>
+                    <%# The condition of the copy, part by part (core/copyCondition.ts). %>
+                    <%- include('partials/condition-badges', { rows: conditionOf(plugin, item) }) %>
 
                     <span class="px-3 py-1 bg-black/5 dark:bg-white/10 border border-transparent rounded-full text-xs opacity-80 transition-colors">
                         <%= t('confirm_vinyl.field_quantity') %> : <%= item.quantity || 1 %>
@@ -667,7 +663,7 @@
                 <div class="max-md:order-4 card-theme rounded-xl max-md:rounded-2xl p-6 max-md:p-4 shadow-sm transition-colors">
                     <div class="flex justify-between items-center mb-2">
                         <span class="text-xs opacity-50 uppercase font-bold"><%= t('detail.estimation_title') %></span>
-                        <button id="btnEstimate" onclick="fetchEstimation('<%= estimateId %>', '<%= item.quantity || 1 %>', '<%= item.sleeve_condition || '' %>')" class="text-xs bg-black/5 dark:bg-white/5 hover:bg-primary-theme hover:text-white px-2 py-1 rounded transition-colors flex items-center gap-1 border border-transparent">
+                        <button id="btnEstimate" onclick="fetchEstimation('<%= estimateId %>', '<%= item.quantity || 1 %>', '<%= ((item.condition || []).find(c => c && c.part === 'media') || {}).grade || '' %>')" class="text-xs bg-black/5 dark:bg-white/5 hover:bg-primary-theme hover:text-white px-2 py-1 rounded transition-colors flex items-center gap-1 border border-transparent">
                             <i class="fa-solid fa-calculator"></i> <%= t('detail.calculate_btn') %>
                         </button>
                     </div>

@@ -1,3 +1,4 @@
+import { discogsGrade } from './discogsFields';
 import { PluginDefinition } from '../../core/types';
 import { sourceFromProvider, imageSourceFrom } from '../../core/sources';
 import { DiscogsProvider } from './discogs';
@@ -66,6 +67,12 @@ export const musicPlugin: PluginDefinition = {
   routePrefix: '/album',
   collectionType: 'music',
   creatorField: 'artist',
+  // The record trade grades the disc and its sleeve apart (core/copyCondition.ts).
+  conditionScale: 'grades',
+  conditionParts: [
+    { id: 'media', label: 'condition.part_media', csvAliases: ['Media Condition', 'Collection Media Condition'] },
+    { id: 'sleeve', label: 'condition.part_sleeve', csvAliases: ['confirm_vinyl.sleeve_condition_label', 'sleeve_condition', 'Collection Sleeve Condition'] }
+  ],
   extraSearchFields: ['tracklist.title', 'tracklist.artist', 'tracklist.tags', 'runouts.inscription', 'runouts.matrix', 'runouts.stamper', 'runouts.notes', 'pressing_plant', 'mastering_studio', 'mastering_engineer', 'cutting_method', 'pressing_notes', 'catalog_number'],
   supportsBarcodeSearch: false,
   aspectRatioClass: 'aspect-square',
@@ -178,7 +185,9 @@ export const musicPlugin: PluginDefinition = {
     cutting_method: { type: 'texts', default: [] },
     // What is known about how this pressing was made, apart from the owner's own notes.
     pressing_notes: { type: 'text', default: '' },
-    sleeve_condition: { type: 'text', default: '' },
+    // Before the condition of the copy (core/copyCondition.ts): read once by migrateItems,
+    // which moves it into the sleeve part.
+    sleeve_condition: { type: 'text', systemOnly: true },
     // Out of 5. No default: an album nobody rated has no rating, rather than a 0.
     user_rating: { type: 'number', min: 0, max: 5 },
     discogs_id: { type: 'number' },
@@ -396,25 +405,6 @@ export const musicPlugin: PluginDefinition = {
       placeholder: 'placeholders.location'
     },
     {
-      name: 'sleeve_condition',
-      label: 'confirm_vinyl.sleeve_condition_label',
-      type: 'select',
-      options: [
-        { value: '', label: 'confirm_vinyl.sleeve_condition_placeholder' },
-        { value: 'M', label: 'Mint (M)' },
-        { value: 'NM', label: 'Near Mint (NM)' },
-        { value: 'VG+', label: 'Very Good Plus (VG+)' },
-        { value: 'VG', label: 'Very Good (VG)' },
-        { value: 'G+', label: 'Good Plus (G+)' },
-        { value: 'G', label: 'Good (G)' },
-        { value: 'F', label: 'Fair (F)' },
-        { value: 'P', label: 'Poor (P)' },
-        { value: 'Generic', label: 'confirm_vinyl.sleeve_condition_generic' }
-      ],
-      showIn: ['edit', 'confirm', 'manual'],
-      group: 'metadata'
-    },
-    {
       name: 'user_rating',
       label: 'confirm_vinyl.field_rating',
       type: 'number',
@@ -523,7 +513,6 @@ export const musicPlugin: PluginDefinition = {
       year: obj.year || '',
       format_type: obj.format_type || '',
       variant_color: obj.variant_color || '',
-      sleeve_condition: obj.sleeve_condition || '',
       location: obj.location || '',
       genre: obj.genre || '',
       quantity: obj.quantity || 1,
@@ -605,7 +594,6 @@ export const musicPlugin: PluginDefinition = {
       media_type: 'vinyl',
       user_image: '',
       location: '',
-      sleeve_condition: '',
       is_bootleg: false
     };
   },
@@ -714,7 +702,7 @@ export const musicPlugin: PluginDefinition = {
   // (core/keptFields.ts) is left exactly as they wrote it.
   async migrateItems(): Promise<number> {
     const items = await db.items.find(eq('kind', 'Music'), {
-      fields: ['media_type', 'format_type', 'variant_color', 'disc_size', 'speed', 'release_type', 'disc_count', 'label', 'artist', 'discogs_id', 'kept_fields']
+      fields: ['media_type', 'format_type', 'variant_color', 'disc_size', 'speed', 'release_type', 'disc_count', 'label', 'artist', 'discogs_id', 'kept_fields', 'sleeve_condition', 'condition']
     });
     const changes: { id: any; patch: any }[] = [];
     for (const item of items as any[]) {
@@ -743,7 +731,21 @@ export const musicPlugin: PluginDefinition = {
         delete set.format_type;
       }
       for (const field of handWritten) delete set[field as string];
-      if (Object.keys(set).length > 0) changes.push({ id: item._id, patch: { set } });
+      // The sleeve condition of before is the sleeve part of the copy's condition now
+      // (core/copyCondition.ts). A grade the scale does not know stays where it was.
+      const unset: string[] = [];
+      if (typeof item.sleeve_condition === 'string' && item.sleeve_condition.trim()) {
+        const grade = discogsGrade(item.sleeve_condition);
+        if (grade) {
+          const parts = Array.isArray(item.condition) ? item.condition.filter((c: any) => c && c.part !== 'sleeve') : [];
+          const hasSleeve = Array.isArray(item.condition) && item.condition.some((c: any) => c && c.part === 'sleeve');
+          if (!hasSleeve) set.condition = [...parts, { part: 'sleeve', grade }];
+          unset.push('sleeve_condition');
+        }
+      } else if (item.sleeve_condition !== undefined) {
+        unset.push('sleeve_condition');
+      }
+      if (Object.keys(set).length > 0 || unset.length > 0) changes.push({ id: item._id, patch: unset.length ? { set, unset } : { set } });
     }
     if (changes.length > 0) await db.items.updateEach(changes);
     return changes.length;

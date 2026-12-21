@@ -37,6 +37,8 @@ import { offeredSourceValues, trackOwnerEdits } from '../keptFields';
 import { memberWishesFor } from '../memberWishes';
 import { ownedCopiesFor } from '../ownedCopies';
 import { parseRows, rowColumns } from '../rowsField';
+import { cleanCondition, conditionPartsFor, conditionScale, kindOf, partsForKind } from '../copyCondition';
+import { copyInSameState } from '../sameStateCopy';
 import { EXTRA_FORMATS_FIELD, parseExtraFormats } from '../extraFormats';
 import { contentsOf, itemHref } from '../insideItems';
 import { copyItemImagesSoon } from '../imageDownload';
@@ -742,6 +744,13 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           // carry the field posts nothing, which leaves the stored rows alone.
           const posted = req.body[`${field.name}_json`];
           value = posted === undefined ? undefined : parseRows(posted, rowColumns(field));
+        } else if (field.type === 'condition') {
+          // Reduced to the parts this collection rates the type by, for the kind of item
+          // the form says it is, and to the grades of the type's scale. A form that does not
+          // carry it posts nothing, which leaves the stored condition alone.
+          const posted = req.body[`${field.name}_json`];
+          const parts = partsForKind(conditionPartsFor(res.locals.settings, plugin), kindOf(plugin, req.body));
+          value = posted === undefined || parts.length === 0 ? undefined : cleanCondition(posted, parts, conditionScale(plugin));
         } else if (field.type === 'number') {
           value = value ? Number(value) : undefined;
         } else if (field.type === 'date') {
@@ -886,6 +895,9 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         existingItem = isWishlist
           ? await findWishlistDuplicate(plugin, activeCollectionId, req.body)
           : await plugin.findDuplicate(activeCollectionId, req.body);
+        // Two copies in different conditions are two things on the shelf: one more of the
+        // same only when it is in the same state, an add rated nothing on one rated nothing.
+        if (existingItem && !isWishlist) existingItem = await copyInSameState(plugin, existingItem, updateData.condition);
       }
 
       let savedItemId: any = existingItem?._id;

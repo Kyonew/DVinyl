@@ -18,7 +18,7 @@ export const DETAIL_PLACEMENTS: readonly DetailPlacement[] = ['shown', 'more', '
  * Drawn by a block of their own on the item page (the quantity and the condition also as
  * badges under the title), so a place chosen for them would not hold everywhere.
  */
-const RENDERED_ELSEWHERE = new Set(['comments', 'genres', 'styles', 'location', 'quantity', 'sleeve_condition']);
+const RENDERED_ELSEWHERE = new Set(['comments', 'genres', 'styles', 'location', 'quantity', 'condition']);
 
 /** The fields the item page lays out in its grid, in the type's order: what a choice can move. */
 export function detailCandidates(plugin: PluginDefinition): FieldDefinition[] {

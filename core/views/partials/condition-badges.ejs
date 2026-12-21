@@ -1,0 +1,28 @@
+<%# The condition of the copy on its page, one badge per part rated or missing
+    (core/copyCondition.ts), coloured by how good it is: green, amber, red, and a struck
+    out badge for a missing part. Params: rows (conditionOf()). %>
+<%
+    const conditionLabel = l => (isTranslationKey(l) ? t(l) : l);
+    const conditionTone = r => r.missing
+        ? 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400'
+        : r.level >= 4 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400'
+        : r.level === 3 ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400'
+        : 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400';
+    const conditionGrade = r => r.missing ? t('condition.missing')
+        : r.grade === 'Generic' ? t('condition.grade_generic')
+        : /^[1-5]$/.test(r.grade) ? r.grade + '/5' : r.grade;
+%>
+<% rows.forEach(r => { %>
+    <%# A missing part is its name struck out, which needs no word to agree with it. %>
+    <span class="px-3 py-1 border rounded-full text-xs flex items-center gap-1.5 transition-colors <%= conditionTone(r) %>"
+        title="<%= t('condition.field_label') %><%= r.missing ? ' : ' + t('condition.missing') : '' %>">
+        <i class="fa-solid <%= r.missing ? 'fa-xmark' : 'fa-shield-halved' %>" aria-hidden="true"></i>
+        <% if (r.missing) { %>
+            <span class="line-through"><%= conditionLabel(r.part.label) %></span>
+            <span class="sr-only"><%= t('condition.missing') %></span>
+        <% } else { %>
+            <span><%= conditionLabel(r.part.label) %></span>
+            <span class="font-bold"><%= conditionGrade(r) %></span>
+        <% } %>
+    </span>
+<% }) %>

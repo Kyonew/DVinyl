@@ -1758,7 +1758,13 @@
     "lookalike_plan": "Liczba pozycji z wartością w tym polu: __ALL__. Wartości do przeniesienia do „__NATIVE__”: __MOVE__. Identyczne wartości, z których zostanie usunięty tylko duplikat: __SAME__. Pozycje z inną wartością w polu docelowym, które pozostaną bez zmian: __LEFT__. Kontynuować?",
     "lookalike_done": "Przeniesiono wartości: __MOVED__. To pole zostało usunięte, a wszystkie dane są w polu wbudowanym.",
     "lookalike_done_left": "Przeniesiono wartości: __MOVED__. Pozycje z inną wartością: __LEFT__. Dla nich to pole zostaje zachowane.",
-    "field_delete_confirm": "Liczba pozycji z wartością w tym polu: __COUNT__. Po zapisaniu pole nie będzie już na nich widoczne. Usunąć je?"
+    "field_delete_confirm": "Liczba pozycji z wartością w tym polu: __COUNT__. Po zapisaniu pole nie będzie już na nich widoczne. Usunąć je?",
+    "cz_condition_title": "Stan egzemplarza",
+    "cz_condition_hint": "Części, według których oceniany jest każdy egzemplarz, w formularzach, na stronie szczegółów i na kartach. Zmień ich nazwy, usuń je lub dodaj własne; bez żadnej ten typ nie pokazuje stanu.",
+    "cz_condition_add": "Dodaj część",
+    "cz_condition_restore": "Przywróć części typu",
+    "cz_condition_part": "Nazwa części",
+    "cz_condition_all_kinds": "Wszystkie rodzaje"
   },
   "add_lego": {
     "title": "Dodaj zestaw LEGO",
@@ -2955,5 +2961,31 @@
     "switch_label": "Pokaż pudełko 3D lub zdjęcia",
     "view_3d": "3D",
     "view_photo": "Zdjęcia"
+  },
+  "condition": {
+    "field_label": "Stan egzemplarza",
+    "missing": "Brak",
+    "grade_generic": "Zastępcza",
+    "part_media": "Płyta",
+    "part_sleeve": "Okładka",
+    "part_game": "Gra",
+    "part_box": "Pudełko",
+    "part_manual": "Instrukcja",
+    "part_console": "Konsola",
+    "part_cables": "Kable",
+    "part_controllers": "Kontrolery",
+    "part_accessories": "Akcesoria",
+    "part_item": "Akcesorium",
+    "part_packaging": "Oryginalny karton",
+    "part_components": "Elementy",
+    "part_rules": "Zasady",
+    "part_book": "Książka",
+    "part_jacket": "Obwoluta",
+    "part_disc": "Płyta",
+    "part_case": "Etui",
+    "part_slipcover": "Slipcover",
+    "part_pieces": "Elementy",
+    "part_instructions": "Instrukcja",
+    "csv_column": "Stan: {{part}}"
   }
 }

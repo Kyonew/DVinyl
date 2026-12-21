@@ -226,6 +226,14 @@ export interface PluginDefinition {
   // and the source pair pointing at it, a book's ISBN). Optional.
   copyDropFields?: string[];
 
+  // The parts the condition of a copy is told by, by default (core/copyCondition.ts): a
+  // record's disc and sleeve, a game's box and manual. A collection may change them. The
+  // scale they are rated on, and the field telling which parts apply (a console has no
+  // manual), when they depend on the kind of item.
+  conditionParts?: import('./copyCondition').ConditionPart[];
+  conditionScale?: import('./copyCondition').ConditionScale;
+  conditionKindField?: string;
+
   // Shortcuts offered for the navbar (personalisation); ids are stored in settings.navbarShortcuts
   navbarShortcuts?: NavbarShortcut[];
 
@@ -336,11 +344,16 @@ export interface PluginDefinition {
 export interface FieldDefinition {
   name: string;
   label: string;
-  type: 'text' | 'number' | 'select' | 'radio-cards' | 'boolean' | 'rating' | 'hidden' | 'tags' | 'textarea' | 'date' | 'rows' | 'custom';
+  type: 'text' | 'number' | 'select' | 'radio-cards' | 'boolean' | 'rating' | 'hidden' | 'tags' | 'textarea' | 'date' | 'rows' | 'condition' | 'custom';
   required?: boolean;
   options?: { value: string; label: string; icon?: string }[];
   // A `rows` field's columns (core/rowsField.ts). A custom field gives them as options.
   columns?: { name: string; label: string }[];
+  // A `condition` field's parts, scale and kind field as the collection has them, set by
+  // the per-collection decoration (core/pluginCustomization.ts, core/copyCondition.ts).
+  conditionParts?: import('./copyCondition').ConditionPart[];
+  conditionScale?: import('./copyCondition').ConditionScale;
+  conditionKindField?: string;
   default?: any;
   showIn: ('edit' | 'add' | 'confirm' | 'detail' | 'manual')[];
   group?: 'main' | 'metadata' | 'status' | 'hidden';

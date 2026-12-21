@@ -1,3 +1,4 @@
+import { conditionOf } from './copyCondition';
 import { PluginDefinition, FieldDefinition } from './types';
 import { dateLocaleFor } from '../config/constants';
 
@@ -18,7 +19,7 @@ export const MAX_CARD_LINES = 3;
 
 /** Field types that still mean something squeezed under a cover. */
 const DISPLAYABLE_TYPES = new Set([
-  'text', 'number', 'select', 'rating', 'tags', 'date', 'boolean', 'radio-cards'
+  'text', 'number', 'select', 'rating', 'tags', 'date', 'boolean', 'radio-cards', 'condition'
 ]);
 
 export interface CardLine {
@@ -110,9 +111,14 @@ function stringifyValue(field: FieldDefinition | undefined, raw: any, lang?: str
 // of format_type); anything else falls back to the generic reading.
 function readField(plugin: PluginDefinition, field: FieldDefinition | undefined, name: string, item: any, lang?: string): StringifiedValue {
   const override = plugin.cardFieldValue?.(name, item);
-  return override !== undefined && override !== null
-    ? { value: override, translate: false }
-    : stringifyValue(field, item[name] ?? item.extra?.[name], lang);
+  if (override !== undefined && override !== null) return { value: override, translate: false };
+  // The condition of the copy, its grades in the order of its parts ("VG+ / NM", "4 / 2 / ✕"):
+  // the field's label already says what they are, and a card has no room for each part's name.
+  if (field?.type === 'condition') {
+    const grades = conditionOf(plugin, item).map(r => (r.missing ? '✕' : r.grade === 'Generic' ? 'Gen' : r.grade));
+    return { value: grades.join(' / '), translate: false };
+  }
+  return stringifyValue(field, item[name] ?? item.extra?.[name], lang);
 }
 
 /**
@@ -161,6 +167,8 @@ export function getCornerBadge(
   const name = (plugin as any)?.cornerField;
   if (!plugin || !item || !name) return '';
   if (options.isShareView && SHARE_HIDDEN_FIELDS.has(name)) return '';
+  const cornerField = (plugin.formFields || []).find(f => f.name === name);
+  if (cornerField?.type === 'condition') return readField(plugin, cornerField, name, item, options.lang).value;
 
   const raw = item[name] ?? item.extra?.[name];
   if (raw === undefined || raw === null || raw === '') return '';

@@ -144,6 +144,20 @@ export const gamesPlugin: PluginDefinition = {
   routePrefix: '/game',
   collectionType: 'games',
   creatorField: 'developer',
+  // What a retro collector looks for to complete a copy, by kind of item
+  // (core/copyCondition.ts): a loose cartridge, then its box, then its manual.
+  conditionKindField: 'item_kind',
+  conditionParts: [
+    { id: 'game', label: 'condition.part_game', kinds: ['game'] },
+    { id: 'box', label: 'condition.part_box', kinds: ['game'] },
+    { id: 'manual', label: 'condition.part_manual', kinds: ['game'] },
+    { id: 'console', label: 'condition.part_console', kinds: ['console'] },
+    { id: 'cables', label: 'condition.part_cables', kinds: ['console'] },
+    { id: 'controllers', label: 'condition.part_controllers', kinds: ['console'] },
+    { id: 'accessories', label: 'condition.part_accessories', kinds: ['console'] },
+    { id: 'item', label: 'condition.part_item', kinds: ['accessory'] },
+    { id: 'packaging', label: 'condition.part_packaging' }
+  ],
   extraSearchFields: ['platform', 'publisher', 'manufacturer', 'serial_number'],
   supportsBarcodeSearch: true,
   barcodeNoiseTerms: ['Nintendo', 'PlayStation', 'Xbox', 'PS2', 'PS3', 'PS4', 'PS5', 'Switch', 'Wii U', 'Wii', 'Series X', 'Series S', 'One'],

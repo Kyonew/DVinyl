@@ -18,6 +18,7 @@ import { and, filled } from '../core/db/filter';
 import { SUPPORTED_LANGUAGES } from '../config/constants';
 import { placeholderUrl } from '../core/placeholderImage';
 import { defaultPlacement, detailCandidates, placementOf, sanitizeDetailPlacement } from '../core/detailPlacement';
+import { conditionPartsFor, partsFromSubmission, sanitizeConditionParts } from '../core/copyCondition';
 import { cardFieldCandidates, isTranslationKey, getCardLines, MAX_CARD_LINES, CORNER_POSITIONS, DEFAULT_CORNER_POSITION, defaultTableColumnNames, sanitizeTableColumns, tableColumnNames } from '../core/cardFields';
 import { filterCandidates, filterOverrides, activeFilters, sanitizeFilterSelection } from '../core/filterFields';
 import { registerPluginDirAtRuntime, unregisterPluginAtRuntime } from '../core/pluginRuntime';
@@ -98,6 +99,21 @@ router.get('/', async (req: any, res: any) => {
       lookalikes: Object.fromEntries((lookalikes[p.id] || []).map(l => [l.name, req.t(l.nativeLabel)])),
       // ...and the key of that field, which "keep both" records.
       lookalikeNames: Object.fromEntries((lookalikes[p.id] || []).map(l => [l.name, l.nativeName])),
+      // The parts a copy's condition is told by, as this collection has them, the type's
+      // own to go back to, and the kinds of item a part may belong to (core/copyCondition.ts).
+      conditionParts: (() => {
+        const bare = registry.get(p.id);
+        return bare ? conditionPartsFor(settings, bare).map(part => ({ ...part, shown: isTranslationKey(part.label) ? req.t(part.label) : part.label })) : [];
+      })(),
+      conditionDefaults: (() => {
+        const bare = registry.get(p.id);
+        return bare ? sanitizeConditionParts(bare.conditionParts || []).map(part => ({ ...part, shown: req.t(part.label, { defaultValue: part.label }) })) : [];
+      })(),
+      conditionKinds: (() => {
+        const bare = registry.get(p.id);
+        const kindField = bare?.conditionKindField && (bare.formFields || []).find(f => f.name === bare.conditionKindField);
+        return kindField ? (kindField.options || []).filter(o => o.value).map(o => ({ value: o.value, label: req.t(o.label, { defaultValue: o.label }) })) : [];
+      })(),
       cardFieldChoices: cardFieldCandidates(p).map(f => ({
         name: f.name,
         label: req.t(f.label, { defaultValue: f.label })
@@ -231,6 +247,16 @@ router.post('/customize/:pluginId', async (req: any, res: any) => {
       if (Object.keys(filters).length > 0) cosmetics.filters = filters;
     }
 
+    // The parts of a copy's condition. Kept as they were when the submission does not
+    // carry them (a reset), and stored only when they differ from the type's own.
+    const existingCosmetics = res.locals.settings?.pluginCustomization?.[plugin.id] || {};
+    if (req.body.conditionParts !== undefined) {
+      const parts = partsFromSubmission(req.body.conditionParts, plugin);
+      if (parts) cosmetics.conditionParts = parts;
+    } else if (Array.isArray(existingCosmetics.conditionParts)) {
+      cosmetics.conditionParts = existingCosmetics.conditionParts;
+    }
+
     // User-defined fields. Only validated and written when the submission carries the
     // key, so a caller that only changes the icon never touches the declared fields.
     let extraUpdate: { set?: any; unset?: string } | null = null;
@@ -247,7 +273,7 @@ router.post('/customize/:pluginId', async (req: any, res: any) => {
     const cosmeticsPath = `pluginCustomization.${plugin.id}`;
     const set: Record<string, any> = {};
     const unset: string[] = [];
-    if (cosmetics.icon || cosmetics.formatColors || cosmetics.cardFields || cosmetics.sortFormats || cosmetics.cornerField || cosmetics.filters || cosmetics.tableColumns || cosmetics.detailFields) set[cosmeticsPath] = cosmetics;
+    if (cosmetics.icon || cosmetics.formatColors || cosmetics.cardFields || cosmetics.sortFormats || cosmetics.cornerField || cosmetics.filters || cosmetics.tableColumns || cosmetics.detailFields || cosmetics.conditionParts) set[cosmeticsPath] = cosmetics;
     else unset.push(cosmeticsPath);
     if (extraUpdate?.set) Object.assign(set, extraUpdate.set);
     if (extraUpdate?.unset) unset.push(extraUpdate.unset);

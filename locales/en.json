@@ -1750,7 +1750,13 @@
     "lookalike_plan": "__ALL__ items hold a value here. __MOVE__ will move into \"__NATIVE__\", __SAME__ already say the same there and only lose the duplicate, __LEFT__ hold something else there and are left untouched. Go on?",
     "lookalike_done": "__MOVED__ values moved. This field is gone, everything is in the built-in one.",
     "lookalike_done_left": "__MOVED__ values moved. __LEFT__ items still hold a different value: this field stays for them.",
-    "field_delete_confirm": "__COUNT__ items hold a value in this field. Once saved, it no longer shows on them. Remove it?"
+    "field_delete_confirm": "__COUNT__ items hold a value in this field. Once saved, it no longer shows on them. Remove it?",
+    "cz_condition_title": "Condition of a copy",
+    "cz_condition_hint": "The parts each copy is rated by, in the forms, on the item page and on the cards. Rename, remove or add your own; with none, this type shows no condition.",
+    "cz_condition_add": "Add a part",
+    "cz_condition_restore": "Restore the type's parts",
+    "cz_condition_part": "Part name",
+    "cz_condition_all_kinds": "Every kind"
   },
   "add_lego": {
     "title": "Add a LEGO set",
@@ -2925,5 +2931,31 @@
     "switch_label": "Show the 3D box or the photos",
     "view_3d": "3D",
     "view_photo": "Photos"
+  },
+  "condition": {
+    "field_label": "Condition of the copy",
+    "missing": "Missing",
+    "grade_generic": "Generic",
+    "part_media": "Disc",
+    "part_sleeve": "Sleeve",
+    "part_game": "Game",
+    "part_box": "Box",
+    "part_manual": "Manual",
+    "part_console": "Console",
+    "part_cables": "Cables",
+    "part_controllers": "Controllers",
+    "part_accessories": "Accessories",
+    "part_item": "Accessory",
+    "part_packaging": "Original carton",
+    "part_components": "Components",
+    "part_rules": "Rules",
+    "part_book": "Book",
+    "part_jacket": "Dust jacket",
+    "part_disc": "Disc",
+    "part_case": "Case",
+    "part_slipcover": "Slipcover",
+    "part_pieces": "Pieces",
+    "part_instructions": "Instructions",
+    "csv_column": "Condition: {{part}}"
   }
 }

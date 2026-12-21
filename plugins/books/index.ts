@@ -67,6 +67,11 @@ export const booksPlugin: PluginDefinition = {
   routePrefix: '/book',
   collectionType: 'books',
   creatorField: 'author',
+  // The parts of a copy, rated apart (core/copyCondition.ts).
+  conditionParts: [
+    { id: 'book', label: 'condition.part_book' },
+    { id: 'jacket', label: 'condition.part_jacket' }
+  ],
   extraSearchFields: ['isbn', 'publisher', 'series', 'contents.title', 'contents.author'],
   sortOptions: [{ key: 'series', label: 'confirm_book.field_series', fields: ['series', 'volume'] }],
   supportsBarcodeSearch: false,

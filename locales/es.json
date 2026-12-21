@@ -1802,7 +1802,13 @@
     "lookalike_plan": "__ALL__ objetos tienen un valor aquí. __MOVE__ pasarán a «__NATIVE__», __SAME__ ya dicen lo mismo allí y solo pierden el duplicado, __LEFT__ tienen otra cosa allí y no se tocan. ¿Continuar?",
     "lookalike_done": "__MOVED__ valores movidos. Este campo se ha eliminado, todo está en el integrado.",
     "lookalike_done_left": "__MOVED__ valores movidos. __LEFT__ objetos aún tienen un valor distinto: este campo se queda para ellos.",
-    "field_delete_confirm": "__COUNT__ objetos tienen un valor en este campo. Al guardar, dejará de mostrarse en ellos. ¿Quitarlo?"
+    "field_delete_confirm": "__COUNT__ objetos tienen un valor en este campo. Al guardar, dejará de mostrarse en ellos. ¿Quitarlo?",
+    "cz_condition_title": "Estado de un ejemplar",
+    "cz_condition_hint": "Las piezas con las que se valora cada ejemplar, en los formularios, en la ficha y en las tarjetas. Renómbralas, quítalas o añade las tuyas; sin ninguna, este tipo no muestra estado.",
+    "cz_condition_add": "Añadir una pieza",
+    "cz_condition_restore": "Restaurar las piezas del tipo",
+    "cz_condition_part": "Nombre de la pieza",
+    "cz_condition_all_kinds": "Todos los tipos de objeto"
   },
   "add_lego": {
     "title": "Añadir un set LEGO",
@@ -2925,5 +2931,31 @@
     "switch_label": "Mostrar la caja 3D o las fotos",
     "view_3d": "3D",
     "view_photo": "Fotos"
+  },
+  "condition": {
+    "field_label": "Estado del ejemplar",
+    "missing": "Falta",
+    "grade_generic": "Genérica",
+    "part_media": "Disco",
+    "part_sleeve": "Funda",
+    "part_game": "Juego",
+    "part_box": "Caja",
+    "part_manual": "Manual",
+    "part_console": "Consola",
+    "part_cables": "Cables",
+    "part_controllers": "Mandos",
+    "part_accessories": "Accesorios",
+    "part_item": "Accesorio",
+    "part_packaging": "Caja de cartón original",
+    "part_components": "Componentes",
+    "part_rules": "Reglas",
+    "part_book": "Libro",
+    "part_jacket": "Sobrecubierta",
+    "part_disc": "Disco",
+    "part_case": "Caja",
+    "part_slipcover": "Funda exterior",
+    "part_pieces": "Piezas",
+    "part_instructions": "Instrucciones",
+    "csv_column": "Estado: {{part}}"
   }
 }

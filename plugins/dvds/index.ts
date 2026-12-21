@@ -54,6 +54,12 @@ export const dvdPlugin: PluginDefinition = {
   routePrefix: '/dvd',
   collectionType: 'dvd',
   creatorField: 'director',
+  // The parts of a copy, rated apart (core/copyCondition.ts).
+  conditionParts: [
+    { id: 'disc', label: 'condition.part_disc' },
+    { id: 'case', label: 'condition.part_case' },
+    { id: 'slipcover', label: 'condition.part_slipcover' }
+  ],
   // A film is also looked for by its original title and by who is in it.
   extraSearchFields: ['studio', 'original_title', 'cast'],
   supportsBarcodeSearch: true,

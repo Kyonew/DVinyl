@@ -2,6 +2,7 @@ import { registry } from './registry';
 import { PluginDefinition } from './types';
 import { getExtraFields, toFieldDefinitions } from './pluginExtraFields';
 import { withFieldDefaults } from './fieldDefaults';
+import { CONDITION_FIELD, conditionPartsFor, conditionScale } from './copyCondition';
 
 /**
  * Per-collection overrides for plugins (native and custom alike):
@@ -24,6 +25,9 @@ export interface PluginCosmetics {
   // Formats listed alphabetically rather than in the order the plugin declares them.
   // Off by default: a native plugin's order carries meaning that sorting would lose.
   sortFormats?: boolean;
+  // The parts a copy's condition is told by, for this collection (core/copyCondition.ts).
+  // Absent, the type's own; an empty list is a deliberate "no condition".
+  conditionParts?: { id: string; label: string; kinds?: string[] }[];
   // Field shown in a free corner of a cover. Empty by default: the corner stays clean
   // unless a collection asks for something there.
   cornerField?: string;
@@ -52,9 +56,20 @@ export function decoratePlugin(
   const cosmetics = map?.[plugin.id];
   const extraDefs = settings ? getExtraFields(settings, plugin.id) : [];
   const hasCosmetics = !!cosmetics && (!!cosmetics.icon || !!cosmetics.formatColors || !!cosmetics.cardFields || !!cosmetics.sortFormats || !!cosmetics.cornerField || !!cosmetics.tableColumns || !!cosmetics.detailFields);
-  if (!hasCosmetics && extraDefs.length === 0) return plugin;
+  const hasCondition = (plugin.formFields || []).some(f => f.name === CONDITION_FIELD);
+  if (!hasCosmetics && extraDefs.length === 0 && !hasCondition) return plugin;
 
   const clone: any = { ...plugin };
+  if (hasCondition) {
+    // The condition field carries the parts this collection rates its copies by, or goes
+    // when it has none: a type nobody gave a part to shows no condition anywhere.
+    const parts = conditionPartsFor(settings, plugin);
+    clone.formFields = parts.length === 0
+      ? (plugin.formFields || []).filter(f => f.name !== CONDITION_FIELD)
+      : (plugin.formFields || []).map(f => (f.name === CONDITION_FIELD
+        ? { ...f, conditionParts: parts, conditionScale: conditionScale(plugin), conditionKindField: plugin.conditionKindField }
+        : f));
+  }
   // Read straight off the decorated plugin by getCornerBadge(), the way cardFields is.
   if (cosmetics?.cornerField) {
     clone.cornerField = cosmetics.cornerField;

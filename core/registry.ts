@@ -5,6 +5,7 @@ import { imagesForItem } from './itemImages';
 import { pluginSources, isSourceConfigured, isSearchable, requiredEnvKeysFor } from './sources';
 import { INHERIT_PRESET } from './theme';
 import { addExtraFormatsField } from './extraFormats';
+import { addConditionField } from './copyCondition';
 import { rememberCreatorField, forgetCreatorField } from './sortCreators';
 import { rememberImageFields, forgetImageFields } from './itemImageStorage';
 
@@ -100,6 +101,7 @@ class PluginRegistry {
   register(plugin: PluginDefinition): void {
     addCoreCopyFields(plugin);
     addExtraFormatsField(plugin);
+    addConditionField(plugin);
     flattenExtraValues(plugin);
     resolvePlaceholderCover(plugin);
     this.plugins.set(plugin.id, plugin);

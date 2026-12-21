@@ -2,6 +2,8 @@ import { PluginDefinition, FieldDefinition } from './types';
 import type { StoredField } from './db/storedFields';
 import { getExtraFields, toFieldDefinitions } from './pluginExtraFields';
 import { CsvRow } from './csvImport';
+import { isTranslationKey } from './cardFields';
+import { CONDITION_FIELD, conditionMap, conditionPartsFor, conditionScale, gradeFromCell, gradeOptions } from './copyCondition';
 
 /**
  * User-driven CSV mapping: what the generic importer needs to turn an arbitrary export
@@ -26,6 +28,10 @@ export interface ImportTargetField {
   required?: boolean;
   /** For select-like fields: the accepted values, matched against the CSV cell. */
   options?: { value: string; label: string }[];
+  /** Other column names the field is recognized by, besides its name and label. */
+  aliases?: string[];
+  /** One part of the copy's condition (core/copyCondition.ts): all of them share a path. */
+  conditionPart?: string;
   /** Grouping in the mapping screen. */
   group: 'base' | 'plugin' | 'extra';
 }
@@ -131,6 +137,23 @@ export function importableFields(plugin: PluginDefinition, settings: any, t?: Tr
 
   for (const field of [...(plugin.formFields || []), ...extraDefs]) {
     if (UNMAPPABLE_TYPES.has(field.type)) continue;
+    if (field.type === 'condition') {
+      // One column per part this collection rates the type by, each a grade.
+      for (const part of conditionPartsFor(settings, plugin)) {
+        const partLabel = isTranslationKey(part.label) ? label(part.label) : part.label;
+        const aliases = (plugin.conditionParts || []).find(p => p.id === part.id)?.csvAliases || [];
+        push({
+          name: `${CONDITION_FIELD}:${part.id}`,
+          label: t ? t('condition.csv_column', { part: partLabel, interpolation: { escapeValue: false } }) : `${CONDITION_FIELD} ${partLabel}`,
+          type: 'condition',
+          conditionPart: part.id,
+          options: gradeOptions(conditionScale(plugin), t),
+          aliases: aliases.map(a => (isTranslationKey(a) ? label(a) : a)),
+          group: 'plugin'
+        });
+      }
+      continue;
+    }
     // `manual-only` fields (a "did I lend it" checkbox) belong in an import too; only
     // the ones the API alone can fill are meaningless here.
     if (field.showCondition === 'api-only') continue;
@@ -185,7 +208,7 @@ function normalizeKey(value: string): string {
  * translated by the caller (they are i18n keys here), which is what makes a French
  * export line up with a French interface.
  */
-export function suggestMapping(columns: string[], fields: { name: string; label: string }[]): ImportMapping {
+export function suggestMapping(columns: string[], fields: { name: string; label: string; aliases?: string[] }[]): ImportMapping {
   const byKey = new Map<string, string>();
   for (const column of columns) {
     const key = normalizeKey(column);
@@ -197,7 +220,7 @@ export function suggestMapping(columns: string[], fields: { name: string; label:
   const used = new Set<string>();
 
   for (const field of fields) {
-    for (const candidate of [field.name, field.label]) {
+    for (const candidate of [field.name, field.label, ...(field.aliases || [])]) {
       const column = byKey.get(normalizeKey(candidate));
       if (column && !used.has(column)) {
         mapping[field.name] = { source: 'column', column };
@@ -293,6 +316,7 @@ export function coerceValue(raw: string, field: ImportTargetField, booleans?: { 
   const value = typeof raw === 'string' ? raw.trim() : '';
   if (!value) return undefined;
 
+  if (field.type === 'condition') return gradeFromCell(value, field.options || []);
   if (field.options && field.options.length > 0) return matchOption(value, field.options);
 
   switch (field.type) {
@@ -326,7 +350,8 @@ export function coerceValue(raw: string, field: ImportTargetField, booleans?: { 
  * matchOption() still accepts either on the way back in.
  */
 export function fieldValue(item: Record<string, any>, field: ImportTargetField): string {
-  const raw = field.extraField ? item.extra?.[field.name] : item[field.name];
+  const raw = field.conditionPart ? conditionMap(item[CONDITION_FIELD])[field.conditionPart]
+    : field.extraField ? item.extra?.[field.name] : item[field.name];
   if (raw === undefined || raw === null || raw === '') return '';
 
   switch (field.type) {
@@ -402,7 +427,8 @@ export function buildMapRow(fields: ImportTargetField[], mapping: ImportMapping,
       if (value === undefined) continue;
       if (Array.isArray(value) && value.length === 0) continue;
 
-      if (field.extraField) extra[field.name] = value;
+      if (field.conditionPart) (data[CONDITION_FIELD] ||= []).push({ part: field.conditionPart, grade: value });
+      else if (field.extraField) extra[field.name] = value;
       else data[field.name] = value;
     }
 

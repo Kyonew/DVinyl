@@ -1750,7 +1750,13 @@
     "lookalike_plan": "__ALL__ items ont une valeur ici. __MOVE__ seront déplacées vers « __NATIVE__ », __SAME__ y disent déjà la même chose et perdent seulement le doublon, __LEFT__ y ont autre chose et ne sont pas touchés. Continuer ?",
     "lookalike_done": "__MOVED__ valeurs déplacées. Ce champ est supprimé, tout est dans le champ intégré.",
     "lookalike_done_left": "__MOVED__ valeurs déplacées. __LEFT__ items ont encore une valeur différente : ce champ reste pour eux.",
-    "field_delete_confirm": "__COUNT__ items ont une valeur dans ce champ. Une fois enregistré, il ne s'affichera plus sur eux. Le retirer ?"
+    "field_delete_confirm": "__COUNT__ items ont une valeur dans ce champ. Une fois enregistré, il ne s'affichera plus sur eux. Le retirer ?",
+    "cz_condition_title": "État d'un exemplaire",
+    "cz_condition_hint": "Les pièces sur lesquelles chaque exemplaire est noté, dans les formulaires, sur la fiche et sur les cartes. Renommez, retirez ou ajoutez les vôtres ; sans aucune, ce type n'affiche pas d'état.",
+    "cz_condition_add": "Ajouter une pièce",
+    "cz_condition_restore": "Rétablir les pièces du type",
+    "cz_condition_part": "Nom de la pièce",
+    "cz_condition_all_kinds": "Tous les types d'objet"
   },
   "add_lego": {
     "title": "Ajouter un set LEGO",
@@ -2925,5 +2931,31 @@
     "switch_label": "Afficher la boîte 3D ou les photos",
     "view_3d": "3D",
     "view_photo": "Photos"
+  },
+  "condition": {
+    "field_label": "État de l'exemplaire",
+    "missing": "Manquant",
+    "grade_generic": "Générique",
+    "part_media": "Disque",
+    "part_sleeve": "Pochette",
+    "part_game": "Jeu",
+    "part_box": "Boîte",
+    "part_manual": "Notice",
+    "part_console": "Console",
+    "part_cables": "Câbles",
+    "part_controllers": "Manettes",
+    "part_accessories": "Accessoires",
+    "part_item": "Accessoire",
+    "part_packaging": "Carton d'origine",
+    "part_components": "Matériel",
+    "part_rules": "Règles",
+    "part_book": "Livre",
+    "part_jacket": "Jaquette",
+    "part_disc": "Disque",
+    "part_case": "Boîtier",
+    "part_slipcover": "Fourreau",
+    "part_pieces": "Pièces",
+    "part_instructions": "Instructions",
+    "csv_column": "État : {{part}}"
   }
 }

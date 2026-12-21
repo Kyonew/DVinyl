@@ -24,10 +24,13 @@ export interface DiscogsNote {
 }
 
 // Stable ids of the stock fields: the names can be changed by their owner.
+const MEDIA_CONDITION_ID = 1;
 const SLEEVE_CONDITION_ID = 2;
 const NOTES_ID = 3;
 
-const SLEEVE_GRADES: Record<string, string> = {
+// Discogs' grades, as the music plugin's condition parts take them (core/copyCondition.ts).
+// "No Cover" is a sleeve that is not there; "Not Graded" says nothing, so it is not kept.
+const DISCOGS_GRADES: Record<string, string> = {
   'Mint (M)': 'M',
   'Near Mint (NM or M-)': 'NM',
   'Very Good Plus (VG+)': 'VG+',
@@ -36,8 +39,17 @@ const SLEEVE_GRADES: Record<string, string> = {
   'Good (G)': 'G',
   'Fair (F)': 'F',
   'Poor (P)': 'P',
-  Generic: 'Generic'
+  Generic: 'Generic',
+  'No Cover': 'missing'
 };
+
+/** A Discogs grade, or a stored sleeve condition from before, as a condition grade; '' if none. */
+export function discogsGrade(value: unknown): string {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!text) return '';
+  if (DISCOGS_GRADES[text]) return DISCOGS_GRADES[text]!;
+  return Object.values(DISCOGS_GRADES).includes(text) ? text : '';
+}
 
 const importKeyOf = (id: number): string => `discogs:${id}`;
 const LINKABLE_TYPES = new Set(['text', 'textarea', 'select']);
@@ -92,12 +104,14 @@ export class DiscogsFieldMapper {
   /** What one release's notes say, as item paths and the values to store there. */
   valuesFor(notes: DiscogsNote[] | undefined): Record<string, any> {
     const values: Record<string, any> = {};
+    const condition: { part: string; grade: string }[] = [];
     for (const note of notes || []) {
       const value = typeof note?.value === 'string' ? note.value.trim() : '';
       if (!value) continue;
-      if (note.field_id === SLEEVE_CONDITION_ID) {
-        // A grade DVinyl has no entry for ("No Cover") is kept as written: the form shows it.
-        values.sleeve_condition = SLEEVE_GRADES[value] || value;
+      if (note.field_id === MEDIA_CONDITION_ID || note.field_id === SLEEVE_CONDITION_ID) {
+        // The disc and the sleeve are two parts of the record's condition.
+        const grade = discogsGrade(value);
+        if (grade) condition.push({ part: note.field_id === MEDIA_CONDITION_ID ? 'media' : 'sleeve', grade });
       } else if (note.field_id === NOTES_ID) {
         values.comments = value;
       } else {
@@ -108,6 +122,8 @@ export class DiscogsFieldMapper {
         values[`extra.${field.name}`] = option ? option.value : value;
       }
     }
+    // The disc first, as the parts are listed.
+    if (condition.length > 0) values.condition = condition.sort((a, b) => (a.part === 'media' ? -1 : b.part === 'media' ? 1 : 0));
     return values;
   }
 }
@@ -135,7 +151,9 @@ export function missingValues(item: any, values: Record<string, any>): Record<st
   for (const [path, value] of Object.entries(values)) {
     if (filled.has(path)) continue;
     const current = path.startsWith('extra.') ? item?.extra?.[path.slice('extra.'.length)] : item?.[path];
-    if (current === undefined || current === null || current === '' || current === 0) missing[path] = value;
+    // An empty list says nothing either: a record whose condition nobody rated yet.
+    const empty = current === undefined || current === null || current === '' || current === 0 || (Array.isArray(current) && current.length === 0);
+    if (empty) missing[path] = value;
   }
   if (Object.keys(missing).length > 0) missing.import_filled = [...filled, ...Object.keys(missing)];
   return missing;

@@ -1802,7 +1802,13 @@
     "lookalike_plan": "__ALL__ Objekte haben hier einen Wert. __MOVE__ werden nach „__NATIVE__“ verschoben, __SAME__ haben dort schon denselben und verlieren nur das Duplikat, __LEFT__ haben dort etwas anderes und bleiben unberührt. Fortfahren?",
     "lookalike_done": "__MOVED__ Werte verschoben. Dieses Feld ist entfernt, alles steht im eingebauten.",
     "lookalike_done_left": "__MOVED__ Werte verschoben. __LEFT__ Objekte haben noch einen anderen Wert: dieses Feld bleibt für sie.",
-    "field_delete_confirm": "__COUNT__ Objekte haben einen Wert in diesem Feld. Nach dem Speichern wird es bei ihnen nicht mehr angezeigt. Entfernen?"
+    "field_delete_confirm": "__COUNT__ Objekte haben einen Wert in diesem Feld. Nach dem Speichern wird es bei ihnen nicht mehr angezeigt. Entfernen?",
+    "cz_condition_title": "Zustand eines Exemplars",
+    "cz_condition_hint": "Die Teile, nach denen jedes Exemplar bewertet wird, in den Formularen, auf der Detailseite und auf den Karten. Benenne sie um, entferne sie oder füge eigene hinzu; ohne Teile zeigt dieser Typ keinen Zustand.",
+    "cz_condition_add": "Teil hinzufügen",
+    "cz_condition_restore": "Teile des Typs wiederherstellen",
+    "cz_condition_part": "Name des Teils",
+    "cz_condition_all_kinds": "Alle Objektarten"
   },
   "add_lego": {
     "title": "LEGO-Set hinzufügen",
@@ -2925,5 +2931,31 @@
     "switch_label": "3D-Hülle oder Fotos anzeigen",
     "view_3d": "3D",
     "view_photo": "Fotos"
+  },
+  "condition": {
+    "field_label": "Zustand des Exemplars",
+    "missing": "Fehlt",
+    "grade_generic": "Generisch",
+    "part_media": "Tonträger",
+    "part_sleeve": "Hülle",
+    "part_game": "Spiel",
+    "part_box": "Verpackung",
+    "part_manual": "Anleitung",
+    "part_console": "Konsole",
+    "part_cables": "Kabel",
+    "part_controllers": "Controller",
+    "part_accessories": "Zubehör",
+    "part_item": "Zubehörteil",
+    "part_packaging": "Originalkarton",
+    "part_components": "Spielmaterial",
+    "part_rules": "Regeln",
+    "part_book": "Buch",
+    "part_jacket": "Schutzumschlag",
+    "part_disc": "Disc",
+    "part_case": "Hülle",
+    "part_slipcover": "Schuber",
+    "part_pieces": "Teile",
+    "part_instructions": "Anleitung",
+    "csv_column": "Zustand: {{part}}"
   }
 }

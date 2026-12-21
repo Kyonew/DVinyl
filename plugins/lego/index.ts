@@ -24,6 +24,12 @@ export const legoPlugin: PluginDefinition = {
   order: 50,
   externalIdField: 'set_num',
   creatorField: 'theme',
+  // The parts of a copy, rated apart (core/copyCondition.ts).
+  conditionParts: [
+    { id: 'pieces', label: 'condition.part_pieces' },
+    { id: 'instructions', label: 'condition.part_instructions' },
+    { id: 'box', label: 'condition.part_box' }
+  ],
   creatorSearchFields: ['theme'],
   extraSearchFields: ['set_num'],
   summaryField: { label: 'confirm_lego.theme_label', field: 'theme' },

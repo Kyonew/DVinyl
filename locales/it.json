@@ -1802,7 +1802,13 @@
     "lookalike_plan": "__ALL__ oggetti hanno un valore qui. __MOVE__ verranno spostati in «__NATIVE__», __SAME__ dicono già lo stesso lì e perdono solo il doppione, __LEFT__ hanno altro lì e restano intatti. Continuare?",
     "lookalike_done": "__MOVED__ valori spostati. Questo campo è stato rimosso, tutto è in quello integrato.",
     "lookalike_done_left": "__MOVED__ valori spostati. __LEFT__ oggetti hanno ancora un valore diverso: questo campo resta per loro.",
-    "field_delete_confirm": "__COUNT__ oggetti hanno un valore in questo campo. Dopo il salvataggio non sarà più mostrato. Rimuoverlo?"
+    "field_delete_confirm": "__COUNT__ oggetti hanno un valore in questo campo. Dopo il salvataggio non sarà più mostrato. Rimuoverlo?",
+    "cz_condition_title": "Condizione di un esemplare",
+    "cz_condition_hint": "Le parti su cui si valuta ogni esemplare, nei moduli, nella scheda e sulle schede. Rinominale, toglile o aggiungi le tue; senza nessuna, questo tipo non mostra condizioni.",
+    "cz_condition_add": "Aggiungi una parte",
+    "cz_condition_restore": "Ripristina le parti del tipo",
+    "cz_condition_part": "Nome della parte",
+    "cz_condition_all_kinds": "Tutti i tipi di oggetto"
   },
   "add_lego": {
     "title": "Aggiungi un set LEGO",
@@ -2925,5 +2931,31 @@
     "switch_label": "Mostra la custodia 3D o le foto",
     "view_3d": "3D",
     "view_photo": "Foto"
+  },
+  "condition": {
+    "field_label": "Condizione dell'esemplare",
+    "missing": "Mancante",
+    "grade_generic": "Generica",
+    "part_media": "Disco",
+    "part_sleeve": "Copertina",
+    "part_game": "Gioco",
+    "part_box": "Scatola",
+    "part_manual": "Manuale",
+    "part_console": "Console",
+    "part_cables": "Cavi",
+    "part_controllers": "Controller",
+    "part_accessories": "Accessori",
+    "part_item": "Accessorio",
+    "part_packaging": "Cartone originale",
+    "part_components": "Componenti",
+    "part_rules": "Regole",
+    "part_book": "Libro",
+    "part_jacket": "Sovraccoperta",
+    "part_disc": "Disco",
+    "part_case": "Custodia",
+    "part_slipcover": "Slipcover",
+    "part_pieces": "Pezzi",
+    "part_instructions": "Istruzioni",
+    "csv_column": "Condizione: {{part}}"
   }
 }
