@@ -2225,7 +2225,11 @@
     "add_hint_items": "Wpisz tytuł, wykonawcę, autora lub kod kreskowy.",
     "add_hint_tracks": "Wpisz fragment tytułu utworu.",
     "add_no_match": "Brak dopasowań.",
-    "add_in_list": "✓ Na liście"
+    "add_in_list": "✓ Na liście",
+    "sort_updated": "Ostatnia zmiana",
+    "sort_created": "Data utworzenia",
+    "sort_name": "Nazwa",
+    "sort_count": "Liczba pozycji"
   },
   "requests": {
     "title": "Prośby",

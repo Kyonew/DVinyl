@@ -248,6 +248,26 @@ describe('lists', { skip: !backend }, () => {
     assert.deepEqual(found.map((r: any) => [r.trackTitle, r.creator, r.title]), [['Second', 'Philip Glass', 'Sampler']]);
   });
 
+  it('sorts the page of lists, and remembers the order picked', async () => {
+    for (const name of ['Sort 10', 'sort 2', 'Sort 1']) await admin.postForm('/lists', { name, kind: 'items' });
+    const order = async (query = '') => {
+      const page = await admin.get(`/lists${query}`);
+      assert.equal(page.status, 200);
+      return [...page.text.matchAll(/>\s*(sort \d+)\s*</gi)].map(match => match[1]);
+    };
+    assert.deepEqual(await order('?sort=name'), ['Sort 1', 'sort 2', 'Sort 10']);
+    assert.deepEqual(await order(), ['Sort 1', 'sort 2', 'Sort 10']);
+    assert.deepEqual(await order('?sort=created'), ['Sort 1', 'sort 2', 'Sort 10']);
+    assert.deepEqual(await order('?sort=nonsense'), ['Sort 1', 'sort 2', 'Sort 10']);
+
+    const first = await listNamed('Sort 10');
+    await admin.postForm(`/lists/${first._id}/edit`, { name: 'Sort 10', description: 'touched' });
+    assert.deepEqual(await order('?sort=updated'), ['Sort 10', 'Sort 1', 'sort 2']);
+    for (const name of ['Sort 10', 'sort 2', 'Sort 1']) {
+      await admin.postForm(`/lists/${(await listNamed(name))._id}/delete`, {});
+    }
+  });
+
   it('deletes a list', async () => {
     const stored = await listNamed('Mixtape');
     const reply = await admin.postForm(`/lists/${stored._id}/delete`, {});

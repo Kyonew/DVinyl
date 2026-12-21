@@ -26,6 +26,18 @@
             <p class="text-sm opacity-60 max-w-md mx-auto"><%= t('lists.empty_hint') %></p>
         </div>
     <% } else { %>
+        <% if (lists.length > 1) { %>
+            <form method="GET" action="<%= baseUrl %>/lists" class="mb-5 flex items-center gap-3">
+                <label for="listSort" class="text-xs font-bold uppercase tracking-widest opacity-60"><%= t('collection.sort_label') %></label>
+                <select id="listSort" name="sort" onchange="this.form.submit()"
+                    class="card-theme border rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary-theme cursor-pointer">
+                    <% listSorts.forEach(sort => { %>
+                        <option value="<%= sort %>" class="bg-white dark:bg-[#1a1a1a]" <%= sort === listSort ? 'selected' : '' %>><%= t('lists.sort_' + sort) %></option>
+                    <% }) %>
+                </select>
+                <noscript><button type="submit" class="text-sm font-bold text-primary-theme"><%= t('collection.sort_label') %></button></noscript>
+            </form>
+        <% } %>
         <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5">
             <% lists.forEach(list => { %>
                 <a href="<%= baseUrl %>/lists/<%= list.id %>"

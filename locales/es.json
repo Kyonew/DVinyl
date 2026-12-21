@@ -2209,7 +2209,11 @@
     "add_hint_items": "Escribe un título, un artista, un autor o un código de barras.",
     "add_hint_tracks": "Escribe parte del título de una pista.",
     "add_no_match": "Sin resultados.",
-    "add_in_list": "✓ En la lista"
+    "add_in_list": "✓ En la lista",
+    "sort_updated": "Última modificación",
+    "sort_created": "Fecha de creación",
+    "sort_name": "Nombre",
+    "sort_count": "Número de elementos"
   },
   "requests": {
     "title": "Solicitudes",

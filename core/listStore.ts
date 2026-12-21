@@ -139,3 +139,24 @@ export async function listCovers(lists: any[], collectionId: any): Promise<Map<s
   }
   return out;
 }
+
+/** The orders the page of lists can be read in, the first one until someone picks another. */
+export const LIST_SORTS = ['updated', 'created', 'name', 'count'] as const;
+export type ListSort = typeof LIST_SORTS[number];
+
+export const listSortOf = (value: unknown): ListSort | null =>
+  LIST_SORTS.find(sort => sort === value) || null;
+
+/** The lists in that order: the latest or the longest first, names as the reader's language files them. */
+export function sortLists(lists: any[], sort: ListSort, language?: string): any[] {
+  const time = (value: any) => new Date(value || 0).getTime() || 0;
+  const byName = new Intl.Collator(language, { sensitivity: 'base', numeric: true });
+  const names = (a: any, b: any) => byName.compare(String(a.name || ''), String(b.name || ''));
+  const orders: Record<ListSort, (a: any, b: any) => number> = {
+    updated: (a, b) => time(b.updated_at) - time(a.updated_at),
+    created: (a, b) => time(b.created_at) - time(a.created_at),
+    name: names,
+    count: (a, b) => (b.entries || []).length - (a.entries || []).length
+  };
+  return [...lists].sort((a, b) => orders[sort](a, b) || names(a, b));
+}

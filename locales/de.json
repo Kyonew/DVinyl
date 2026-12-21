@@ -2209,7 +2209,11 @@
     "add_hint_items": "Gib einen Titel, Künstler, Autor oder Barcode ein.",
     "add_hint_tracks": "Gib einen Teil eines Titelnamens ein.",
     "add_no_match": "Keine Treffer.",
-    "add_in_list": "✓ In der Liste"
+    "add_in_list": "✓ In der Liste",
+    "sort_updated": "Zuletzt geändert",
+    "sort_created": "Erstellungsdatum",
+    "sort_name": "Name",
+    "sort_count": "Anzahl der Einträge"
   },
   "requests": {
     "title": "Anfragen",

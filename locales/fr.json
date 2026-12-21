@@ -2209,7 +2209,11 @@
     "add_hint_items": "Tapez un titre, un artiste, un auteur ou un code-barres.",
     "add_hint_tracks": "Tapez une partie du titre d'une piste.",
     "add_no_match": "Aucun résultat.",
-    "add_in_list": "✓ Dans la liste"
+    "add_in_list": "✓ Dans la liste",
+    "sort_updated": "Dernière modification",
+    "sort_created": "Date de création",
+    "sort_name": "Nom",
+    "sort_count": "Nombre d'éléments"
   },
   "requests": {
     "title": "Demandes",

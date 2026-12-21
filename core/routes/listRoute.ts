@@ -7,7 +7,7 @@ import { registry } from '../registry';
 import { itemImageUrl } from '../itemImageStorage';
 import {
   ownList, isListKind, cleanListName, cleanListDescription, resolveListEntries, listCovers,
-  pluginsWithTracks, MAX_LIST_ENTRIES, MAX_LIST_BULK_ADD
+  pluginsWithTracks, MAX_LIST_ENTRIES, MAX_LIST_BULK_ADD, LIST_SORTS, listSortOf, sortLists
 } from '../listStore';
 
 /**
@@ -27,10 +27,16 @@ router.get('/lists', requireAuth, requireCollectionRole('viewer'), async (req: a
       return res.render('no-collection', { user: res.locals.user, msgKey: req.query.msg });
     }
 
-    const lists = await db.lists.find(eq('collection', idOf(collectionId)), { sort: [desc('updated_at')] });
+    // Remembered per browser once picked, like the collection page's own sort.
+    const picked = listSortOf(req.query.sort);
+    if (picked) res.cookie('listSortPref', picked, { maxAge: 365 * 24 * 60 * 60 * 1000 });
+    const sort = picked || listSortOf(req.cookies.listSortPref) || LIST_SORTS[0];
+    const lists = sortLists(await db.lists.find(eq('collection', idOf(collectionId))), sort, req.language);
     const covers = await listCovers(lists, collectionId);
 
     res.render('lists', {
+      listSort: sort,
+      listSorts: LIST_SORTS,
       user: res.locals.user,
       settings: res.locals.settings,
       lists: lists.map((list: any) => ({

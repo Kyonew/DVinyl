@@ -2209,7 +2209,11 @@
     "add_hint_items": "Type a title, an artist, an author or a barcode.",
     "add_hint_tracks": "Type part of a track title.",
     "add_no_match": "Nothing matches.",
-    "add_in_list": "✓ In the list"
+    "add_in_list": "✓ In the list",
+    "sort_updated": "Last changed",
+    "sort_created": "Date created",
+    "sort_name": "Name",
+    "sort_count": "Number of items"
   },
   "requests": {
     "title": "Requests",
