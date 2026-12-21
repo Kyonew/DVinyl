@@ -158,6 +158,24 @@
                 <i class="fa-solid fa-circle-info mt-0.5" aria-hidden="true"></i><%= fallbackNotice %>
             </p>
         <% } %>
+        <% if (locals.notFoundAction) { %>
+            <div id="not-found-action" class="mb-6 flex flex-col items-center gap-3 rounded-2xl bg-primary-theme/5 border border-primary-theme/20 p-5 text-center transition-colors">
+                <% if (notFoundAction.description) { %>
+                    <p class="text-xs opacity-60 max-w-md">
+                        <%= t(notFoundAction.description, { defaultValue: notFoundAction.description }) %>
+                    </p>
+                <% } %>
+                <button type="button" id="not-found-action-btn"
+                    data-action="<%= notFoundAction.id %>"
+                    data-source="<%= notFoundAction.source %>"
+                    data-identifier="<%= notFoundAction.identifier %>"
+                    class="bg-primary-theme hover:brightness-110 text-white font-bold px-5 py-2.5 rounded-xl shadow-lg shadow-primary-theme/20 transition-all active:scale-95 flex items-center justify-center gap-2 text-sm disabled:opacity-70 disabled:cursor-wait">
+                    <i class="fa-solid fa-plus"></i>
+                    <span><%= t(notFoundAction.label, { defaultValue: notFoundAction.label }) %></span>
+                </button>
+                <p id="not-found-action-error" role="alert" class="hidden text-xs font-bold text-red-500 max-w-md"></p>
+            </div>
+        <% } %>
         <% if (results.length === 0) { %>
             <%# An empty list and a failed lookup read the same to the user unless we say so.
                 A lookup that failed gets the loud box: it is read from wherever the scanner
@@ -301,6 +319,61 @@
         });
     })();
 </script>
+
+<% if (locals.notFoundAction) { %>
+<script>
+    // Runs the missed source's declared not-found action through the generic endpoint,
+    // then re-runs the add page search on the missed identifier/source (or the action's
+    // requery override) so the result still goes through the confirm page.
+    (() => {
+        const button = document.getElementById('not-found-action-btn');
+        const errorBox = document.getElementById('not-found-action-error');
+        if (!button) return;
+        const form = document.querySelector('form[action="<%= baseUrl %>/search-<%= plugin.id %>"]');
+        const missed = { source: button.dataset.source, identifier: button.dataset.identifier };
+        const idleLabel = button.innerHTML;
+        const workingLabel = <%- JSON.stringify(t('add.not_found_action_working')).replace(/</g, '\\u003c') %>;
+        const fallbackError = <%- JSON.stringify(t('errors.generic_server_error')).replace(/</g, '\\u003c') %>;
+
+        button.addEventListener('click', async () => {
+            errorBox.classList.add('hidden');
+            button.disabled = true;
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span></span>';
+            button.querySelector('span').textContent = workingLabel;
+            try {
+                const res = await fetch('<%= baseUrl %>/add-<%= plugin.id %>/not-found-action', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: button.dataset.action,
+                        source: missed.source,
+                        identifier: missed.identifier,
+                        params: {}
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) throw new Error(data.error || fallbackError);
+
+                if (form) {
+                    const requery = data.requery || {};
+                    const queryInput = form.querySelector('input[name="query"]');
+                    if (queryInput) queryInput.value = requery.query || missed.identifier;
+                    const targetSource = requery.source || missed.source;
+                    form.querySelectorAll('input[name="source"]').forEach(radio => {
+                        radio.checked = radio.value === targetSource;
+                    });
+                    form.requestSubmit();
+                }
+            } catch (err) {
+                errorBox.textContent = err.message;
+                errorBox.classList.remove('hidden');
+                button.disabled = false;
+                button.innerHTML = idleLabel;
+            }
+        });
+    })();
+</script>
+<% } %>
 
 <% if (locals.aiPhotoSearch) { %>
 <%- include('../../views/partials/image-downscale') %>

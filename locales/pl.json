@@ -106,7 +106,8 @@
     "too_many_attempts_blocked": "Zbyt wiele prób. Spróbuj ponownie za 5 minut.",
     "404_title": "Ups! Igła trafiła w próżnię.",
     "404_desc": "Szukana strona najwyraźniej wypadła z kolekcji lub powiązany z nią moduł jest obecnie wyłączony.",
-    "not_found": "Nie znaleziono pozycji."
+    "not_found": "Nie znaleziono pozycji.",
+    "action_unavailable": "Ta akcja jest niedostępna."
   },
   "messages": {
     "saved": "Zapisano!",
@@ -1596,6 +1597,7 @@
     "added_again": "„{{title}}” już tu jest. Obecna liczba egzemplarzy: {{quantity}}.",
     "found_elsewhere": "{{missing}} nie ma tej pozycji. Te wyniki pochodzą z {{found}}.",
     "identifier_no_match": "Nic nie znaleziono dla {{code}}.",
+    "not_found_action_working": "W toku…",
     "photo_btn": "Wyszukaj ze zdjęcia",
     "photo_reading": "Odczytywanie zdjęcia…",
     "photo_unknown": "Nie rozpoznano niczego na zdjęciu. Spróbuj zrobić je z bliska, tak aby było widać tytuł.",

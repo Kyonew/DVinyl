@@ -6,7 +6,7 @@ import { PluginDefinition } from '../types';
 import { BASE_URL } from '../../config/constants';
 import { requireAuth, requireAuthOrShareView, requireCollectionRole } from '../../middleware/authMiddleware';
 import { quickAddChoice } from '../quickAdd';
-import { parseGenresAndStyles, isBarcodeQuery, lookupBarcodeTitle, searchWithTitleFallback, searchWithGuess, editStamp, syncStamp, safeReturnPath, confirmPathFor, getPublicProtocol, generateBarcodeDataUrl, isItemSubPage, buildCopySeed } from '../helpers';
+import { parseGenresAndStyles, isBarcodeQuery, lookupBarcodeTitle, searchWithTitleFallback, searchWithGuess, editStamp, syncStamp, safeReturnPath, confirmPathFor, getPublicProtocol, generateBarcodeDataUrl, isItemSubPage, buildCopySeed, NotFoundActionError } from '../helpers';
 import { listingNeighbors } from './collectionRoute';
 import { anyEditionPatch, namesEdition } from '../anyEdition';
 import { DEFAULT_PLACEHOLDER_IMAGE } from '../placeholderImage';
@@ -241,13 +241,19 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           results = await runSearch(searchQuery);
         }
 
+        // Whether the source the person asked missed an exact identifier, before any
+        // fallback source gets to answer for it. Kept because a source's not-found action
+        // is about this source's gap, even when another source found the book.
+        const primaryIdentifierMissed = results.length === 0 && !guess && !resolvedTitle
+          && !!source.exactQuery?.(searchQuery);
+
         // A code the chosen source does not know may well be known elsewhere: Hardcover
         // misses many books printed outside the US that Open Library has. The plugin's other
         // sources that read the same code are asked in turn, and the page says where the
         // results came from. Never for a text query: an empty list there is an answer, not a
         // gap.
         let answering = source;
-        if (results.length === 0 && !guess && !resolvedTitle && source.exactQuery?.(searchQuery)) {
+        if (primaryIdentifierMissed) {
           for (const other of sources.filter(s => s.id !== source.id && s.exactQuery?.(searchQuery))) {
             try {
               const found = await other.search(searchQuery, { type: type || plugin.id, language: metadataLanguage(req), pluginSettings: settings?.pluginSettings?.[plugin.id] || {} });
@@ -301,7 +307,31 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         }, results);
         results.forEach((result: any, index: number) => { result.owned = owned[index]; });
 
+        // The source that was asked could not find this exact identifier. Its optional
+        // not-found action gets the chance to offer a recovery, with no source-specific
+        // logic here.
+        const missedIdentifier = primaryIdentifierMissed ? searchQuery.replace(/[- ]/g, '') : null;
+        let notFoundAction: { id: string; label: string; description?: string; source: string; identifier: string } | null = null;
+        const action = source.notFoundAction;
+        if (missedIdentifier && action) {
+          try {
+            const isAvailable = !action.available || await action.available({ identifier: missedIdentifier, settings, req, t: req.t.bind(req) });
+            if (isAvailable) {
+              notFoundAction = {
+                id: action.id,
+                label: action.label,
+                ...(action.description ? { description: action.description } : {}),
+                source: source.id,
+                identifier: missedIdentifier
+              };
+            }
+          } catch (err: any) {
+            console.warn(`[SEARCH] Not-found action "${action.id}" availability failed for ${plugin.id}:`, err?.message || err);
+          }
+        }
+
         res.render('add', {
+          notFoundAction,
           results,
           // Nothing matched a product name the user never got to see: show it instead of
           // the digits so it can be corrected, the barcode rides along with the form. A
@@ -343,6 +373,47 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           activeSource: source?.id || '',
           plugin
         });
+      }
+    });
+
+    // POST /add-{type}/not-found-action -> run the missed source's declared not-found
+    // action. The body names the action, the missed source/identifier and optional action
+    // params; the action is resolved on that source and its availability is checked again
+    // here before its handler runs.
+    router.post(`/add-${plugin.id}/not-found-action`, requireAuth, requireCollectionRole('editor'), async (req: any, res: any) => {
+      let provider = req.t(plugin.label);
+      try {
+        const { action: actionId, source: sourceId, identifier: rawIdentifier, params } = req.body || {};
+        const known = searchableSources(plugin, res.locals.settings).find(s => s.id === sourceId);
+        provider = known?.name || provider;
+        const action = known?.notFoundAction;
+        if (!known || !action || action.id !== actionId) {
+          return res.status(404).json({ success: false, error: req.t('errors.not_found') });
+        }
+        const identifier = typeof rawIdentifier === 'string' ? rawIdentifier.trim() : '';
+        if (!identifier) {
+          return res.status(400).json({ success: false, error: req.t('errors.action_unavailable') });
+        }
+        const ctx = {
+          identifier,
+          settings: res.locals.settings,
+          req,
+          t: req.t.bind(req)
+        };
+        if (action.available && !(await action.available(ctx))) {
+          return res.status(403).json({ success: false, error: req.t('errors.action_unavailable') });
+        }
+        const result = await action.handler(
+          ctx,
+          params && typeof params === 'object' && !Array.isArray(params) ? params : {}
+        );
+        res.json({ success: true, ...(result || {}) });
+      } catch (err: any) {
+        if (err instanceof NotFoundActionError) {
+          return res.status(err.status).json({ success: false, error: err.message });
+        }
+        console.error(`Not-found action error for ${plugin.id}:`, err.message);
+        res.status(502).json({ success: false, error: req.t('errors.api_error', { provider }) });
       }
     });
 
