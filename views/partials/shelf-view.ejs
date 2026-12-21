@@ -116,6 +116,19 @@
         transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
 
+    <%# A spine of known size keeps its proportions where the others only get shorter. Too
+        thin for rounded corners meant for wider ones, and for a name at the usual size. %>
+    .shelf-piece .shelf-spine[data-exact] { --w: calc(var(--w0) * var(--spine-scale)); border-radius: 1px 1px 0 0; }
+    .shelf-spine[data-round]::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(90deg, rgb(0 0 0 / 0.38), rgb(0 0 0 / 0) 28%, rgb(255 255 255 / 0.22) 42%, rgb(0 0 0 / 0) 60%, rgb(0 0 0 / 0.38));
+    }
+    .shelf-pile .shelf-spine[data-round]::after { background: linear-gradient(180deg, rgb(0 0 0 / 0.38), rgb(0 0 0 / 0) 28%, rgb(255 255 255 / 0.22) 42%, rgb(0 0 0 / 0) 60%, rgb(0 0 0 / 0.38)); }
+    .shelf-spine[data-exact] .shelf-title { font-size: min(10.5px, calc(var(--w) * 0.8)); }
+
     .shelf-spine:hover {
         transform: translateY(-6px);
         box-shadow: 0 0 0 2px rgb(var(--highlight-rgb));
@@ -191,6 +204,46 @@
     }
 
     .shelf-pile .shelf-spine:hover { transform: translateX(4px); }
+
+    <%# A spine with a picture of its own (PluginDefinition.spineArt): a strip of a larger
+        picture stretched over it, or the darkened edge of its cover under its name. The
+        picture is drawn upright and turned with the spine when it lies in a pile. %>
+    .shelf-spine[data-art] { background-image: none; color: #fff; overflow: hidden; }
+    .shelf-spine[data-art] .shelf-label { position: relative; }
+    .shelf-spine[data-art="strip"] .shelf-label { visibility: hidden; }
+    .shelf-art {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: var(--w);
+        height: calc(var(--h) * var(--spine-scale));
+        background-image: var(--art);
+        background-repeat: no-repeat;
+        pointer-events: none;
+    }
+    <%# The strip lies where the paper is on the real spine, the plastic showing around. %>
+    .shelf-spine[data-art="strip"] .shelf-art { background: var(--art-around, none); }
+    .shelf-spine[data-art="strip"] .shelf-art::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        width: 100%;
+        top: var(--art-top, 0);
+        height: var(--art-h, 100%);
+        background-image: var(--art);
+        background-repeat: no-repeat;
+        background-size: calc(var(--w) * var(--art-cols)) 100%;
+        background-position: calc(var(--w) * var(--art-x) * -1) 0;
+    }
+    .shelf-spine[data-art="cover"] .shelf-art {
+        background-size: auto 100%;
+        background-position: left center;
+        filter: brightness(0.45) saturate(1.2);
+    }
+    .shelf-pile .shelf-art {
+        transform-origin: top left;
+        transform: rotate(-90deg) translateX(-100%);
+    }
     <%# Specific enough to beat the per-shape label rules: a book's inset for its bands
         would leave a lying book no height at all for its name. %>
     .shelf-pile .shelf-spine .shelf-label {
@@ -366,17 +419,34 @@
         decided by whether it sits in a pile. %>
     <% const spine = (item, where) => { %>
         <% const sub = spineSub(item); %>
+        <%
+            const art = item.spine.art;
+            let artStyle = '';
+            if (art) {
+                const src = String(itemImageUrl(art.url)).replace(/['"\\()\s]/g, c => encodeURIComponent(c));
+                artStyle = ` --art: url('${src}');`;
+                if (art.mode === 'strip' && art.w > 0) {
+                    artStyle += ` --art-cols: ${(art.textureW / art.w).toFixed(4)}; --art-x: ${(art.x / art.w).toFixed(4)};`;
+                    if (art.paper) {
+                        artStyle += ` --art-top: ${(art.paper.top * 100).toFixed(2)}%; --art-h: ${(art.paper.height * 100).toFixed(2)}%; --art-around: ${art.paper.around};`;
+                    }
+                }
+            }
+        %>
         <a href="<%= spineHref(item) %>"
+            <% if (item.spine.exact) { %>data-exact<% } %> <% if (item.spine.round) { %>data-round<% } %>
             class="shelf-spine<%= item.shelfMatch === false ? ' is-dimmed' : '' %>"
             title="<%= item.title %><%= sub ? ' · ' + sub : '' %>"
             data-item-id="<%= item._id %>"
             data-tone="<%= item.spine.tone %>"
             data-shape="<%= item.spine.shape %>"
+            <% if (art) { %>data-art="<%= art.mode %>"<% } %>
             data-cover="<%= itemImageUrl(item.cover_image) %>"
             data-sub="<%= sub %>"
             data-where="<%= where %>"
             <% if (locals.canEditCollection) { %>draggable="true"<% } %>
-            style="--w: <%= item.spine.width %>px; --h: <%= item.spine.height %>px;">
+            style="<%= item.spine.exact ? '--w0' : '--w' %>: <%= item.spine.width %>px; --h: <%= item.spine.height %>px;<%= artStyle %>">
+            <% if (art) { %><span class="shelf-art" aria-hidden="true"></span><% } %>
             <span class="shelf-label">
                 <span class="shelf-title"><%= item.title %></span>
                 <% if (sub && item.spine.width >= 28) { %><span class="shelf-sub"><%= sub %></span><% } %>

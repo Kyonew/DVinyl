@@ -61,3 +61,27 @@ test('a tone is stable, in range, and ignores case and stray spaces', () => {
   assert.equal(spineTone('  moon safari '), tone);
   assert.equal(spineTone(undefined), spineTone(''));
 });
+
+import { measureSpines } from '../core/spine';
+import gamesPlugin from '../plugins/games/index';
+
+test('a spine carries the art its plugin gives it, and none otherwise', () => {
+  const withArt: any = { spineSize: { physical: { thickness: 14, height: 170 } }, spineArt: (item: any) => (item.title === 'A' ? { url: 'a.jpg', mode: 'cover' } : null) };
+  const plain: any = { spineSize: { vinyl: { thickness: 3, height: 315 } } };
+  const items: any[] = [{ title: 'A', format: 'physical' }, { title: 'B', format: 'physical' }, { title: 'C', media_type: 'vinyl' }];
+  measureSpines(items, item => (item.title === 'C' ? plain : withArt), 315, { pluginSettings: {} });
+  assert.deepEqual(items[0].spine.art, { url: 'a.jpg', mode: 'cover' });
+  assert.equal(items[1].spine.art, undefined);
+  assert.equal(items[2].spine.art, undefined);
+});
+
+test('a game\'s spine is cut from its print, or made from its cover', () => {
+  const print = { title: 'Streets of Rage', format: 'physical', cover_image: 'c.jpg', box3d_source: 'texture', box3d_texture: 't.jpg', box3d_geometry: 'width=1061,height=680,front=484,spine=96' };
+  const { paper, ...strip }: any = gamesPlugin.spineArt!(print, {});
+  assert.deepEqual(strip, { url: 't.jpg', mode: 'strip', x: 481, w: 96, textureW: 1061, textureH: 680 });
+  assert.ok(paper.height > 0.9 && paper.height < 1);
+  assert.deepEqual(gamesPlugin.spineArt!({ ...print, box3d_source: '' }, {}), { url: 'c.jpg', mode: 'cover' });
+  assert.deepEqual(gamesPlugin.spineArt!({ ...print, box3d_source: 'render' }, {}), { url: 'c.jpg', mode: 'cover' });
+  assert.equal(gamesPlugin.spineArt!(print, { box3d: false }), null);
+  assert.equal(gamesPlugin.spineArt!({ ...print, format: 'digital' }, {}), null);
+});

@@ -80,6 +80,13 @@
             // Through display, not `hidden`: the gallery's own `flex` class would win over it.
             const shown = (element, visible) => { if (element) element.style.display = visible ? '' : 'none'; };
             shown(layer, box);
+            // In frosted glass the layer lets what is under it through: the photo and the
+            // badge naming it would show behind the box.
+            if (layer) {
+                const photo = document.getElementById('mainImage');
+                if (photo) photo.style.visibility = box ? 'hidden' : '';
+                shown(document.getElementById('imageBadge'), !box);
+            }
             if (phoneGallery) {
                 shown(phoneBox, box);
                 shown(phoneGallery, !box);
