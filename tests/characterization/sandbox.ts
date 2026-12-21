@@ -71,17 +71,22 @@ function baseEnv(): Record<string, string> {
 
 /**
  * `sourceRoot` runs another checkout instead of this one (an older release, to see what
- * upgrading from it does); it shares this one's node_modules.
+ * upgrading from it does); it shares this one's node_modules. `files` are written into the
+ * copy before it boots, by path (a plugin someone dropped in).
  */
 export async function startApp(
   backend: Backend,
   extraEnv: Record<string, string> = {},
-  options: { sourceRoot?: string } = {}
+  options: { sourceRoot?: string; files?: Record<string, string> } = {}
 ): Promise<App> {
   await backend.reset();
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dvinyl-char-'));
   copySourceTree(root, options.sourceRoot || REPO_ROOT);
+  for (const [relative, content] of Object.entries(options.files || {})) {
+    fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
+    fs.writeFileSync(path.join(root, relative), content);
+  }
   const port = await freePort();
 
   let output = '';

@@ -1,6 +1,8 @@
 import express from 'express';
 import { assetUrl } from './core/assetUrl';
 import { conditionOf } from './core/copyCondition';
+import { activeIntegrations } from './core/integrations';
+import { runAs, startItemEvents } from './core/itemEvents';
 import { pixelIcon } from './core/pixelIcons';
 import session from 'express-session';
 import path from 'path';
@@ -493,13 +495,14 @@ connectDB()
     setInterval(() => { void runBackupIfDue(); }, BACKUP_CHECK_INTERVAL_MS).unref();
     // Copies of linked images, for what came in by imports since copies were turned on.
     scheduleImageDownloads();
+    // From here on, changes to the items are told to the plugins that listen: what the
+    // migrations above did is not news.
+    startItemEvents();
     // What each plugin keeps going in the background (PluginDefinition.start).
-    for (const plugin of registry.getAll()) {
-      try {
-        plugin.start?.();
-      } catch (err: any) {
-        console.error(`[BOOT] ${plugin.id} could not start:`, err.message);
-      }
+    for (const plugin of [...registry.getAll(), ...activeIntegrations()]) {
+      // Not waited for: a plugin that takes its time to start does not hold the server back.
+      runAs(plugin.id, () => plugin.start?.())
+        .catch((err: any) => console.error(`[BOOT] ${plugin.id} could not start:`, err?.message || err));
     }
     const port = process.env.VINYL_PORT || 3099;
     server.listen(port, () => {

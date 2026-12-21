@@ -5,7 +5,49 @@ import type { StoredFields } from './db/storedFields';
 // a moulded media case, a bound book or a box.
 export type SpineShape = 'sleeve' | 'jewel' | 'case' | 'book' | 'box';
 
-export interface PluginDefinition {
+/** What happened when an item was saved (ItemListener.onItemSaved). */
+export interface ItemSavedContext {
+  kind: string;
+  collection: string; // id of the collection the item is in
+  created: boolean;
+  // The fields that changed, those a collection added as `extra.<name>`. Dates of change
+  // and other notes the app keeps are never listed, nor told on their own. A wish that was
+  // received is a change of `in_wishlist`.
+  changed: string[];
+  previous: any | null; // the item as it was, null when it was created
+}
+
+/**
+ * Hearing about items, for a plugin that keeps something else in step with them (another
+ * service, a file, a notification). Called after the change is stored, on the side and one
+ * at a time: a failure is logged and never reaches the person saving. What a listener
+ * writes itself is not told back to it. See core/itemEvents.ts for what is not promised.
+ */
+export interface ItemListener {
+  // The kinds to hear about ('Music'). Left out: a type hears about its own items, an
+  // integration about all of them.
+  listensTo?: string[];
+  onItemSaved?(item: any, context: ItemSavedContext): void | Promise<void>;
+  onItemDeleted?(item: any, context: { kind: string; collection: string }): void | Promise<void>;
+  // A backup was restored: the items were replaced at once, with no event for each. Null
+  // for the whole instance.
+  onItemsRestored?(context: { collection: string | null }): void | Promise<void>;
+}
+
+/**
+ * A plugin with no type of its own: it adds nothing to collect, and attaches to the items
+ * of the others. Default export of plugins/<id>/index.ts, like a type.
+ */
+export interface IntegrationDefinition extends ItemListener {
+  integration: true;
+  id: string; // the folder name
+  name: string;
+  // Variables it needs. Until all of them are set it is neither started nor told anything.
+  requiredEnvKeys?: string[];
+  start?(): void | Promise<void>; // same as PluginDefinition.start
+}
+
+export interface PluginDefinition extends ItemListener {
   id: string;
   kind: string;
   label: string;
@@ -68,7 +110,7 @@ export interface PluginDefinition {
   migrateItems?(): Promise<number>;
   // Background work the plugin keeps going while the server runs (a lookup a few items
   // at a time), started once the server is up. Its timers must not hold the process open.
-  start?(): void;
+  start?(): void | Promise<void>;
   // Stylesheets of public/ the pages load for this plugin's drawings (its 3D boxes), as
   // site paths ("/styles/box3d.css").
   stylesheets?: string[];

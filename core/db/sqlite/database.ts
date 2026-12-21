@@ -91,6 +91,9 @@ export function decode(text: string): any {
   });
 }
 
+/** What one transaction did to one record. */
+export interface RecordChange { id: string; before: any | null; after: any | null }
+
 const idText = (value: any): string => String(value?._id ?? value);
 
 /**
@@ -103,11 +106,19 @@ const idText = (value: any): string => String(value?._id ?? value);
  * place: the engine copies a record before writing to it (see engine.ts).
  */
 export class Table {
+  /**
+   * Told what a transaction changed, once it has landed: each record as it was before and
+   * as it is after, null when it did not or no longer exists. The records are the ones
+   * served from memory, not to be changed in place.
+   */
+  onCommit: ((changes: RecordChange[]) => void) | null = null;
   private ready = false;
   private rows: Map<string, any> | null = null;
   private byPart = new Map<string | null, Set<string>>();
   // Undo entries of the transaction under way, replayed backwards if it fails.
   private undo: (() => void)[] | null = null;
+  // The records the transaction under way touched, as they were before it.
+  private touched = new Map<string, any | null>();
 
   constructor(readonly name: string, readonly partition?: string) {}
 
@@ -183,6 +194,7 @@ export class Table {
     const rows = this.memory();
     if (this.undo) {
       const before = rows.get(id);
+      if (this.onCommit && !this.touched.has(id)) this.touched.set(id, before ?? null);
       this.undo.push(() => this.put(id, before === undefined ? null : before));
     }
     this.put(id, doc);
@@ -254,15 +266,30 @@ export class Table {
     if (this.undo) return work();
     this.memory();
     this.undo = [];
+    this.touched.clear();
+    let result: T;
     try {
-      const result = this.db().transaction(work)();
+      result = this.db().transaction(work)();
       this.undo = null;
-      return result;
     } catch (err) {
       const steps = this.undo || [];
       this.undo = null;
       for (const step of steps.reverse()) step();
       throw err;
+    }
+    this.report();
+    return result;
+  }
+
+  // The write has landed: nothing that goes wrong here may make it look like it did not.
+  private report(): void {
+    if (!this.onCommit || this.touched.size === 0) return;
+    const changes = [...this.touched].map(([id, before]) => ({ id, before, after: this.rows!.get(id) ?? null }));
+    this.touched.clear();
+    try {
+      this.onCommit(changes);
+    } catch (err) {
+      console.error(`[DB] Reporting a change of ${this.name} failed:`, err);
     }
   }
 }

@@ -15,6 +15,7 @@ import { buildSortTitle, csvLine, getPublicProtocol } from '../core/helpers';
 import { sortCreatorOf } from '../core/sortCreators';
 import { DEFAULT_SORT_ARTICLES } from '../core/sortArticles';
 import { reconcileSortTitles } from '../core/sortTitles';
+import { duringRestore } from '../core/itemEvents';
 import { importableFields, fieldValue, ImportTargetField } from '../core/csvMapping';
 
 // Stamped into every dump so a restore log says which build produced the file.
@@ -234,7 +235,7 @@ function restorableSettings(data: any, keepCollection: boolean): any[] {
  *    fields are stripped and the boot migration is re-run to rebuild a default
  *    collection and re-stamp everything.
  */
-const importInstanceBackup = async (req: any, res: any) => {
+const restoreInstance = async (req: any, res: any) => {
     try {
         // Setup
         let data = req.body;
@@ -519,6 +520,9 @@ const importInstanceBackup = async (req: any, res: any) => {
         res.status(500).json({ error: err.message });
     }
 };
+
+// Told to the plugins that listen as one event (core/itemEvents.ts).
+const importInstanceBackup = (req: any, res: any) => duringRestore(null, () => restoreInstance(req, res));
 
 router.post('/import', requireInstanceImportAccess, importInstanceBackup);
 router.post(
@@ -861,7 +865,7 @@ function restorableLists(lists: unknown, place: (list: any) => any): any[] {
  * when present in the file) with the backup's content. Accepts both per-collection
  * dumps (albums pre-stripped) and whole-instance dumps (albums re-stamped here).
  */
-const importCollectionBackup = async (req: any, res: any) => {
+const restoreCollection = async (req: any, res: any) => {
     try {
         const activeCollectionId = res.locals.activeCollectionId;
 
@@ -1108,6 +1112,9 @@ const importCollectionBackup = async (req: any, res: any) => {
         res.status(500).json({ error: err.message });
     }
 };
+
+const importCollectionBackup = (req: any, res: any) =>
+    duringRestore(String(res.locals.activeCollectionId || ''), () => restoreCollection(req, res));
 
 router.post('/collection/import', requireAuth, requireCollectionRole('admin'), importCollectionBackup);
 router.post(

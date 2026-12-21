@@ -2,7 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import type { StoredFields } from './db/storedFields';
 import { registry } from './registry';
-import { PluginDefinition } from './types';
+import { describeIntegrations, registerIntegration } from './integrations';
+import { IntegrationDefinition, PluginDefinition } from './types';
 import { EXTRA_FIELD_PREFIX } from './extraFieldIdentity';
 
 export const PLUGINS_DIR = path.join(__dirname, '..', 'plugins');
@@ -29,10 +30,15 @@ export function loadPlugins(): void {
     .map(d => d.name);
 
   const discovered: PluginDefinition[] = [];
+  const integrations: IntegrationDefinition[] = [];
   const seen = { id: new Map<string, string>(), kind: new Map<string, string>(), routePrefix: new Map<string, string>(), collectionType: new Map<string, string>() };
 
   for (const dir of dirs) {
-    const { plugin, errors } = loadPluginFromDir(dir);
+    const { plugin, integration, errors } = loadPluginFromDir(dir);
+    if (integration) {
+      integrations.push(integration);
+      continue;
+    }
     if (!plugin) {
       console.error(`[PluginLoader] plugins/${dir} skipped:\n  - ${errors.join('\n  - ')}`);
       continue;
@@ -58,6 +64,12 @@ export function loadPlugins(): void {
     .sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.id.localeCompare(b.id))
     .forEach(plugin => registry.register(plugin));
 
+  for (const integration of integrations) {
+    if (registry.get(integration.id)) console.error(`[PluginLoader] integration "${integration.id}" skipped: a type already has this id`);
+    else registerIntegration(integration);
+  }
+  if (integrations.length > 0) console.log(`[PluginLoader] Integration(s): ${describeIntegrations().join(', ')}`);
+
   console.log(`[PluginLoader] Registered ${registry.getAll().length} plugin(s): ${registry.getAll().map(p => p.id).join(', ')}`);
 }
 
@@ -66,7 +78,7 @@ export function loadPlugins(): void {
  * Used by the boot-time scan above and by the custom-plugin hot (re)load, which
  * clears the require cache first to pick up a rewritten plugin.json/index.ts.
  */
-export function loadPluginFromDir(dir: string, freshRequire = false): { plugin?: PluginDefinition; errors: string[] } {
+export function loadPluginFromDir(dir: string, freshRequire = false): { plugin?: PluginDefinition; integration?: IntegrationDefinition; errors: string[] } {
   const dirPath = path.join(PLUGINS_DIR, dir);
 
   if (freshRequire) {
@@ -80,6 +92,12 @@ export function loadPluginFromDir(dir: string, freshRequire = false): { plugin?:
     mod = require(path.join(dirPath, 'index'));
   } catch (err: any) {
     return { errors: [`failed to load: ${err.message}`] };
+  }
+
+  const integration = [mod.default, ...Object.values(mod)].find((value: any) => value && value.integration === true) as IntegrationDefinition | undefined;
+  if (integration) {
+    const problems = validateIntegration(integration, dir);
+    return problems.length > 0 ? { errors: problems } : { integration, errors: [] };
   }
 
   const plugin: PluginDefinition | undefined =
@@ -123,6 +141,26 @@ function storedFieldProblems(fields: StoredFields, prefix = ''): string[] {
   return problems;
 }
 
+function listenerProblems(listener: any): string[] {
+  const problems: string[] = [];
+  for (const fn of ['onItemSaved', 'onItemDeleted', 'onItemsRestored', 'start']) {
+    if (listener[fn] !== undefined && typeof listener[fn] !== 'function') problems.push(`"${fn}" must be a function`);
+  }
+  if (listener.listensTo !== undefined && !(Array.isArray(listener.listensTo) && listener.listensTo.every((k: any) => typeof k === 'string'))) {
+    problems.push('listensTo must be a list of kinds, such as ["Music"]');
+  }
+  return problems;
+}
+
+function validateIntegration(integration: IntegrationDefinition, dir: string): string[] {
+  const problems = listenerProblems(integration);
+  // One id per folder, so two integrations can never share one.
+  if (integration.id !== dir) problems.push(`the id of an integration is its folder name, "${dir}"`);
+  if (typeof integration.name !== 'string' || !integration.name) problems.push('missing/empty required string field "name"');
+  if (integration.requiredEnvKeys !== undefined && !Array.isArray(integration.requiredEnvKeys)) problems.push('requiredEnvKeys must be a list of names');
+  return problems;
+}
+
 /** Returns a list of contract violations (empty = valid). Keeps error messages actionable for plugin authors. */
 function validatePlugin(p: PluginDefinition, dir: string): string[] {
   const problems: string[] = [];
@@ -155,6 +193,7 @@ function validatePlugin(p: PluginDefinition, dir: string): string[] {
       }
     }
   }
+  problems.push(...listenerProblems(p));
   for (const fn of ['getStats', 'formatForView', 'findDuplicate', 'getVariants'] as const) {
     if (typeof (p as any)[fn] !== 'function') problems.push(`missing required method "${fn}()"`);
   }

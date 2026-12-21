@@ -462,6 +462,74 @@ Once the basics work, these let your plugin do more, all still without touching 
 
 Reach for these only when you need them. Many plugins never do.
 
+## Reacting to changes: item events
+
+A plugin can be told when items change, to keep something else in step with them: another service,
+a file, a notification. Three optional hooks, on any plugin:
+
+```ts
+listensTo: ['Music'],                      // kinds to hear about; left out, a type hears its own items
+
+async onItemSaved(item, ctx) {
+  // ctx.created    true for a new item
+  // ctx.changed    fields that changed: ['label', 'extra.custom_ab12']
+  // ctx.previous   the item as it was, null for a new one
+  // ctx.kind, ctx.collection
+},
+async onItemDeleted(item, ctx) { /* the item as it was */ },
+async onItemsRestored(ctx) { /* a backup replaced everything: ctx.collection, or null for the whole instance */ }
+```
+
+What you can rely on:
+
+- **It never gets in the way.** The hooks run after the change is stored, on the side. One that fails
+  is logged, one that takes more than 30 seconds is no longer waited for.
+- **Every way in counts:** forms, imports, syncs, bulk edits, moving a wish into the collection
+  (`changed` holds `in_wishlist`).
+- **One at a time, in order.** What others write to the same item within half a second is told as one
+  event, with the item as it is after all of it.
+- **Only real changes.** Dates of change and sort keys are not listed, nor told on their own.
+- **No loops.** What your plugin writes from a hook, or from its `start()`, is not told back to it.
+- `item` and `ctx.previous` are copies. To change the item, write it with `db.items.updateOne`.
+
+What you cannot: events are not kept. Those waiting when the server stops are lost, so a plugin that
+must miss nothing also needs a full pass of its own, from `start()` or after `onItemsRestored`. They
+need the default SQLite storage.
+
+### An integration: a plugin with no type
+
+A plugin that only connects DVinyl to something else has nothing to collect. Its folder exports an
+`IntegrationDefinition` instead of a `PluginDefinition`:
+
+```ts
+// plugins/tapes/index.ts
+import { IntegrationDefinition } from '../../core/types';
+
+const tapes: IntegrationDefinition = {
+  integration: true,
+  id: 'tapes',                             // the folder name
+  name: 'Tapes',
+  requiredEnvKeys: ['TAPES_URL'],          // off until all of them are set
+  listensTo: ['Music'],                    // left out: every kind
+
+  async onItemSaved(item, ctx) {
+    if (item.in_wishlist) return;
+    await fetch(`${process.env.TAPES_URL}/records/${item._id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ artist: item.artist, title: item.title }),
+      signal: AbortSignal.timeout(10_000)
+    });
+  }
+};
+
+export default tapes;
+```
+
+It hears about every collection of the instance: check `ctx.collection` if it should only follow some.
+An item holds everything its owner typed, the price paid and the notes included, so send out only the
+fields the other side needs.
+
 ## Translations
 
 Every `label` you use is an **i18n key**, resolved from the files in [`locales/`](../locales). Add
