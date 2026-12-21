@@ -36,20 +36,30 @@
             let from = null;
             const body = box.querySelector('.box3d-body');
             const set = value => { angle = value; body.style.setProperty('--ry', angle + 'deg'); };
-            box.addEventListener('pointerdown', event => {
+            // The whole frame turns the box, so a press just beside it counts too.
+            const area = box.closest('.box3d-frame');
+            area.addEventListener('pointerdown', event => {
+                if (event.button > 0 || !event.isPrimary) return;
+                // Taken where it stands, even in the middle of the turn it makes on arrival.
+                const at = new DOMMatrix(getComputedStyle(body).transform);
+                body.style.transition = '';
+                set(Math.atan2(-at.m13, at.m11) * 180 / Math.PI);
                 from = event.clientX;
                 box.classList.add('is-turning');
-                box.setPointerCapture(event.pointerId);
+                area.setPointerCapture(event.pointerId);
             });
-            box.addEventListener('pointermove', event => {
+            // With something selected on the page, the browser would start dragging the
+            // selection instead, and cancel the turn.
+            area.addEventListener('dragstart', event => event.preventDefault());
+            area.addEventListener('pointermove', event => {
                 if (from === null) return;
                 set(angle + (event.clientX - from) * 0.5);
                 from = event.clientX;
             });
             const stop = () => { from = null; box.classList.remove('is-turning'); };
-            box.addEventListener('pointerup', stop);
-            box.addEventListener('pointercancel', stop);
-            box.addEventListener('dblclick', () => set(FRONT));
+            area.addEventListener('pointerup', stop);
+            area.addEventListener('pointercancel', stop);
+            area.addEventListener('dblclick', () => set(FRONT));
             box.addEventListener('keydown', event => {
                 if (event.key === 'ArrowLeft') { set(angle - 15); event.preventDefault(); }
                 if (event.key === 'ArrowRight') { set(angle + 15); event.preventDefault(); }

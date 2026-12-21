@@ -206,15 +206,18 @@
     object-fit: contain;
 }
 
-/* Turned by hand on the detail page. */
-.box3d[data-box3d="interactive"] {
+/* Turned by hand on the detail page, from anywhere in its frame. */
+.box3d-frame:has(> .box3d[data-box3d="interactive"]) {
     cursor: grab;
     touch-action: pan-y;
-    outline: none;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
+.box3d[data-box3d="interactive"] { outline: none; }
+
 .box3d[data-box3d="interactive"] .box3d-body { transition: transform 0.5s ease; }
-.box3d[data-box3d="interactive"].is-turning { cursor: grabbing; }
+.box3d-frame:has(> .box3d.is-turning) { cursor: grabbing; }
 .box3d[data-box3d="interactive"].is-turning .box3d-body { transition: none; }
 .box3d[data-box3d="interactive"]:focus-visible .box3d-front { box-shadow: 0 0 0 3px rgb(59 130 246 / 0.8); }
 
