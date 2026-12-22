@@ -311,6 +311,9 @@ In practice, that means:
   folders on startup.
 - **They travel with an instance backup.** An instance export includes your no-code plugin
   definitions along with everything else, and restoring brings them back.
+- **They are shared by the whole instance.** A collection admin can edit or delete one as long as
+  only their collection uses it. Once another collection has it turned on, or holds items of it,
+  only the instance admin can.
 
 ## 🗑️ Full reset & Data loss
 

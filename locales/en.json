@@ -1615,6 +1615,7 @@
     "cz_detail_default": "Default",
     "title": "Plugin editor",
     "subtitle": "Create your own collection type (figures, cards, comics...) without writing code. The plugin is generated in the plugins/ folder and becomes usable immediately, just like the built-in modules. Plugins created here are manual-entry only (no external API).",
+    "shared_locked": "Used by another collection: only the instance admin can edit or delete it.",
     "existing_title": "My custom plugins",
     "section_identity": "Identity",
     "name_label": "Plugin name",

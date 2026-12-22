@@ -1667,6 +1667,7 @@
     "cz_detail_default": "Predefinito",
     "title": "Editor di plugin",
     "subtitle": "Crea il tuo tipo di collezione (statuine, carte, fumetti...) senza scrivere codice. Il plugin viene generato nella cartella plugins/ e diventa subito utilizzabile, come i moduli nativi. I plugin creati qui funzionano solo con inserimento manuale (nessuna API esterna).",
+    "shared_locked": "Usato da un'altra collezione: solo l'amministratore dell'istanza può modificarlo o eliminarlo.",
     "existing_title": "I miei plugin personalizzati",
     "section_identity": "Identità",
     "name_label": "Nome del plugin",

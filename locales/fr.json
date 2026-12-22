@@ -1615,6 +1615,7 @@
     "cz_detail_default": "Par défaut",
     "title": "Éditeur de plugins",
     "subtitle": "Créez votre propre type de collection (figurines, cartes, BD...) sans écrire de code. Le plugin est généré dans le dossier plugins/ et devient utilisable immédiatement, comme les modules natifs. Les plugins créés ici fonctionnent en saisie manuelle (pas d'API externe).",
+    "shared_locked": "Utilisé par une autre collection : seul l'admin de l'instance peut le modifier ou le supprimer.",
     "existing_title": "Mes plugins custom",
     "section_identity": "Identité",
     "name_label": "Nom du plugin",

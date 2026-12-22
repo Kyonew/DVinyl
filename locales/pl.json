@@ -1623,6 +1623,7 @@
     "cz_detail_default": "Domyślnie",
     "title": "Edytor wtyczek",
     "subtitle": "Utwórz własny rodzaj kolekcji (figurki, karty, komiksy...) bez pisania kodu. Wtyczka powstanie w folderze plugins/ i od razu będzie dostępna, tak jak wbudowane moduły. Utworzone tutaj wtyczki obsługują tylko wpisy ręczne (bez zewnętrznego API).",
+    "shared_locked": "Używana przez inną kolekcję: tylko administrator instancji może ją edytować lub usunąć.",
     "existing_title": "Moje własne wtyczki",
     "section_identity": "Dane podstawowe",
     "name_label": "Nazwa wtyczki",

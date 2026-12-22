@@ -1667,6 +1667,7 @@
     "cz_detail_default": "Por defecto",
     "title": "Editor de plugins",
     "subtitle": "Crea tu propio tipo de colección (figuras, cartas, cómics...) sin escribir código. El plugin se genera en la carpeta plugins/ y se puede usar de inmediato, como los módulos nativos. Los plugins creados aquí funcionan solo con entrada manual (sin API externa).",
+    "shared_locked": "Lo usa otra colección: solo el administrador de la instancia puede editarlo o eliminarlo.",
     "existing_title": "Mis plugins personalizados",
     "section_identity": "Identidad",
     "name_label": "Nombre del plugin",

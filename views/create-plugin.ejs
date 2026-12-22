@@ -72,6 +72,9 @@
                     <div class="min-w-0 flex-1">
                         <div class="font-bold text-sm truncate"><%= cp.config.label %></div>
                         <div class="text-[11px] opacity-50 font-mono">/<%= cp.config.id %> · <%= cp.itemCount %> <%= t('common.items') %></div>
+                        <% if (!cp.manageable) { %>
+                            <div class="text-[11px] opacity-70 mt-0.5"><i class="fa-solid fa-lock mr-1"></i><%= t('create_plugin.shared_locked') %></div>
+                        <% } %>
                         <% const cpLookalikes = Object.keys((customizablePlugins.find(c => c.id === cp.config.id) || {}).lookalikes || {}).length; %>
                         <% if (cpLookalikes > 0) { %>
                             <div class="text-[11px] font-bold text-yellow-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i><%= t('create_plugin.fields_to_review', { count: cpLookalikes }) %></div>
@@ -82,6 +85,7 @@
                             class="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-primary-theme hover:text-white transition-all">
                             <i class="fa-solid fa-palette text-xs"></i>
                         </button>
+                        <% if (cp.manageable) { %>
                         <a href="<%= baseUrl %>/create-plugin?edit=<%= cp.config.id %>" title="<%= t('common.edit') %>"
                             class="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-primary-theme hover:text-white transition-all">
                             <i class="fa-solid fa-pen text-xs"></i>
@@ -91,6 +95,7 @@
                             class="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-red-500 hover:text-white transition-all">
                             <i class="fa-solid fa-trash text-xs"></i>
                         </button>
+                        <% } %>
                     </div>
                 </div>
             <% }) %>
