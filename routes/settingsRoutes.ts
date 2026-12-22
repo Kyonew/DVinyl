@@ -7,6 +7,7 @@ import bcrypt from 'bcrypt';
 import { db } from '../core/db';
 import { and, eq, idOf, isId } from '../core/db/query';
 import { requireAuth } from '../middleware/authMiddleware';
+import { MAX_AVATAR_BYTES, storeAvatar } from '../core/avatarStorage';
 import { usernameTaken } from '../core/accounts';
 import { SUPPORTED_CURRENCIES, SUPPORTED_LANGUAGES, currencyLabel } from '../config/constants';
 import { viewRegistry } from '../core/viewRegistry';
@@ -14,7 +15,6 @@ import { applyHomeCollection, HOME_PAGES, isHomePage } from '../utils/homePage';
 
 const router = express.Router();
 
-const AVATARS_DIR = path.join(__dirname, '../public/uploads/avatars');
 const DEFAULT_AVATAR = '/ressources/no-pp.jpg';
 
 // Removes a user's previously uploaded avatar file from disk, if any (never touches the default image).
@@ -24,39 +24,19 @@ const removeAvatarFile = (avatarPath?: string | null) => {
     if (fs.existsSync(absolutePath)) fs.unlinkSync(absolutePath);
 };
 
-const EXT_BY_CONTENT_TYPE: Record<string, string> = {
-    'image/jpeg': '.jpg',
-    'image/png': '.png',
-    'image/gif': '.gif',
-    'image/webp': '.webp'
-};
-
-// Multer configuration (image uploads)
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        const dir = path.join(__dirname, '../public/uploads/avatars');
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        cb(null, dir);
-    },
-    filename: (req, file, cb) => {
-        // Keep a timestamp to avoid browser cache and include user ID for clarity
-        const ext = EXT_BY_CONTENT_TYPE[file.mimetype] || '.jpg';
-        const userId = (req as any).user ? (req as any).user._id : 'unknown'; // req.user is available via requireAuth
-        cb(null, `avatar-${userId}-${Date.now()}${ext}`);
-    }
-});
-
-// Note: Multer runs before route handlers so accessing res.locals.user can be tricky.
-// We include the user id in the filename (or use a wrapper) to associate uploads.
+// Kept in memory until the bytes are known to be a picture (core/avatarStorage.ts)
 const upload = multer({
-    storage: storage,
-    fileFilter: (req, file, cb) => {
-        const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-        if (allowedTypes.includes(file.mimetype)) cb(null, true);
-        else cb(new Error('Format non supporté (JPG, PNG, GIF, WEBP uniquement).'));
-    },
-    limits: { fileSize: 5 * 1024 * 1024 },
+    storage: multer.memoryStorage(),
+    limits: { files: 1, fileSize: MAX_AVATAR_BYTES },
 });
+
+// A refused upload (too large, malformed) is answered like any other bad picture.
+const receiveAvatar = (req: any, res: any, next: any) => {
+    upload.single('avatar')(req, res, (err: any) => {
+        if (err) return res.status(400).json({ success: false, message: req.t('messages.avatar_upload_error') });
+        next();
+    });
+};
 
 
 // Routes
@@ -109,19 +89,20 @@ router.post('/update-username', requireAuth, async (req, res) => {
 });
 
 // Upload avatar
-router.post('/upload-avatar', requireAuth, upload.single('avatar'), async (req, res) => {
-    // Multer error handling
+router.post('/upload-avatar', requireAuth, receiveAvatar, async (req, res) => {
     if (!req.file) return res.status(400).json({ success: false, message: req.t('messages.avatar_upload_error') });
 
     try {
         const userId = res.locals.user._id;
+
+        const newAvatarPath = await storeAvatar(req.file.buffer, userId);
+        if (!newAvatarPath) return res.status(400).json({ success: false, message: req.t('messages.avatar_upload_error') });
 
         // Retrieve previous avatar to remove it from disk
         const currentUser = await db.users.findById(idOf(userId), { defaults: true });
         removeAvatarFile(currentUser?.img);
 
         // Update DB with new path
-        const newAvatarPath = `/uploads/avatars/${req.file.filename}`;
         await db.users.updateOne(eq('_id', idOf(userId)), { set: { img: newAvatarPath } });
 
         res.json({ success: true, message: req.t('messages.avatar_updated'), avatarPath: newAvatarPath });
@@ -150,17 +131,11 @@ router.post('/import-gravatar', requireAuth, async (req, res) => {
             return res.status(502).json({ success: false, message: req.t('messages.generic_error') });
         }
 
-        const contentType = gravatarRes.headers.get('content-type') || 'image/jpeg';
-        const ext = EXT_BY_CONTENT_TYPE[contentType] || '.jpg';
-        const buffer = Buffer.from(await gravatarRes.arrayBuffer());
-
-        if (!fs.existsSync(AVATARS_DIR)) fs.mkdirSync(AVATARS_DIR, { recursive: true });
-        const filename = `avatar-${userId}-${Date.now()}${ext}`;
-        fs.writeFileSync(path.join(AVATARS_DIR, filename), buffer);
+        const newAvatarPath = await storeAvatar(Buffer.from(await gravatarRes.arrayBuffer()), userId);
+        if (!newAvatarPath) return res.status(502).json({ success: false, message: req.t('messages.generic_error') });
 
         removeAvatarFile(currentUser.img);
 
-        const newAvatarPath = `/uploads/avatars/${filename}`;
         await db.users.updateOne(eq('_id', idOf(userId)), { set: { img: newAvatarPath } });
 
         res.json({ success: true, message: req.t('messages.avatar_updated'), avatarPath: newAvatarPath });

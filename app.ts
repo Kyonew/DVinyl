@@ -6,6 +6,7 @@ import { runAs, startItemEvents } from './core/itemEvents';
 import { pixelIcon } from './core/pixelIcons';
 import session from 'express-session';
 import path from 'path';
+import { staticFileHeaders } from './core/uploadHeaders';
 import { checkUser } from './middleware/authMiddleware.js';
 import cookieParser from 'cookie-parser';
 import http from 'http';
@@ -202,9 +203,12 @@ attachNotificationSockets(io);
 // Global middlewares
 // nosniff on the whole static tree, because part of it is now supplied by users: an
 // uploaded item image is only ever served as the image/jpeg its extension declares,
-// never as whatever a browser might decide the bytes look like.
+// never as whatever a browser might decide the bytes look like. See core/uploadHeaders.ts
+// for the uploads that are no picture.
 app.use(BASE_URL, express.static(path.join(__dirname, 'public'), {
-  setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff')
+  setHeaders: (res, filePath) => {
+    for (const [name, value] of Object.entries(staticFileHeaders(filePath))) res.setHeader(name, value);
+  }
 }));
 // Mounted with the static assets: no session, no settings, no collection lookup needed
 app.use(BASE_URL + '/plugin-assets', pluginAssetRoutes);
