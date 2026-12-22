@@ -371,6 +371,7 @@
     "local_connection": "Локально",
     "time_ago_min": "{{count}} мин назад",
     "confirm_reset": "Сбросить пароль для {{name}}?",
+    "confirm_reset_sso": "Привязка аккаунта к SSO тоже будет удалена. Пользователь войдёт с новым паролем, а затем снова привяжет SSO в настройках.",
     "confirm_delete_user": "Удалить {{name}} навсегда?",
     "confirm_block_ip": "Заблокировать адрес {{ip}}?\nДоступ к сайту закроется.",
     "import_discogs_btn": "Импорт из Discogs",

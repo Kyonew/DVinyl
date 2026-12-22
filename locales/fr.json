@@ -356,6 +356,7 @@
     "local_connection": "Local",
     "time_ago_min": "Il y a {{count}} min",
     "confirm_reset": "Réinitialiser le mot de passe de {{name}} ?",
+    "confirm_reset_sso": "Le lien SSO du compte sera aussi retiré. La personne se connecte avec le nouveau mot de passe, puis lie à nouveau le SSO depuis ses paramètres.",
     "confirm_delete_user": "SUPPRIMER DÉFINITIVEMENT {{name}} ?",
     "confirm_block_ip": "BLOQUER L'IP {{ip}} ?\nIl ne pourra plus accéder au site.",
     "import_discogs_btn": "Import Discogs",

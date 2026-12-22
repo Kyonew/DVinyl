@@ -1,4 +1,8 @@
 <%- include('partials/header') %>
+<%
+  // A password reset unlinks SSO, unless SSO is the only way in (giveNewPassword).
+  const resetNote = oidcEnabled && !localLoginDisabled ? '\n\n' + t('admin.confirm_reset_sso') : '';
+%>
 
     <!-- Loaded up here, not at the bottom of the page: the partials included below open
          their own socket as they are parsed, so `io` has to exist before they run. -->
@@ -488,7 +492,7 @@
                                                 <div class="flex justify-end gap-2">
                                                     <% if (!mu.isAdmin) { %>
                                                         <form action="<%= baseUrl %>/admin/members/reset-password" method="POST"
-                                                            onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: mu.username })) %>)">
+                                                            onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: mu.username }) + resetNote) %>)">
                                                             <input type="hidden" name="userId" value="<%= mu._id %>">
                                                             <button type="submit"
                                                                 class="text-yellow-600 bg-yellow-100 dark:bg-yellow-500/10 p-2 rounded-lg transition-colors hover:brightness-110"

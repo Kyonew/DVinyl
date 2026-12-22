@@ -1,4 +1,8 @@
 <%- include('partials/header') %>
+<%
+  // A password reset unlinks SSO, unless SSO is the only way in (giveNewPassword).
+  const resetNote = oidcEnabled && !localLoginDisabled ? '\n\n' + t('admin.confirm_reset_sso') : '';
+%>
 
     <div class="max-w-screen-xl mx-auto px-4 max-sm:px-0 pb-20 space-y-10">
 
@@ -432,7 +436,7 @@
                                         <td class="px-6 py-4 text-right flex justify-end gap-2">
                                             <% if (!isOtherAdmin) { %>
                                             <form action="<%= baseUrl %>/admin/reset-password" method="POST"
-                                                onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: u.username })) %>)">
+                                                onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: u.username }) + resetNote) %>)">
                                                 <input type="hidden" name="userId" value="<%= u._id %>">
                                                 <button type="submit"
                                                     class="text-yellow-600 bg-yellow-100 dark:bg-yellow-500/10 p-2 rounded-lg transition-colors hover:brightness-110"
@@ -511,7 +515,7 @@
                                     <div class="flex gap-2">
                                         <% if (!isOtherAdmin) { %>
                                         <form action="<%= baseUrl %>/admin/reset-password" method="POST"
-                                            onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: u.username })) %>)">
+                                            onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: u.username }) + resetNote) %>)">
                                             <input type="hidden" name="userId" value="<%= u._id %>">
                                             <button type="submit"
                                                 class="text-yellow-600 bg-yellow-50 dark:bg-yellow-500/10 px-4 py-2 rounded-xl border border-yellow-200 dark:border-yellow-500/20 text-sm font-bold">
@@ -934,7 +938,7 @@
                                                 <div class="flex justify-end gap-2 opacity-100 transition-opacity">
                                                     <% if (log.user) { %>
                                                         <form action="<%= baseUrl %>/admin/reset-password" method="POST"
-                                                            onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: log.username })) %>)">
+                                                            onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: log.username }) + resetNote) %>)">
                                                             <input type="hidden" name="userId" value="<%= log.user %>">
                                                             <button type="submit"
                                                                 class="bg-black/5 dark:bg-white/5 hover:bg-yellow-500 hover:text-white p-2 rounded-xl border border-transparent transition-colors"

@@ -88,6 +88,7 @@
     "confirm_block_ip": "IP {{ip}} BLOCKIEREN?\nSie können dann nicht mehr auf die Website zugreifen.",
     "confirm_delete_user": "{{name}} DAUERHAFT LÖSCHEN?",
     "confirm_reset": "Passwort für {{name}} zurücksetzen?",
+    "confirm_reset_sso": "Die SSO-Verknüpfung des Kontos wird ebenfalls aufgehoben. Die Person meldet sich mit dem neuen Passwort an und verknüpft SSO danach in den Einstellungen erneut.",
     "delete_confirm": "{{count}} Artikel gelöscht.",
     "delete_last.title": "Letzte Elemente löschen",
     "delete_last.subtitle": "Nützlich nach einem fehlgeschlagenen Import. Löscht die letzten N Elemente des ausgewählten Typs.",

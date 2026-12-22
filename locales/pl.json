@@ -371,6 +371,7 @@
     "local_connection": "Lokalne",
     "time_ago_min": "{{count}} min temu",
     "confirm_reset": "Zresetować hasło użytkownika {{name}}?",
+    "confirm_reset_sso": "Połączenie konta z SSO również zostanie usunięte. Użytkownik loguje się nowym hasłem, a potem ponownie łączy SSO w ustawieniach.",
     "confirm_delete_user": "TRWALE USUNĄĆ UŻYTKOWNIKA {{name}}?",
     "confirm_block_ip": "ZABLOKOWAĆ IP {{ip}}?\nDostęp do witryny z tego adresu zostanie zablokowany.",
     "import_discogs_btn": "Import z Discogs",

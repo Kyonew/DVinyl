@@ -88,6 +88,7 @@
     "confirm_block_ip": "BLOCCARE IP {{ip}}?\nNon potranno più accedere al sito.",
     "confirm_delete_user": "ELIMINARE PERMANENTEMENTE {{name}}?",
     "confirm_reset": "Reimpostare la password per {{name}}?",
+    "confirm_reset_sso": "Verrà rimosso anche il collegamento SSO dell'account. La persona accede con la nuova password, poi collega di nuovo l'SSO dalle impostazioni.",
     "delete_confirm": "{{count}} elemento/i eliminato/i.",
     "delete_last.title": "Elimina gli ultimi elementi",
     "delete_last.subtitle": "Utile dopo un'importazione non riuscita. Elimina gli ultimi N elementi del tipo selezionato.",

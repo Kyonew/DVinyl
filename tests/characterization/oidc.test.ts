@@ -101,6 +101,11 @@ for (const localLogin of [true, false]) {
         const [account] = await byEmail('victim@example.test');
         assert.equal(account.oidc?.sub, undefined);
 
+        // The admin is told before a reset that it unlinks SSO, as a line of its own.
+        for (const page of ['/admin', '/admin/instance']) {
+          assert.match((await admin.get(page)).text, /confirm\(&#34;Reset password for attacker\?\\n\\nThe account&#39;s SSO link will also be removed/, page);
+        }
+
         // Even with an identity of their own linked to it, they are out once an admin
         // resets the password, by either of the two ways.
         const own = { sub: 'attacker', email: 'attacker@example.test', email_verified: true };
@@ -150,6 +155,9 @@ for (const localLogin of [true, false]) {
         assert.equal((await app.client().postJson('/login', { email: ADMIN.email, password: ADMIN.password })).status, 403);
 
         // A reset leaves the identity: it is the only way in here.
+        const instance = (await client.get('/admin/instance')).text;
+        assert.match(instance, /Reset password for/);
+        assert.doesNotMatch(instance, /SSO link will also be removed/);
         await tick();
         const [account] = await byEmailWith(client, ADMIN.email);
         assert.equal((await client.postForm('/admin/reset-password', { userId: String(account._id) })).status, 200);

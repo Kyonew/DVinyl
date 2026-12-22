@@ -371,6 +371,7 @@
     "local_connection": "Local",
     "time_ago_min": "{{count}} min ago",
     "confirm_reset": "Reset password for {{name}}?",
+    "confirm_reset_sso": "The account's SSO link will also be removed. The person signs in with the new password, then links SSO again from their settings.",
     "confirm_delete_user": "PERMANENTLY DELETE {{name}}?",
     "confirm_block_ip": "BLOCK IP {{ip}}?\nThey will no longer be able to access the site.",
     "import_discogs_btn": "Discogs Import",
