@@ -329,6 +329,10 @@ describe('custom plugins', { skip: !backend }, () => {
     item.inside = 'Top shelf';
     item.purchase_currency = 'Shells';
     dump.settings[0].pluginCustomization = { comics: { cardFields: ['inside', 'issue', 'condition'], detailFields: { inside: 'more' } } };
+    dump.settings[0].savedFilters = [
+      { id: 'a1', name: 'Bought in 2020', query: 'nf_condition_from=2020-01-01&nf_condition_to=2020-12-31&type=comics' },
+      { id: 'a2', name: 'Another type', query: 'nf_condition=x&type=music' }
+    ];
     const reply = await admin.postJson('/backup/import', dump);
     assert.equal(reply.status, 200, reply.text);
     admin = await login(app, ADMIN.email, ADMIN.password);
@@ -347,6 +351,9 @@ describe('custom plugins', { skip: !backend }, () => {
     assert.deepEqual(cosmetics.cardFields, ['inside_field', 'issue', 'condition_field']);
     assert.match((await admin.get(`/comics/edit/${restored._id}`)).text, /name="condition_field"/, 'the field is on the form');
     assert.deepEqual(cosmetics.detailFields, { inside_field: 'more' });
+    assert.deepEqual(after.settings[0].savedFilters.map((v: any) => v.query),
+      ['nf_condition_field_from=2020-01-01&nf_condition_field_to=2020-12-31&type=comics', 'nf_condition=x&type=music'],
+      'a saved view follows the field of its own type');
     assert.deepEqual(listedTitles((await admin.get('/collection?type=comics&limit=200')).text, after), ['Watchmen'],
       'the item is no longer taken as stored in a box');
   });
@@ -370,5 +377,25 @@ describe('custom plugins', { skip: !backend }, () => {
     assert.equal(restored.purchase_currency_field, 'Shells');
     assert.deepEqual(restored.condition || [], []);
     assert.equal(String(restored.condition_field).slice(0, 10), '2020-05-04');
+  });
+
+  it('reads the settings of a collection dump by the names of the release that wrote it', async () => {
+    const restore = async (version: string) => {
+      const backup = (await admin.get('/backup/collection/export')).json();
+      const settings = Array.isArray(backup.settings) ? backup.settings[0] : backup.settings;
+      settings.pluginCustomization = { comics: { cardFields: ['issue', 'condition'], cornerField: 'condition', filters: { condition: true } } };
+      settings.savedFilters = [{ id: 'b1', name: 'View', query: 'nf_condition_from=2020-01-01&type=comics' }];
+      backup.metadata.version = version;
+      const reply = await admin.postJson('/backup/collection/import', backup);
+      assert.equal(reply.status, 200, reply.text);
+      const { pluginCustomization, savedFilters } = (await exportInstance(admin)).settings[0];
+      const { cardFields, cornerField, filters } = pluginCustomization.comics;
+      return [cardFields, cornerField, filters, savedFilters[0].query];
+    };
+    assert.deepEqual(await restore('4.0.1'),
+      [['issue', 'condition_field'], 'condition_field', { condition_field: true }, 'nf_condition_field_from=2020-01-01&type=comics']);
+    assert.deepEqual(await restore('4.1.0'),
+      [['issue', 'condition'], 'condition', { condition: true }, 'nf_condition_from=2020-01-01&type=comics'],
+      'since 4.1.0 that name is the condition of the copy');
   });
 });

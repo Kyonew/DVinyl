@@ -86,7 +86,7 @@
     },
     "blocked_ips_title": "IP bloccati ({{count}})",
     "confirm_block_ip": "BLOCCARE IP {{ip}}?\nNon potranno più accedere al sito.",
-    "confirm_delete_user": "ELIMINARE PERMANENTEMENTE {{nome}}?",
+    "confirm_delete_user": "ELIMINARE PERMANENTEMENTE {{name}}?",
     "confirm_reset": "Reimpostare la password per {{name}}?",
     "delete_confirm": "{{count}} elemento/i eliminato/i.",
     "delete_last.title": "Elimina gli ultimi elementi",

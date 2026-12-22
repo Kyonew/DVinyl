@@ -23,6 +23,7 @@ import { importableFields, fieldValue, ImportTargetField } from '../core/csvMapp
 // Read from package.json rather than copied, which is how it came to say 3.1.0 on 3.1.1.
 const pkg = require('../package.json');
 import { liftLegacyAccountFields, migrateDatabase, migratePluginItems, normalizeThemePresets } from '../utils/migrate';
+import { settingsWithRenamedFields } from '../utils/migrateReservedFieldNames';
 import { migrateExtraFieldIdentities } from '../utils/migrateExtraFieldIdentities';
 import { seedFurnitureFromLocations } from '../core/shelfStore';
 import { findDuplicateCellKey } from '../utils/shelfHelpers';
@@ -975,9 +976,12 @@ const restoreCollection = async (req: any, res: any) => {
         // The collection's settings, when the dump carries them, are replaced after the
         // wipe too: put in shape and checked now, so a record the rules refuse leaves the
         // collection as it was instead of without settings.
+        const customPlugins = (await db.customPlugins.find(all())).map((plugin: any) => plugin.config);
         const settingsToRestore = restorableSettings(
             { settings: Array.isArray(data.settings) ? data.settings[0] : data.settings }, true
-        ).map(({ _id, __v, ...clean }: any) => ({ ...clean, collection: activeCollectionId }))[0] || null;
+        ).map(({ _id, __v, ...clean }: any) => settingsWithRenamedFields(
+            { ...clean, collection: activeCollectionId }, data.metadata?.version, customPlugins
+        ))[0] || null;
         const invalidSettings = settingsToRestore ? db.settings.validate(settingsToRestore) : null;
         if (invalidSettings) {
             await cleanupImportedImages(req);

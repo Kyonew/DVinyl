@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isItemSubPage } from '../core/helpers';
+import { isItemSubPage, safeReturnPath } from '../core/helpers';
 
 // The detail route treats a Referer that is one of a plugin's own item pages as "not a
 // listing" and drops it as a back target, so the detail page and its Copy/Edit form don't
@@ -43,4 +43,14 @@ test('another plugin\'s listing is not this plugin\'s item page', () => {
 test('a non-id path under the prefix is not treated as an item page', () => {
   // e.g. an add form or an unknown action with no 24-hex id
   assert.equal(isItemSubPage(`${PREFIX}/add`, PREFIX), false);
+});
+
+test('a return path never leaves the instance', () => {
+  const HOST = 'here.test:3099';
+  for (const away of ['//evil.example/x', '/\\evil.example', 'http://evil.example/x',
+    `http://${HOST}//evil.example/x`, `http://${HOST}/\\evil.example`, `http://${HOST}/.//evil.example`]) {
+    assert.equal(safeReturnPath(away, HOST), '', away);
+  }
+  assert.equal(safeReturnPath(`http://${HOST}/collection?type=music`, HOST), '/collection?type=music');
+  assert.equal(safeReturnPath('/lists', HOST), '/lists');
 });

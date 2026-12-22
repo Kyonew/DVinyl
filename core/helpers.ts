@@ -131,6 +131,9 @@ export function safeReturnPath(candidate: any, host?: string): string {
     } catch {
       return '';
     }
+    // The path of an address on this host can still start with two slashes
+    // (`http://here//evil.example`), and on its own it would name another site.
+    if (/^\/[\\/]/.test(path)) return '';
   }
 
   const route = BASE_URL && path.startsWith(BASE_URL) ? path.slice(BASE_URL.length) : path;

@@ -2,6 +2,7 @@ import { db } from '../core/db';
 import { all, and, eq, exists, idOf, isId } from '../core/db/query';
 import { FIELD_NAME_RE, RESERVED_FIELD_NAMES } from '../core/customPluginStore';
 import { CONDITION_FIELD, isConditionValue } from '../core/copyCondition';
+import { canonicalQuery } from '../core/savedFilters';
 import type { CustomPluginConfig } from '../core/customPlugin';
 
 // Item paths the core took after no-code plugins could already name a field after them.
@@ -75,6 +76,65 @@ export function renameFieldReferences(cosmetics: any, renames: Map<string, strin
 }
 
 /**
+ * A type's saved views, asking for every renamed field under its new name. A view of
+ * another type is left alone: the same parameter means that type's own field there.
+ */
+function renameInViews(views: any, pluginId: string, renames: Map<string, string>): { views: any; changed: boolean } {
+  if (!Array.isArray(views)) return { views, changed: false };
+  let changed = false;
+  const next = views.map((view: any) => {
+    if (typeof view?.query !== 'string') return view;
+    const params = new URLSearchParams(view.query);
+    if (params.get('type') !== pluginId) return view;
+    let moved = false;
+    for (const [from, to] of renames) {
+      // The parameter of a plugin field's filter, and its two bounds (filterParam).
+      for (const bound of ['', '_from', '_to']) {
+        const value = params.get(`nf_${from}${bound}`);
+        if (value === null) continue;
+        params.delete(`nf_${from}${bound}`);
+        params.set(`nf_${to}${bound}`, value);
+        moved = true;
+      }
+    }
+    if (!moved) return view;
+    changed = true;
+    return { ...view, query: canonicalQuery(params.toString()) };
+  });
+  return { views: changed ? next : views, changed };
+}
+
+/** What a collection's settings say of one type's renamed fields, or null when nothing names them. */
+export function renamedSettingsPatch(settings: any, pluginId: string, renames: Map<string, string>): Record<string, any> | null {
+  const set: Record<string, any> = {};
+  const customization = settings?.pluginCustomization || {};
+  const display = renameFieldReferences(customization[pluginId], renames);
+  if (display.changed) set.pluginCustomization = { ...customization, [pluginId]: display.cosmetics };
+  const saved = renameInViews(settings?.savedFilters, pluginId, renames);
+  if (saved.changed) set.savedFilters = saved.views;
+  return Object.keys(set).length > 0 ? set : null;
+}
+
+/**
+ * The settings of a collection dump, naming the fields of the no-code plugins as this
+ * instance has them: a dump written before the core took a path still names the field
+ * after it. From the release that took the path on, that name is the core's own.
+ */
+export function settingsWithRenamedFields(settings: any, dumpVersion: unknown, plugins: CustomPluginConfig[]): any {
+  const [major = 0, minor = 0] = String(dumpVersion || '0').split('.').map(part => Number.parseInt(part, 10) || 0);
+  const isOlder = (path: string) => major < 4 || (path === CONDITION_FIELD && major === 4 && minor < 1);
+  let result = settings;
+  for (const config of plugins) {
+    const names = new Set((config?.fields || []).map(field => field.name));
+    const renames = new Map([...LATER_CORE_PATHS]
+      .filter(path => isOlder(path) && !names.has(path) && names.has(`${path}_field`))
+      .map(path => [path, `${path}_field`] as [string, string]));
+    if (renames.size > 0) result = { ...result, ...renamedSettingsPatch(result, config.id, renames) };
+  }
+  return result;
+}
+
+/**
  * A no-code plugin made before a core path existed may carry a field of that very name
  * (an "Inside" field, a "Parent" one). Both would then share one path on the
  * item, and the core would read the field as its own: an item whose "Inside" holds a
@@ -126,14 +186,8 @@ export async function migrateReservedFieldNames(): Promise<number> {
     }
 
     for (const settings of await db.settings.find(all())) {
-      const customization = settings.pluginCustomization || {};
-      const { cosmetics, changed } = renameFieldReferences(customization[config.id], renames);
-      if (!changed) continue;
-      await db.settings.updateOne(
-        eq('_id', idOf(settings._id)),
-        { set: { pluginCustomization: { ...customization, [config.id]: cosmetics } } },
-        { asStored: true }
-      );
+      const set = renamedSettingsPatch(settings, config.id, renames);
+      if (set) await db.settings.updateOne(eq('_id', idOf(settings._id)), { set }, { asStored: true });
     }
 
     await db.customPlugins.updateOne(eq('id', config.id), { set: { config: { ...config, fields } } });
