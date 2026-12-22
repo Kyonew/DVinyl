@@ -3,6 +3,7 @@ import { db } from '../db';
 import { isDuplicateError } from '../db/errors';
 import { and, eq, idOf, isId, isIn, ne } from '../db/query';
 import { requireAuth, requireCollectionRole } from '../../middleware/authMiddleware';
+import { visibilityFilter } from '../../utils/visibilityHelper';
 import { clearShelfItems, resolveShelfLocation } from '../shelfStore';
 import {
   locationKey, normalizeLocationName, findDuplicateCellKey, fitGrid,
@@ -59,9 +60,10 @@ router.post('/shelf/move', requireAuth, requireCollectionRole('editor'), async (
     const location = await resolveShelfLocation(activeCollectionId, req.body?.location);
 
     // Scoped to the active collection, like every other item mutation: an id belonging
-    // to a collection the caller is merely a member of elsewhere moves nothing.
+    // to a collection the caller is merely a member of elsewhere moves nothing, nor does
+    // an item hidden from them.
     const result = await db.items.updateMany(
-      and(isIn('_id', valid), eq('collection', idOf(activeCollectionId))),
+      and(isIn('_id', valid), eq('collection', idOf(activeCollectionId)), visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings)),
       { set: { location } }
     );
 

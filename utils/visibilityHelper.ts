@@ -1,6 +1,6 @@
 import { registry } from '../core/registry';
 import { db } from '../core/db';
-import { all, and, eq, Filter, isIn, missing, none, notIn, or } from '../core/db/filter';
+import { all, and, eq, Filter, isIn, missing, none, not, notIn, or } from '../core/db/filter';
 import { idOf } from '../core/db/ids';
 
 /**
@@ -169,8 +169,11 @@ export function visibilityFilter(isAdmin: boolean, settings: AppSettings): Filte
     }
 
     const genres = hiddenGenres || [];
+    const items = (hiddenItems || []).map(idOf);
     return and(
-        notIn('_id', (hiddenItems || []).map(idOf)),
+        notIn('_id', items),
+        // Hiding a show hides its seasons, which have pages of their own
+        notIn('parent', items),
         notIn('genre', genres),
         notIn('genres', genres),
         // Genres and styles overlap, so a hidden genre hides the items styled with it too
@@ -179,6 +182,20 @@ export function visibilityFilter(isAdmin: boolean, settings: AppSettings): Filte
     );
 }
 
+
+/**
+ * The items of a collection the visibility rules hide from whoever is asking. For what
+ * holds references to items (a list) and must tell a hidden one from a deleted one.
+ */
+export async function hiddenItemIds(res: any): Promise<Set<string>> {
+    const visible = visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings);
+    if (visible.op === 'all') return new Set();
+    const hidden = await db.items.find(
+        and(eq('collection', idOf(res.locals.activeCollectionId)), not(visible)),
+        { fields: ['_id'] }
+    );
+    return new Set(hidden.map((item: any) => String(item._id)));
+}
 
 /**
  * What a shelf listing may show: one collection's owned items or wishlist, minus what the

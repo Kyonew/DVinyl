@@ -129,6 +129,22 @@ describe('requests', { skip: !backend }, () => {
     assert.deepEqual((await requestsOn('Abbey Road')).map((r: any) => [r.status, r.step]).sort(), [['accepted', 0], ['cancelled', -1]]);
   });
 
+  it('shows a request about a hidden item to those taking part in it only', async () => {
+    const id = await idOf('Abbey Road');
+    const lent = (await requestsOn('Abbey Road')).find((r: any) => r.status === 'accepted');
+    const [borrower, other] = String(lent.sender) === bobId ? [bob, eve] : [eve, bob];
+    assert.match((await other.get('/requests?box=ongoing')).text, /Abbey Road/);
+    await admin.postForm('/admin/visibility/save', { hiddenItems: JSON.stringify([id]) });
+
+    assert.doesNotMatch((await other.get('/requests?box=ongoing')).text, new RegExp(`Abbey Road|${lent._id}`));
+    assert.equal((await other.get(`/requests/${lent._id}`)).status, 404);
+    assert.match((await borrower.get('/requests?box=ongoing')).text, /Abbey Road/);
+    const before = (await requestsOn('Abbey Road')).length;
+    assert.equal((await other.postForm('/requests', { type: 'borrow', itemId: id, recipient: adminId })).status, 404);
+    assert.equal((await requestsOn('Abbey Road')).length, before);
+    await admin.postForm('/admin/visibility/save', {});
+  });
+
   it('keeps a private request between its two members', async () => {
     const id = await idOf('Blue Train');
     await bob.postForm('/requests', { type: 'gift', itemId: id, recipient: adminId, message: 'Someday?' });

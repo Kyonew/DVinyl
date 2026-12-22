@@ -7,6 +7,7 @@ import {
   Outcome, RequestContext, advanceRequest, answerRequest, cancelRequest, describeRequests,
   OPEN_STATUSES, ownRequest, readableBy, requestableItem, requestsEnabled, sendRequest
 } from '../requests';
+import { hiddenItemIds, visibilityFilter } from '../../utils/visibilityHelper';
 import { typeBySlug } from '../requestTypes';
 import { safeReturnPath } from '../helpers';
 import { clearRead, describeNotification, eventsFor, markRead, notificationsOf, ownNotification, NOTIFICATIONS_PAGE_SIZE } from '../notify';
@@ -64,7 +65,7 @@ router.get('/requests', requireAuth, requireCollectionRole('viewer'), async (req
       inbox: and(ofCollection, eq('recipient', me), eq('status', 'pending')),
       sent: and(ofCollection, eq('sender', me), eq('status', 'pending')),
       // Everything under way that this member may read: theirs, and what every member sees.
-      ongoing: and(ofCollection, eq('status', 'accepted'), readableBy(me)),
+      ongoing: and(ofCollection, eq('status', 'accepted'), readableBy(me, await hiddenItemIds(res))),
       history: and(ofCollection, notIn('status', OPEN_STATUSES), or(eq('sender', me), eq('recipient', me)))
     };
     const counts: Record<string, number> = {};
@@ -98,7 +99,7 @@ router.get('/requests/:id', requireAuth, requireCollectionRole('viewer'), async 
   try {
     if (requestsOff(res)) return res.redirect('/');
     const ctx = contextOf(res);
-    const request = await ownRequest(ctx.collectionId, req.params.id, ctx.userId);
+    const request = await ownRequest(ctx.collectionId, req.params.id, ctx.userId, await hiddenItemIds(res));
     if (!request) return res.status(404).render('404');
     const [row] = await describeRequests([request], ctx, req.t.bind(req));
     res.render('request', {
@@ -137,7 +138,7 @@ router.post('/requests', requireAuth, requireCollectionRole('viewer'), async (re
     if (requestsOff(res)) return res.status(404).render('404');
     const ctx = contextOf(res);
     const type = await typeBySlug(ctx.collectionId, String(req.body.type || ''));
-    const item = await requestableItem(ctx.collectionId, req.body.itemId);
+    const item = await requestableItem(ctx.collectionId, req.body.itemId, visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings));
     if (!type || !item) return res.status(404).render('404');
     const back = safeBack(req.body.back, '/requests?box=sent');
 
@@ -156,7 +157,7 @@ function act(run: (request: any, ctx: RequestContext, req: any) => Promise<Outco
     try {
       if (requestsOff(res)) return res.status(404).render('404');
       const ctx = contextOf(res);
-      const request = await ownRequest(ctx.collectionId, req.params.id, ctx.userId);
+      const request = await ownRequest(ctx.collectionId, req.params.id, ctx.userId, await hiddenItemIds(res));
       if (!request) return res.status(404).render('404');
       const outcome = await run(request, ctx, req);
       res.redirect(withMessage(safeBack(req.body.back, `/requests/${idOf(request._id)}`), outcome.error || done));

@@ -371,6 +371,8 @@ export interface PluginDefinition extends ItemListener {
     body: Record<string, any>;
     ownerId: any;
     collectionId: any;
+    // What this member may see: an item hidden from them is not one to attach to.
+    visible: Filter;
     language?: string;
   }): Promise<boolean>;
 

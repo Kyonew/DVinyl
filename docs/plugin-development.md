@@ -497,7 +497,8 @@ Once the basics work, these let your plugin do more, all still without touching 
   when one submission is not one document. A TV show is stored as a show plus one item per
   season, each with its own cover, year and episodes, linked by the base field `parent`.
   `handleCreate` takes ownership of the whole creation step (return `false` to fall back to the
-  standard single-item save), and `cardContains` words in one line what the item holds
+  standard single-item save; look existing items up with `ctx.visible`, so nothing is attached to
+  one hidden from the member adding), and `cardContains` words in one line what the item holds
   ("Seasons 1 to 4"), returning a translation key and its parameters. The core does the rest on
   its own: a contained item is kept out of every listing and count, deleted with its holder, and
   its link is rebuilt on a restore. See [`plugins/dvds/index.ts`](../plugins/dvds/index.ts).

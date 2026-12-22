@@ -579,6 +579,7 @@ export const dvdPlugin: PluginDefinition = {
     body: Record<string, any>;
     ownerId: any;
     collectionId: any;
+    visible: Filter;
     language?: string;
   }): Promise<boolean> {
     // The form posts one value per ticked box, which arrives as a string on its own when a
@@ -618,7 +619,8 @@ export const dvdPlugin: PluginDefinition = {
       // id with an unrelated show. Only a TV item can hold seasons; scoping to it stops
       // the seasons being filed under a same-id movie.
       eq('media_type', 'tv'),
-      missing('parent')
+      missing('parent'),
+      ctx.visible
     ));
 
     // Created as Dvd items (the `kind` below): director, tmdb_id and season are fields of

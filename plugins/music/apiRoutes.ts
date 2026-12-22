@@ -1,6 +1,7 @@
 import { PluginApiRoute } from '../../core/types';
 import { db } from '../../core/db';
 import { and, asc, eq, idOf, isId, missing, ne, or } from '../../core/db/query';
+import { visibilityFilter } from '../../utils/visibilityHelper';
 import { editStamp } from '../../core/helpers';
 import { cleanArtists } from './pressing';
 import { DISCOGS_CURRENCIES } from './constants';
@@ -19,6 +20,7 @@ async function getCollectionIds(req: any, res: any) {
     const albums = await db.items.find(and(
       eq('collection', idOf(res.locals.activeCollectionId)),
       eq('in_wishlist', false),
+      visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings),
       or(eq('kind', 'Music'), missing('kind'))
     ), { fields: ['discogs_id', 'quantity', 'purchase_price', 'purchase_currency'] });
 
@@ -143,6 +145,13 @@ async function saveEstimateSnapshot(req: any, res: any) {
       typeof maxValue !== 'number' || typeof itemCount !== 'number'
     ) {
       return res.status(400).json({ success: false, error: 'invalid_payload' });
+    }
+
+    // An estimate that left out items hidden from this member is not what the collection is
+    // worth. When everyone has the same items hidden, all estimates cover the same ones.
+    const visible = visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings);
+    if (visible.op !== 'all' && !res.locals.settings.visibility.applyToAdmin) {
+      return res.json({ success: true, saved: false });
     }
 
     // Stamped here rather than taken from the payload: getEstimate above asks Discogs for

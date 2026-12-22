@@ -20,7 +20,7 @@ import { requestCardData } from '../requests';
 import { deleteItemsAndContents, moveContentsToWishlist } from '../../utils/itemHelpers';
 import { visibilityFilter, shareScopeFilter, pluginKindFilter, isWithinShareScope, wishlistHiddenFromViewer } from '../../utils/visibilityHelper';
 import { db } from '../db';
-import { and, eq, Filter, isIn, missing, ne, or } from '../db/filter';
+import { and, eq, Filter, isIn, missing, not, ne, or } from '../db/filter';
 import { idOf, isId } from '../db/ids';
 import { isValidationError, validationMessages } from '../db/errors';
 import { hasSearch, searchableSources, resolveSource, canRefresh, refreshPatchFor, sourceForItem, legacySource, isLinkedToSource } from '../sources';
@@ -86,6 +86,9 @@ function consumeInstantAddToken(req: any, pluginId: string, token: unknown): boo
   delete req.session.instantAdd;
   return issued.token === token && issued.pluginId === pluginId && Date.now() <= issued.expires;
 }
+
+/** What the person asking may see of the active collection. */
+const visibleTo = (res: any): Filter => visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings);
 
 export function createItemRoutes(plugin: PluginDefinition): Router {
   const router = express.Router();
@@ -523,8 +526,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           details.barcode = String(req.query.barcode);
         }
 
-        const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, details);
-        const genres = await genresInUse(activeCollectionId);
+        const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, visibleTo(res), details);
+        const genres = await genresInUse(res);
 
         let existingItemsArray: any[];
         if (plugin.findPotentialDuplicates) {
@@ -533,6 +536,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           const exactDuplicate = await plugin.findDuplicate(activeCollectionId, details);
           existingItemsArray = exactDuplicate ? [exactDuplicate] : [];
         }
+        existingItemsArray = await filterVisible(existingItemsArray, res);
 
         const [memberWishes] = await memberWishesFor(plugin, req.user?._id, [details]);
 
@@ -595,18 +599,24 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
    * from the item the id points at, so without the kind an id could be handed to any
    * plugin's route and be answered by the wrong one. Scoped to the active collection so
    * a stale id (a form left open after switching collections) cannot reach another one.
+   * What the collection hides from this member is not theirs to open, edit or move either.
    */
   const ownItem = (id: string, res: any): Filter => and(
     eq('_id', id),
     eq('collection', idOf(res.locals.activeCollectionId)),
-    pluginKindFilter(plugin)
+    pluginKindFilter(plugin),
+    visibleTo(res)
   );
 
   // Edit form of another item of the active collection, by its id, or '' when there is
   // no such item or no plugin left to edit it with.
   const nextEditPath = async (id: any, res: any): Promise<string> => {
     if (typeof id !== 'string' || !isId(id)) return '';
-    const next = await db.items.findOne(and(eq('_id', id), eq('collection', idOf(res.locals.activeCollectionId))));
+    const next = await db.items.findOne(and(
+      eq('_id', id),
+      eq('collection', idOf(res.locals.activeCollectionId)),
+      visibleTo(res)
+    ));
     // An item from before kinds existed belongs to the plugin that claims those.
     const nextPlugin = next
       ? registry.getAll().find(p => (next.kind ? p.kind === next.kind : p.matchesLegacyItems))
@@ -615,8 +625,9 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
   };
 
   // Genres already used in the collection, offered by the item forms.
-  const genresInUse = (collectionId: any) => db.items.distinct('genre', and(
-    eq('collection', idOf(collectionId)),
+  const genresInUse = (res: any) => db.items.distinct('genre', and(
+    eq('collection', idOf(res.locals.activeCollectionId)),
+    visibleTo(res),
     ne('genre', ''),
     or(eq('kind', plugin.kind), missing('kind'))
   ));
@@ -632,7 +643,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
 
     const query = and(
       isIn('_id', items.map((i: any) => idOf(i._id))),
-      visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings),
+      visibleTo(res),
       res.locals.isShareView ? shareScopeFilter(res.locals.shareScope) : null
     );
 
@@ -663,11 +674,24 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
     // to say the same.
     const item = await db.items.findOne(and(
       ownItem(id, res),
-      wishlistHiddenFromViewer(res) ? eq('in_wishlist', false) : null,
-      visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings)
+      wishlistHiddenFromViewer(res) ? eq('in_wishlist', false) : null
     ));
     if (!item || !await isWithinShareScope(res, item)) {
       return res.status(404).send(req.t('errors.not_found'));
+    }
+    next();
+  };
+
+  /**
+   * Answers a plugin's route about an item (`:id`) hidden from this member as if there were
+   * none. The plugin looks the item up itself, without knowing who is asking.
+   */
+  const hiddenItemGuard = async (req: any, res: any, next: any) => {
+    const id = req.params.id;
+    const visible = visibleTo(res);
+    if (visible.op === 'all' || !isId(id)) return next();
+    if (await db.items.exists(and(eq('_id', id), eq('collection', idOf(res.locals.activeCollectionId)), not(visible)))) {
+      return res.status(404).json({ success: false, error: req.t('errors.not_found') });
     }
     next();
   };
@@ -681,7 +705,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         : apiRouteDef.allowShareView
           ? [requireAuthOrShareView, shareScopeGuard]
           : [requireAuth];
-    (router as any)[apiRouteDef.method](apiRouteDef.path, ...middlewares, (req: any, res: any) => apiRouteDef.handler(req, res));
+    (router as any)[apiRouteDef.method](apiRouteDef.path, ...middlewares, hiddenItemGuard, (req: any, res: any) => apiRouteDef.handler(req, res));
   }
 
   // MANUAL ADD ENTRY
@@ -705,8 +729,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           defaults.title = req.query.title.trim();
         }
 
-        const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, defaults);
-        const genres = await genresInUse(activeCollectionId);
+        const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, visibleTo(res), defaults);
+        const genres = await genresInUse(res);
 
         res.render('confirm', {
           item: defaults,
@@ -925,6 +949,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           body: req.body,
           ownerId: adminId,
           collectionId: activeCollectionId,
+          visible: visibleTo(res),
           language: metadataLanguage(req)
         });
         if (handled) {
@@ -972,6 +997,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         // Two copies in different conditions are two things on the shelf: one more of the
         // same only when it is in the same state, an add rated nothing on one rated nothing.
         if (existingItem && !isWishlist) existingItem = await copyInSameState(plugin, existingItem, updateData.condition);
+        // A copy hidden from this member is not theirs to add to: theirs is a new entry.
+        if (existingItem) [existingItem] = await filterVisible([existingItem], res);
       }
 
       let savedItemId: any = existingItem?._id;
@@ -1193,8 +1220,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         return res.status(404).send(req.t('errors.not_found'));
       }
 
-      const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, item);
-      const genres = await genresInUse(activeCollectionId);
+      const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, visibleTo(res), item);
+      const genres = await genresInUse(res);
 
       // The source a refresh asks, named on the offer to take its values back.
       const refreshSource = sourceForItem(plugin, item) || legacySource(plugin);
@@ -1247,8 +1274,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
       const existingItems = [{ ...formatted }, ...variants.map(v => plugin.formatForView(v))];
       const seed: any = buildCopySeed(formatted, plugin);
 
-      const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, seed);
-      const genres = await genresInUse(activeCollectionId);
+      const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, visibleTo(res), seed);
+      const genres = await genresInUse(res);
 
       res.render('confirm', {
         item: seed,
@@ -1277,10 +1304,9 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
       // An item the collection hides from its viewers is hidden from its page too, not just
       // from the grid: the id is the only thing standing between the two, and a share link
       // hands it to whoever wants to try one.
-      const visible = visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings);
+      const visible = visibleTo(res);
       const item = await db.items.findOne(and(
         ownItem(req.params.id, res),
-        visible,
         // What someone merely wants is not part of what a public link was opened to show,
         // unless the link opens the wishlist, and every listing a share visitor can reach
         // already says so.
@@ -1413,10 +1439,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         return res.status(404).send(req.t('errors.not_found'));
       }
 
-      const item = await db.items.findOne(and(
-        ownItem(req.params.id, res),
-        visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings)
-      ), { defaults: true });
+      const item = await db.items.findOne(ownItem(req.params.id, res), { defaults: true });
       if (!item) {
         return res.status(404).send(req.t('errors.not_found'));
       }

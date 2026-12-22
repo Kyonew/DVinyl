@@ -1,6 +1,7 @@
 import { PluginApiRoute } from '../../core/types';
 import { db } from '../../core/db';
 import { and, eq, filled, idOf } from '../../core/db/query';
+import { visibilityFilter } from '../../utils/visibilityHelper';
 import { fetchOnePieceCard } from './optcgapi';
 
 async function getCollectionIds(req: any, res: any) {
@@ -9,6 +10,7 @@ async function getCollectionIds(req: any, res: any) {
     const items = await db.items.find(and(
       eq('collection', idOf(res.locals.activeCollectionId)),
       eq('in_wishlist', false),
+      visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings),
       eq('kind', 'OnePiece'),
       filled('op_card_id')
     ), { fields: ['op_card_id', 'quantity', 'purchase_price', 'purchase_currency'] });

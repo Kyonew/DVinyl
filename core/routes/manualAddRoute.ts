@@ -1,4 +1,5 @@
 import express from 'express';
+import { visibilityFilter } from '../../utils/visibilityHelper';
 import { registry } from '../registry';
 import { db } from '../db';
 import { and, eq, idOf, missing, ne, or } from '../db/query';
@@ -27,9 +28,11 @@ router.get('/manual-add', requireAuth, requireCollectionRole('editor'), async (r
     const defaults = selectedPlugin.getManualDefaults!();
     const activeCollectionId = res.locals.activeCollectionId;
 
-    const suggestions = await buildFieldSuggestions(selectedPlugin, activeCollectionId, defaults);
+    const visible = visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings);
+    const suggestions = await buildFieldSuggestions(selectedPlugin, activeCollectionId, visible, defaults);
     const genres = await db.items.distinct('genre', and(
       eq('collection', idOf(activeCollectionId)),
+      visible,
       ne('genre', ''),
       or(eq('kind', selectedPlugin.kind), missing('kind'))
     ));
