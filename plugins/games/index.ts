@@ -186,7 +186,7 @@ export const gamesPlugin: PluginDefinition = {
     { method: 'get', path: '/browse-games', requireEditor: true, handler: (req: any, res: any) => browseRoute(gamesPlugin)(req, res) },
     // What a card shows after a quick add made without leaving the list.
     { method: 'get', path: '/browse-games/added', requireEditor: true, handler: (req: any, res: any) => browseAddedRoute(gamesPlugin)(req, res) },
-    // "Choisir une autre jaquette" on a game's page (#272).
+    // "Choose another 3D box" on a game's page (#272).
     { method: 'get', path: '/api/games/box3d/:id/candidates', requireEditor: true, handler: box3dCandidatesRoute() },
     { method: 'post', path: '/api/games/box3d/:id', requireEditor: true, handler: box3dChooseRoute() }
   ],

@@ -346,7 +346,7 @@
         // A reload or a later back shows the list, not this add's notice again.
         history.replaceState(history.state, '', listPath());
         <%# A quick add to the collection skipped the form, condition included: said so, with
-            the way to the copy's edit page (only when the plugin rates the condition). %>
+            the way to the copy's edit page (only when the collection rates the condition). %>
         const editPath = <%- JSON.stringify(locals.addedEditPath ? baseUrl + addedEditPath : '').replace(/</g, '\\u003c') %>;
         if (window.showToast) window.showToast(editPath ? added + '\n' + <%- JSON.stringify(t('browse_games.condition_unset')).replace(/</g, '\\u003c') %> : added,
             editPath ? { link: { label: <%- JSON.stringify(t('browse_games.condition_rate')).replace(/</g, '\\u003c') %>, href: editPath }, durationMs: 9000 } : {});

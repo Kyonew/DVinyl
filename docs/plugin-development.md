@@ -298,6 +298,24 @@ externalLink(item: any) {
 }
 ```
 
+**The spine on the furniture view**: `spineSize` gives a size in millimetres per format.
+`spineSizeFor(item, pluginSettings)` answers for one item when you know it better (a game's case is
+its console's), and is drawn at true scale; return `null` to fall back to `spineSize`.
+`spineArt(item, pluginSettings)` puts a picture on the spine instead of its tint and title: a
+`strip` cut out of a larger picture, or the `cover`'s own edge.
+
+**A cover drawn your way**, instead of the flat picture:
+
+```ts
+customCover(item, pluginSettings) { return item.has_box ? { depth: 12 } : null; },
+gridCoverPartial: 'my-cover-grid.ejs',      // in partialsPath, fills a grid tile
+detailCoverPartial: 'my-cover-detail.ejs',  // the cover of the detail page
+stylesheets: ['/styles/my-cover.css']       // files of public/, loaded by the pages
+```
+
+What `customCover` returns reaches both partials as `cover`; `null` keeps the usual cover. The 3D
+boxes of [`plugins/games/`](../plugins/games/) are built this way.
+
 Themes are automatic: as soon as your plugin is registered, its `collectionType` gets its own entry
 in the theme picker, so users can give your type its own color scheme.
 
@@ -464,13 +482,17 @@ Once the basics work, these let your plugin do more, all still without touching 
   estimate). Note they mount from the **root**, so `path` is used verbatim, not under `routePrefix`.
 - **Collection actions** (`collectionActions[]`): buttons in the collection header. Two behaviors
   are rendered generically: `estimate` (sum a value across the collection) and `importer-sync`
-  (trigger an importer). See the music plugin.
+  (trigger an importer). See the music plugin. When your price source only knows some currencies,
+  `estimate.quotes` (`{ by: 'Discogs', in: ['USD', 'EUR'] }`) lets the page say so before the run.
 - **Plugin settings** (`settings[]`): per-collection toggles shown behind the gear icon in the
   admin, stored in `settings.pluginSettings[pluginId][key]`.
 - **Detail zones** (`detailZones[]`) and `partialsPath`: inject your own EJS partials into set spots
   of the detail page (a status badge, a sidebar block...).
 - **`normalizeForSave(data)`**: adjust the payload just before it is saved (for example LEGO mirrors
   its theme into `genre` so the generic genre filter works).
+- **`resolveExternalId(value, { language })`**: an id typed by hand that your external id field
+  cannot hold as it is, such as an IMDB id on a field of TMDB ids. Return the fields to write for
+  the matching record, `null` when nothing matches, and throw when the lookup could not be made.
 - **Items that hold other items** (`handleCreate(data, ctx)` + `cardContains(item, contains)`):
   when one submission is not one document. A TV show is stored as a show plus one item per
   season, each with its own cover, year and episodes, linked by the base field `parent`.

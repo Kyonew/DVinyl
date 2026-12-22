@@ -193,7 +193,7 @@ export interface Box3dSweepDeps {
 }
 
 // A lookup that fails while others succeed is that item's own problem: after this many
-// passes it gets the box built on its cover. "Réessayer" on its page asks again.
+// passes it gets the box built on its cover. "Try again" on its page asks again.
 const ITEM_FAILURES_BEFORE_GENERATED = 3;
 const sweepFailures = new Map<string, number>();
 

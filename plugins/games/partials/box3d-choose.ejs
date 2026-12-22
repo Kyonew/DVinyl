@@ -1,4 +1,4 @@
-<%# "Choisir une autre jaquette" (#272): the games ScreenScraper finds for this title, to
+<%# "Choose another 3D box" (#272): the games ScreenScraper finds for this title, to
     pick the right box from, or no 3D box, or another try by the background lookup. A
     sidebar zone of the detail page rather than a part of the box, so a game set to "no 3D
     box" can still get one back. Editors only; the routes check it again. %>
@@ -66,6 +66,9 @@
         try {
             const reply = await fetch(BASE + '/candidates');
             const data = await reply.json();
+            // No ScreenScraper on this instance: nothing to pick from, now or later. The
+            // two buttons below work without it.
+            if (data.error === 'not_configured') { status.hidden = true; return; }
             if (!reply.ok || !data.success) throw new Error('unavailable');
             if (data.candidates.length === 0) { status.textContent = TEXT.none; return; }
             status.hidden = true;

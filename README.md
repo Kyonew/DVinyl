@@ -178,7 +178,7 @@ common ones:
 | `PUBLIC_URL`, `PUSH_CONTACT` | Public address, used for links and push notifications |
 | `BACKUP_DIR` | Forces the folder for scheduled backups |
 | `DISCOGS_TOKEN`, `TMDB_API_KEY`, `TWITCH_CLIENT_ID`… | Metadata providers ([API keys](./docs/api-keys.md)) |
-| `TMDB_MAX_CAST` | Leading cast members to import for movies and TV shows (1–50, default 10); applies on add and metadata refresh |
+| `TMDB_MAX_CAST` | Leading cast members to import for movies and TV shows (1 to 50, default 10); applies on add and metadata refresh |
 | `OIDC_*` | Single sign-on ([details](./docs/getting-started.md#-environment-variables)) |
 | `AI_*` | Optional AI import ([AI Assist](./docs/ai.md)) |
 

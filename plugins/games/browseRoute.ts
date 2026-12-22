@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { db } from '../../core/db';
 import { and, eq } from '../../core/db/query';
+import { conditionPartsFor, partsForKind } from '../../core/copyCondition';
 import { buildSortTitle, confirmPathFor } from '../../core/helpers';
 import { memberWishesFor } from '../../core/memberWishes';
 import { issueQuickAddToken } from '../../core/quickAdd';
@@ -23,6 +24,9 @@ const igdbIdOf = (item: any): number | null => {
   const n = parseInt(String(raw ?? ''), 10);
   return Number.isFinite(n) && n > 0 ? n : null;
 };
+/** Whether this collection rates the condition of a game: it may have taken every part away. */
+const ratesGames = (settings: any, plugin: PluginDefinition): boolean =>
+  partsForKind(conditionPartsFor(settings, plugin), 'game').length > 0;
 const quantityOf = (value: unknown) => {
   const n = parseInt(String(value ?? ''), 10);
   return Number.isFinite(n) && n > 0 ? n : 1;
@@ -163,7 +167,7 @@ export function browseAddedRoute(plugin: PluginDefinition) {
       }),
       eq('kind', plugin.kind)
     ));
-    const ratesCondition = plugin.formFields.some(field => field.name === 'condition');
+    const ratesCondition = ratesGames(res.locals.settings, plugin);
     const result = quickAddResult(items, { id: req.query.id, title }, platform, plugin.routePrefix, ratesCondition);
     res.json({ ...result, editPath: result.editPath ? `${res.locals.baseUrl || ''}${result.editPath}` : '' });
   };
@@ -193,7 +197,7 @@ export function browseRoute(plugin: PluginDefinition) {
       addedTitle: typeof req.query.added === 'string' ? req.query.added : '',
       addedQuantity: parseInt(String(req.query.qty || ''), 10) || 0,
       addedToWishlist: req.query.wish === '1',
-      // A quick add to the collection skips the form: when this plugin rates the condition
+      // A quick add to the collection skips the form: when this collection rates the condition
       // of a copy, the notice says it is not rated and offers the copy's edit page.
       addedEditPath: '',
       error: ''
@@ -216,7 +220,7 @@ export function browseRoute(plugin: PluginDefinition) {
       if (platform) {
         const from = encodeURIComponent(browseReturnPath(req.originalUrl));
         const quickToken = issueQuickAddToken(req.session);
-        const ratesCondition = plugin.formFields.some(field => field.name === 'condition');
+        const ratesCondition = ratesGames(res.locals.settings, plugin);
         if (ratesCondition && req.query.quick === '1' && view.addedTitle && !view.addedToWishlist) {
           view.addedEditPath = justAddedEditPath(items, view.addedTitle, platform, plugin.routePrefix);
         }

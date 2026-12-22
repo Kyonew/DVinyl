@@ -6,7 +6,7 @@ import { fetchBox3dFor } from './box3dFetch';
 import { isScreenScraperConfigured, screenScraperSearch, systemIdForPlatform, ScreenScraperCandidate } from './screenscraper';
 
 /**
- * "Choisir une autre jaquette" on a game's page (#272): the games ScreenScraper finds for
+ * "Choose another 3D box" on a game's page (#272): the games ScreenScraper finds for
  * its title, and the one picked, or no 3D box at all, or another try by the background
  * lookup. Editors only (declared with the routes), and only for a game of the collection
  * being looked at.
@@ -49,7 +49,7 @@ export function box3dCandidatesRoute(deps: Box3dRouteDeps = box3dRouteStore) {
   return async (req: any, res: any): Promise<void> => {
     const item = await deps.findItem(String(req.params.id || ''), res.locals.activeCollectionId);
     if (!item) { res.status(404).json({ success: false }); return; }
-    if (!isScreenScraperConfigured()) { res.status(503).json({ success: false, error: 'unavailable' }); return; }
+    if (!isScreenScraperConfigured()) { res.status(503).json({ success: false, error: 'not_configured' }); return; }
     try {
       const candidates = await deps.candidates(item, metadataLanguage(req));
       res.json({ success: true, candidates: candidates.map(c => ({ id: c.id, title: c.title, year: c.year || null, thumb: c.thumb })) });

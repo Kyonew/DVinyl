@@ -1219,7 +1219,7 @@
   },
   "perso": {
     "title": "Personnalisation",
-    "subtitle": "Gérez les modules et l'apparence de {{siteName}}",
+    "subtitle": "Personnalisez l'apparence de votre interface DVinyl.",
     "backHome": "Retour à l'accueil",
     "save": "Enregistrer les préférences",
     "nav_title": "Configuration de la Navigation",

@@ -23,7 +23,7 @@ for (const [key, text] of texts(read('en.json'))) {
 
 for (const file of fs.readdirSync(FOLDER).filter(name => name.endsWith('.json') && name !== 'en.json')) {
   test(`${file} names its variables as the code does`, () => {
-    const unknown = texts(read(file)).filter(([key]) => known.get(base(key))?.size).flatMap(([key, text]) =>
+    const unknown = texts(read(file)).filter(([key]) => known.has(base(key))).flatMap(([key, text]) =>
       variables(text).filter(name => name !== 'count' && !known.get(base(key))?.has(name)).map(name => `${key}: ${name}`));
     assert.deepEqual(unknown, []);
   });
