@@ -5,6 +5,7 @@ import {
   conditionFormField, gradeFromCell, gradeOptions
 } from '../core/copyCondition';
 import { buildMapRow, fieldValue, importableFields, suggestMapping } from '../core/csvMapping';
+import { sleeveSettingsPatch } from '../plugins/music/sleeveSettings';
 
 const games: any = {
   id: 'games', conditionKindField: 'item_kind', storedFields: { item_kind: { type: 'text', default: 'game' } },
@@ -100,4 +101,11 @@ test('the column of the old sleeve condition feeds the sleeve', () => {
     'condition:media': { source: 'column', column: 'Media Condition' },
     'condition:sleeve': { source: 'column', column: 'Sleeve_Condition' }
   });
+});
+
+test('only the saved views of music follow the sleeve condition to its part', () => {
+  const posters = { id: 'a', name: 'Good posters', query: 'nf_sleeve_condition=good&type=posters' };
+  assert.equal(sleeveSettingsPatch({ savedFilters: [posters] }), null, 'a no-code type may have a field of that name');
+  const patch = sleeveSettingsPatch({ savedFilters: [posters, { id: 'b', name: 'NM', query: 'nf_sleeve_condition=NM&type=music' }] });
+  assert.deepEqual(patch?.savedFilters.map((view: any) => view.query), [posters.query, 'nf_condition%3Asleeve=NM&type=music']);
 });

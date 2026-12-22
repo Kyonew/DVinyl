@@ -6,11 +6,14 @@ import { canonicalQuery } from '../../core/savedFilters';
 const OLD = 'sleeve_condition';
 const SLEEVE = conditionPartField('sleeve');
 
-/** A saved view's query asking for the sleeve by the condition's sleeve part. */
+/**
+ * A saved view's query asking for the sleeve by the condition's sleeve part. A view of
+ * another type is left alone: a no-code plugin may have a field of that very name.
+ */
 function movedQuery(query: string): string {
   const params = new URLSearchParams(query);
   const wanted = params.get(`nf_${OLD}`);
-  if (wanted === null) return query;
+  if (wanted === null || params.get('type') !== 'music') return query;
   params.delete(`nf_${OLD}`);
   params.set(`nf_${SLEEVE}`, wanted);
   return canonicalQuery(params.toString());
