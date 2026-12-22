@@ -1163,6 +1163,7 @@
     "sso_button": "Mit SSO anmelden",
     "local_disabled": "Diese Instanz akzeptiert nur Single Sign-On.",
     "error_oidc_unlinked": "Diesem SSO-Konto ist kein Benutzerkonto zugeordnet. Melden Sie sich zunächst mit Ihrem Passwort an und verknüpfen Sie Ihr Konto dann in den Einstellungen.",
+    "error_oidc_account_exists": "Ein Konto verwendet diese E-Mail-Adresse bereits. Melden Sie sich mit dessen Passwort an und verknüpfen Sie SSO dann in den Einstellungen. Wenn das Konto nicht Ihnen gehört, wenden Sie sich an den Instanz-Admin.",
     "error_oidc_forbidden": "Ihr Konto ist nicht berechtigt, auf diese Instanz zuzugreifen.",
     "error_oidc_unavailable": "Die SSO-Anmeldung ist derzeit nicht verfügbar. Versuchen Sie es erneut oder verwenden Sie Ihr Passwort.",
     "identifier_label": "E-Mail oder Benutzername",

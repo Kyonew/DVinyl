@@ -25,6 +25,7 @@ import { deleteItemsAndContents } from "../utils/itemHelpers";
 import { cancelRequestsOf } from "../core/requests";
 import { deleteNotificationsOf } from "../core/notify";
 import { deleteSubscriptionsOf } from "../core/push";
+import { isLocalLoginDisabled } from "../config/oidc";
 import { checkForUpdate, setUpdateCheck, updateStatus } from "../core/updateCheck";
 import { backupFile, backupStatus, runBackup, runBackupIfDue, saveBackupChoices } from "../core/instanceBackup";
 import { AI_PROVIDERS } from "../core/ai/providers";
@@ -814,6 +815,22 @@ router.post("/members/remove", requireAuth, requireCollectionRole("admin"), asyn
   }
 });
 
+/**
+ * Gives an account a new password and takes it back from whoever else was in it: their
+ * sessions, the devices they get notifications on, and the SSO identity linked to it,
+ * which may be theirs. The owner links their own again from the settings. The identity
+ * stays where SSO is the only way in, or the account would be left with none.
+ */
+async function giveNewPassword(userId: any): Promise<string> {
+  const password = createPassword();
+  await db.users.updateOne(eq("_id", idOf(userId)), {
+    set: { password: await bcrypt.hash(password, 10), lastChange: new Date() },
+    unset: isLocalLoginDisabled() ? [] : ["oidc"],
+  });
+  await deleteSubscriptionsOf(userId);
+  return password;
+}
+
 // Reset a member's password. Refused when the target is the instance admin OR
 // belongs to any other collection: resetting a shared user's password would let
 // this collection's admin impersonate them and take over their roles elsewhere.
@@ -836,9 +853,7 @@ router.post("/members/reset-password", requireAuth, requireCollectionRole("admin
       return res.redirect("/admin?msg=error_shared_member_reset");
     }
 
-    const password = createPassword();
-    const hashedPassword = await bcrypt.hash(password, 10);
-    await db.users.updateOne(eq("_id", userId), { set: { password: hashedPassword, lastChange: new Date() } });
+    const password = await giveNewPassword(userId);
 
     const data = await loadCollectionAdminData(res.locals.activeCollectionId);
     res.render("admin", {
@@ -1045,10 +1060,7 @@ router.post("/reset-password", requireAuth, requireAdmin, async (req: any, res: 
     }
 
     if (userToUpdate) {
-      const password = createPassword();
-      const hashedPassword = await bcrypt.hash(password, 10);
-
-      await db.users.updateOne(eq("_id", userId), { set: { password: hashedPassword, lastChange: new Date() } });
+      const password = await giveNewPassword(userId);
 
       // Reload data for the view after change.
       const data = await loadInstanceAdminData();

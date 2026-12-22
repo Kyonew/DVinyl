@@ -2,6 +2,7 @@ import { db } from '../core/db';
 import { isDuplicateError } from '../core/db/errors';
 import { eq, idOf } from '../core/db/query';
 import { issueSession } from './authController';
+import { deleteSubscriptionsOf } from '../core/push';
 import { usernameTaken } from '../core/accounts';
 import { normalizeLanguage } from '../config/constants';
 import {
@@ -11,6 +12,7 @@ import {
     getOidcGroupsClaim,
     getOidcAllowedGroup,
     getOidcAdminGroup,
+    isLocalLoginDisabled,
     isOidcSignupEnabled
 } from '../config/oidc';
 
@@ -241,14 +243,26 @@ export const oidc_callback_get = async (req: any, res: any) => {
         // creating a duplicate. This is only safe when the IdP has verified the
         // email: linking a merely-claimed address to an existing account would
         // allow account takeover. Group membership was already checked above.
+        // The address of the local account is just as much a claim: an invite link takes
+        // any. Whoever typed it holds the password, so while passwords work the account
+        // is linked from its own Settings page, by someone who can sign in to it.
         const existingByEmail = await db.users.findOne(eq('email', email), { defaults: true });
         if (existingByEmail) {
             if (!emailVerified) {
                 console.warn(`[OIDC] Refusing to link SSO identity to existing account <${email}>: email not verified by the IdP`);
                 return res.redirect('/login?error=oidc_forbidden');
             }
+            if (existingByEmail.password && !isLocalLoginDisabled()) {
+                console.warn(`[OIDC] Refusing to link SSO identity to existing account <${email}>: it has a password, to be linked from its settings`);
+                return res.redirect('/login?error=oidc_account_exists');
+            }
             existingByEmail.oidc = { sub, linkedAt: new Date(), autoProvisioned: false };
-            await db.users.updateOne(eq('_id', idOf(existingByEmail._id)), { set: { oidc: existingByEmail.oidc } });
+            // Sessions opened before the link end here, and so do the notifications sent to
+            // the devices they were on. To the second, like the date of the
+            // token issued below, which would otherwise be refused as older.
+            const lastChange = new Date(Math.floor(Date.now() / 1000) * 1000);
+            await db.users.updateOne(eq('_id', idOf(existingByEmail._id)), { set: { oidc: existingByEmail.oidc, lastChange } });
+            await deleteSubscriptionsOf(existingByEmail._id);
             await issueSession(req, res, existingByEmail);
             return res.redirect('/');
         }

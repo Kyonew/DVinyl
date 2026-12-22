@@ -1163,6 +1163,7 @@
     "sso_button": "Accedi con SSO",
     "local_disabled": "Questa istanza accetta solo l'accesso Single Sign-On.",
     "error_oidc_unlinked": "Nessun account è collegato a questa identità SSO. Accedi prima con la tua password, poi collega il tuo account dalle Impostazioni.",
+    "error_oidc_account_exists": "Un account usa già questa email. Accedi con la sua password, poi collega l'SSO dalle Impostazioni. Se l'account non è tuo, contatta l'admin dell'istanza.",
     "error_oidc_forbidden": "Il tuo account non è autorizzato ad accedere a questa istanza.",
     "error_oidc_unavailable": "L'accesso SSO non è al momento disponibile. Riprova oppure usa la tua password.",
     "identifier_label": "E-mail o nome utente",

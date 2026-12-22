@@ -1177,6 +1177,7 @@
     "sso_button": "Zaloguj się przez SSO",
     "local_disabled": "Ta instancja obsługuje wyłącznie logowanie jednokrotne.",
     "error_oidc_unlinked": "Żadne konto nie jest połączone z tą tożsamością SSO. Najpierw zaloguj się hasłem, a następnie połącz konto w ustawieniach.",
+    "error_oidc_account_exists": "Istnieje już konto z tym adresem e-mail. Zaloguj się jego hasłem, a następnie połącz SSO w ustawieniach. Jeśli to nie Twoje konto, skontaktuj się z administratorem instancji.",
     "error_oidc_forbidden": "Twoje konto nie ma dostępu do tej instancji.",
     "error_oidc_unavailable": "Logowanie SSO jest obecnie niedostępne. Spróbuj ponownie lub użyj hasła.",
     "identifier_label": "E-mail lub nazwa użytkownika",
