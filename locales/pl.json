@@ -1597,7 +1597,7 @@
     "added_again": "„{{title}}” już tu jest. Obecna liczba egzemplarzy: {{quantity}}.",
     "found_elsewhere": "{{missing}} nie ma tej pozycji. Te wyniki pochodzą z {{found}}.",
     "identifier_no_match": "Nic nie znaleziono dla {{code}}.",
-    "not_found_action_working": "W toku…",
+    "not_found_action_working": "Przetwarzanie…",
     "photo_btn": "Wyszukaj ze zdjęcia",
     "photo_reading": "Odczytywanie zdjęcia…",
     "photo_unknown": "Nie rozpoznano niczego na zdjęciu. Spróbuj zrobić je z bliska, tak aby było widać tytuł.",
@@ -1762,11 +1762,11 @@
     "lookalike_done_left": "Przeniesiono wartości: __MOVED__. Pozycje z inną wartością: __LEFT__. Dla nich to pole zostaje zachowane.",
     "field_delete_confirm": "Liczba pozycji z wartością w tym polu: __COUNT__. Po zapisaniu pole nie będzie już na nich widoczne. Usunąć je?",
     "cz_condition_title": "Stan egzemplarza",
-    "cz_condition_hint": "Części, według których oceniany jest każdy egzemplarz, w formularzach, na stronie szczegółów i na kartach. Zmień ich nazwy, usuń je lub dodaj własne; bez żadnej ten typ nie pokazuje stanu.",
-    "cz_condition_add": "Dodaj część",
-    "cz_condition_restore": "Przywróć części typu",
-    "cz_condition_part": "Nazwa części",
-    "cz_condition_all_kinds": "Wszystkie rodzaje"
+    "cz_condition_hint": "Elementy, których stan jest oceniany dla każdego egzemplarza, widoczne w formularzach, na stronie szczegółów i na kartach. Możesz zmieniać ich nazwy, usuwać je lub dodawać własne. Jeśli nie dodasz żadnego elementu, ocena stanu nie będzie wyświetlana dla tego typu pozycji.",
+    "cz_condition_add": "Dodaj element",
+    "cz_condition_restore": "Przywróć domyślne elementy",
+    "cz_condition_part": "Nazwa elementu",
+    "cz_condition_all_kinds": "Wszystkie typy"
   },
   "add_lego": {
     "title": "Dodaj zestaw LEGO",
@@ -2232,7 +2232,7 @@
     "sort_count": "Liczba pozycji",
     "sort_custom": "Własna kolejność",
     "arrange_hint": "Przeciągnij listę za uchwyt, aby ją przenieść.",
-    "err_order_stale": "Listy w międzyczasie się zmieniły. Strona zostanie odświeżona."
+    "err_order_stale": "W międzyczasie zmieniono listy. Strona zostanie odświeżona."
   },
   "requests": {
     "title": "Prośby",
@@ -2957,7 +2957,7 @@
   },
   "box3d": {
     "setting": "Pudełka 3D",
-    "setting_hint": "Wyświetla gry jako pudełka 3D: nieruchome w siatkach, obracane na stronie szczegółów, z prawdziwym grzbietem na meblu. Grafiki pochodzą z serwisu ScreenScraper. Pełne grafiki oryginalnych pudełek wymagają konta użytkownika ScreenScraper; bez niego model powstaje na podstawie okładki.",
+    "setting_hint": "Wyświetla gry jako pudełka 3D: statyczne w widoku siatki, obracane na stronie szczegółów i z oryginalnymi grzbietami na wirtualnych półkach. Grafiki pochodzą z serwisu ScreenScraper. Pełne grafiki oryginalnych pudełek wymagają konta użytkownika ScreenScraper. Bez niego model powstaje na podstawie okładki.",
     "turn_label": "Pudełko gry „{{title}}” — przeciągnij, aby je obrócić",
     "choose": "Wybierz inne pudełko 3D",
     "close": "Zamknij",
@@ -2974,7 +2974,7 @@
   "condition": {
     "field_label": "Stan egzemplarza",
     "missing": "Brak",
-    "grade_generic": "Zastępcza",
+    "grade_generic": "Zamiennik",
     "part_media": "Płyta",
     "part_sleeve": "Okładka",
     "part_game": "Gra",
@@ -2985,14 +2985,14 @@
     "part_controllers": "Kontrolery",
     "part_accessories": "Akcesoria",
     "part_item": "Akcesorium",
-    "part_packaging": "Oryginalny karton",
+    "part_packaging": "Oryginalne opakowanie kartonowe",
     "part_components": "Elementy",
-    "part_rules": "Zasady",
+    "part_rules": "Zasady gry",
     "part_book": "Książka",
     "part_jacket": "Obwoluta",
     "part_disc": "Płyta",
     "part_case": "Etui",
-    "part_slipcover": "Slipcover",
+    "part_slipcover": "Tekturowe etui",
     "part_pieces": "Elementy",
     "part_instructions": "Instrukcja",
     "csv_column": "Stan: {{part}}"
