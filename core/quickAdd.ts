@@ -21,9 +21,11 @@ export function issueQuickAddToken(session: any, now = Date.now()): string {
 
 export function quickAddAllowed(session: any, token: unknown, now = Date.now()): boolean {
   const current = session?.quickAdd;
-  if (!current || typeof token !== 'string' || token.length !== current.token?.length) return false;
-  return now <= current.expires
-    && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(String(current.token)));
+  if (!current || typeof token !== 'string') return false;
+  // Measured in bytes: that is what timingSafeEqual wants equal, and it throws otherwise.
+  const given = Buffer.from(token);
+  const issued = Buffer.from(String(current.token));
+  return now <= current.expires && given.length === issued.length && crypto.timingSafeEqual(given, issued);
 }
 
 /** Which add a confirm page is to make by itself, if any: only one opened from a list. */

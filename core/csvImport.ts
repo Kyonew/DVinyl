@@ -7,6 +7,8 @@ import { createShelfLocationResolver } from './shelfStore';
 import { findWishlistDuplicate } from './wishlistDuplicate';
 import { metadataLanguage } from './metadataLanguage';
 import { allowsExtraFormats, parseExtraFormats } from './extraFormats';
+import { conditionPartsFor, kindOf, partsForKind, sameCondition } from './copyCondition';
+import { copyInSameState } from './sameStateCopy';
 
 /**
  * Generic engine behind the CSV importers declared by plugins (Libib & co.).
@@ -422,6 +424,29 @@ export async function runCsvImport(req: any, res: any, spec: CsvImportSpec): Pro
     // like it worked, and the refresh tools cannot repair those afterwards.
     let totalUnenriched = 0;
 
+    const conditionParts = conditionPartsFor(res.locals.settings, plugin);
+    // The items the rows read so far are about, found in the collection or created, with
+    // the condition the row gave.
+    const conditionOfRow = new Map<string, unknown>();
+
+    /**
+     * The owned copy a row is about, if any: the one rated the same, else one no other row
+     * is about. Two rows rated differently are thus two copies, while a file read again
+     * adds nothing, whatever its items were rated since.
+     */
+    const ownedCopy = async (data: Record<string, any>): Promise<any | null> => {
+      const found = await plugin.findDuplicate(ctx.collectionId, data);
+      const parts = partsForKind(conditionParts, kindOf(plugin, data));
+      const ratedAlike = (condition: unknown) => sameCondition(condition, data.condition, parts);
+      const copy = await copyInSameState(plugin, found, item => ratedAlike(item.condition))
+        || await copyInSameState(plugin, found, item => {
+          const id = String(item._id);
+          return !conditionOfRow.has(id) || ratedAlike(conditionOfRow.get(id));
+        });
+      if (copy) conditionOfRow.set(String(copy._id), data.condition);
+      return copy;
+    };
+
     /** Imports one row; returns what it did so the caller can keep the tallies. */
     const importRow = async (row: CsvRow): Promise<'created' | 'updated' | 'skipped'> => {
       const data = await spec.mapRow(row, ctx);
@@ -451,7 +476,7 @@ export async function runCsvImport(req: any, res: any, spec: CsvImportSpec): Pro
       // contents and is never blocked by an item already owned.
       const existing = ctx.isWishlist
         ? await findWishlistDuplicate(plugin, ctx.collectionId, data)
-        : await plugin.findDuplicate(ctx.collectionId, data);
+        : await ownedCopy(data);
 
       if (existing) {
         // Re-running the same file with enrichment on is how one completes a library
@@ -495,7 +520,7 @@ export async function runCsvImport(req: any, res: any, spec: CsvImportSpec): Pro
           // source filled in, else the import would add a second copy of it.
           const known = ctx.isWishlist
             ? await findWishlistDuplicate(plugin, ctx.collectionId, data)
-            : await plugin.findDuplicate(ctx.collectionId, data);
+            : await ownedCopy(data);
           if (known) return 'skipped';
         } else {
           totalUnenriched++;
@@ -531,13 +556,14 @@ export async function runCsvImport(req: any, res: any, spec: CsvImportSpec): Pro
         delete data.purchase_price;
       }
 
-      await db.items.create({
+      const created = await db.items.create({
         ...data,
         kind: plugin.kind,
         owner: ctx.userId,
         collection: ctx.collectionId,
         in_wishlist: ctx.isWishlist
       });
+      conditionOfRow.set(String(created._id), data.condition);
       return 'created';
     };
 

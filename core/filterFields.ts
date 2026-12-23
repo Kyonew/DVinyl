@@ -1,6 +1,6 @@
 import { PluginDefinition, StatWidget } from './types';
 import { RESERVED_FIELD_NAMES } from './customPluginStore';
-import { ConditionPart, conditionPartField, conditionPartsFor, conditionScale, gradeOptions } from './copyCondition';
+import { CONDITION_FIELD, ConditionPart, conditionPartField, conditionPartsFor, conditionScale, gradeOptions } from './copyCondition';
 import { ExtraFieldConfig, FilterableField, filterParam, getExtraFields, isFilterable } from './pluginExtraFields';
 
 /**
@@ -61,7 +61,9 @@ function nativeFilterFields(plugin: PluginDefinition): FilterableField[] {
   const out: FilterableField[] = [];
   for (const f of plugin.formFields || []) {
     if (f.extraField || !NATIVE_FILTER_TYPES.has(f.type)) continue;
-    if (RESERVED_FIELD_NAMES.has(f.name) || CORE_COVERED_FIELDS.has(f.name)) continue;
+    // A plain field named "condition" is one a plugin written by hand had first: the core's
+    // is of a type of its own, and gets a filter per part below.
+    if ((RESERVED_FIELD_NAMES.has(f.name) && f.name !== CONDITION_FIELD) || CORE_COVERED_FIELDS.has(f.name)) continue;
     if (f.name === plugin.creatorField || f.name === plugin.externalIdField) continue;
     if (f.type === 'select' && !(f.options || []).some(o => o.value !== '')) continue;
     out.push({

@@ -3,19 +3,9 @@ import { after, before, describe, it } from 'node:test';
 import { backendFor } from './backend';
 import { App, startApp } from './sandbox';
 import { Client } from './client';
-import { ADMIN, addMusic, exportInstance, itemByTitle, login, setupAdmin, titles } from './fixtures';
+import { ADMIN, addMusic, eventually, exportInstance, itemByTitle, login, setupAdmin, titles } from './fixtures';
 
 const backend = backendFor('item_details');
-
-async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean, what: string): Promise<T> {
-  const deadline = Date.now() + 15_000;
-  for (;;) {
-    const value = await read();
-    if (done(value)) return value;
-    if (Date.now() > deadline) assert.fail(`timed out waiting for ${what}`);
-    await new Promise(resolve => setTimeout(resolve, 200));
-  }
-}
 
 describe('item pages, tracks and plugin tools', { skip: !backend }, () => {
   let app: App;

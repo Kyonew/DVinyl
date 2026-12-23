@@ -720,7 +720,7 @@ router.post('/collection/saved-filters/:id/delete', requireAuth, requireCollecti
     const kept = current.filter(f => f.id !== String(req.params.id));
     if (kept.length === current.length) return res.status(404).json({ success: false, error: 'not_found' });
     // The view's navbar shortcut goes with it, so the studio does not count a shortcut
-    // nothing draws any more against the collection's six.
+    // nothing draws any more against the number a collection can pick.
     const shortcutId = VIEW_SHORTCUT_PREFIX + String(req.params.id);
     const shortcuts: unknown = res.locals.settings?.navbarShortcuts;
     const set: Record<string, any> = { savedFilters: kept };

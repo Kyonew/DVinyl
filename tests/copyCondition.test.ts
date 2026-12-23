@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   cleanCondition, conditionPartsFor, partsForKind, partsFromSubmission, sameCondition, conditionRows, kindOf, addConditionField,
-  conditionFormField, gradeFromCell, gradeOptions
+  conditionFormField, gradeFromCell, gradeOptions, hasCopyCondition
 } from '../core/copyCondition';
 import { buildMapRow, fieldValue, importableFields, suggestMapping } from '../core/csvMapping';
 import { sleeveSettingsPatch } from '../plugins/music/sleeveSettings';
@@ -39,10 +39,18 @@ test('what a form posts is kept to the parts given and the grades of the scale',
 });
 
 test('two copies are the same only in the same state, nothing rated matching nothing rated', () => {
-  assert.equal(sameCondition(undefined, []), true);
-  assert.equal(sameCondition([{ part: 'media', grade: 'NM' }], [{ part: 'media', grade: 'NM' }]), true);
-  assert.equal(sameCondition([{ part: 'media', grade: 'NM' }], []), false);
-  assert.equal(sameCondition([{ part: 'media', grade: 'NM' }], [{ part: 'media', grade: 'VG' }]), false);
+  const parts = conditionPartsFor({}, music);
+  assert.equal(sameCondition(undefined, [], parts), true);
+  assert.equal(sameCondition([{ part: 'media', grade: 'NM' }], [{ part: 'media', grade: 'NM' }], parts), true);
+  assert.equal(sameCondition([{ part: 'media', grade: 'NM' }], [], parts), false);
+  assert.equal(sameCondition([{ part: 'media', grade: 'NM' }], [{ part: 'media', grade: 'VG' }], parts), false);
+});
+
+test('a grade of a part the collection no longer shows keeps no copy apart', () => {
+  const stored = [{ part: 'media', grade: 'NM' }, { part: 'sleeve', grade: 'P' }];
+  assert.equal(sameCondition(stored, [], []), true);
+  assert.equal(sameCondition(stored, [{ part: 'media', grade: 'NM' }], [{ id: 'media', label: 'm' }]), true);
+  assert.equal(sameCondition(stored, [], [{ id: 'media', label: 'm' }]), false);
 });
 
 test('a view gets the rated parts in order, with how good each is', () => {
@@ -64,6 +72,11 @@ test('every type carries the condition path and its form field once', () => {
   addConditionField(plugin);
   assert.equal(plugin.formFields.filter((f: any) => f.name === 'condition').length, 1);
   assert.equal(plugin.storedFields.condition.type, 'records');
+  assert.equal(hasCopyCondition(plugin), true);
+  const own: any = { formFields: [{ name: 'condition', type: 'select' }], storedFields: { condition: { type: 'text' } } };
+  addConditionField(own);
+  assert.equal(hasCopyCondition(own), false, 'a plugin written by hand keeps its own field');
+  assert.equal(hasCopyCondition(undefined), false);
 });
 
 const settings = {};

@@ -16,7 +16,7 @@ import { sortCreatorOf } from '../core/sortCreators';
 import { DEFAULT_SORT_ARTICLES } from '../core/sortArticles';
 import { reconcileSortTitles } from '../core/sortTitles';
 import { duringRestore } from '../core/itemEvents';
-import { isConditionValue } from '../core/copyCondition';
+import { hasCopyCondition, isConditionValue } from '../core/copyCondition';
 import { importableFields, fieldValue, ImportTargetField } from '../core/csvMapping';
 
 // Stamped into every dump so a restore log says which build produced the file.
@@ -944,11 +944,14 @@ const restoreCollection = async (req: any, res: any) => {
                 fixed.purchase_currency_field = fixed.purchase_currency;
                 delete fixed.purchase_currency;
             }
-            // The same for a plugin field named "Condition", from before copies had one.
-            if (fixed.condition !== undefined && fixed.condition !== null && !isConditionValue(fixed.condition)
-                && registry.getByKind(fixed.kind)?.formFields?.some(field => field.name === 'condition_field')) {
-                if (fixed.condition_field === undefined) fixed.condition_field = fixed.condition;
-                delete fixed.condition;
+            // The same for a plugin field named "Condition", from before copies had one. When
+            // the plugin no longer has that field, its value has nowhere to go and is left
+            // out: kept, it would get the whole file refused by the check below.
+            if (fixed.condition !== undefined && fixed.condition !== null && !isConditionValue(fixed.condition)) {
+                const itemType = registry.getByKind(fixed.kind);
+                const renamed = itemType?.formFields?.some(field => field.name === 'condition_field');
+                if (renamed && fixed.condition_field === undefined) fixed.condition_field = fixed.condition;
+                if (renamed || hasCopyCondition(itemType)) delete fixed.condition;
             }
             if (fixed.extra) fixed.extra = { ...fixed.extra };
             reviveExtraDates(fixed, extraDateFields);

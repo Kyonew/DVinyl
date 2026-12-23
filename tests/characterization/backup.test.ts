@@ -4,21 +4,11 @@ import { backendFor } from './backend';
 import { App, startApp } from './sandbox';
 import { Client } from './client';
 import {
-  ADMIN, addMusic, exportInstance, InstanceDump, itemByTitle, login, normalizeDump, seedEverything, titles
+  ADMIN, addMusic, eventually, exportInstance, InstanceDump, itemByTitle, login, normalizeDump, seedEverything, titles
 } from './fixtures';
 
 const source = backendFor('backup_source');
 const target = backendFor('backup_target');
-
-async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean, what: string): Promise<T> {
-  const deadline = Date.now() + 15_000;
-  for (;;) {
-    const value = await read();
-    if (done(value)) return value;
-    if (Date.now() > deadline) assert.fail(`timed out waiting for ${what}`);
-    await new Promise(resolve => setTimeout(resolve, 200));
-  }
-}
 
 describe('instance backup', { skip: !source || !target }, () => {
   let origin: App;

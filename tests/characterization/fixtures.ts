@@ -89,6 +89,17 @@ export function itemByTitle(dump: InstanceDump, title: string): any {
   return matches[0];
 }
 
+/** Reads until `done`, for what the app does after it has answered (an import). */
+export async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean, what: string): Promise<T> {
+  const deadline = Date.now() + 15_000;
+  for (;;) {
+    const value = await read();
+    if (done(value)) return value;
+    if (Date.now() > deadline) assert.fail(`timed out waiting for ${what}`);
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+}
+
 export function titles(dump: InstanceDump): string[] {
   return dump.albums.map(item => item.title).sort();
 }

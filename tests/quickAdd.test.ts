@@ -11,6 +11,8 @@ test('a quick add from a list needs the go-ahead the list page gave this session
   assert.equal(quickAddAllowed(session, token, 3_000), true, 'not used up: a list adds one game after the other');
   assert.equal(quickAddAllowed(session, 'f'.repeat(32), 3_000), false);
   assert.equal(quickAddAllowed(session, undefined, 3_000), false);
+  assert.equal(quickAddAllowed(session, '\u00e9'.repeat(32), 3_000), false, 'as many characters, but more bytes');
+  assert.equal(quickAddAllowed(session, '\u00e9'.repeat(16), 3_000), false, 'as many bytes, but fewer characters');
   assert.equal(quickAddAllowed({}, token, 3_000), false, 'another session');
   assert.equal(quickAddAllowed(session, token, 1_000 + 31 * 60 * 1000), false, 'stale after half an hour');
   assert.notEqual(issueQuickAddToken(session, 1_000 + 31 * 60 * 1000), token, 'a stale one is replaced');

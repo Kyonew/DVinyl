@@ -37,7 +37,7 @@ import { offeredSourceValues, trackOwnerEdits } from '../keptFields';
 import { memberWishesFor } from '../memberWishes';
 import { ownedCopiesFor } from '../ownedCopies';
 import { parseRows, rowColumns } from '../rowsField';
-import { cleanCondition, conditionPartsFor, conditionScale, kindOf, partsForKind } from '../copyCondition';
+import { cleanCondition, conditionPartsFor, conditionScale, kindOf, partsForKind, sameCondition } from '../copyCondition';
 import { copyInSameState } from '../sameStateCopy';
 import { EXTRA_FORMATS_FIELD, parseExtraFormats } from '../extraFormats';
 import { contentsOf, itemHref } from '../insideItems';
@@ -996,7 +996,10 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           : await plugin.findDuplicate(activeCollectionId, req.body);
         // Two copies in different conditions are two things on the shelf: one more of the
         // same only when it is in the same state, an add rated nothing on one rated nothing.
-        if (existingItem && !isWishlist) existingItem = await copyInSameState(plugin, existingItem, updateData.condition);
+        if (existingItem && !isWishlist) {
+          const parts = partsForKind(conditionPartsFor(res.locals.settings, plugin), kindOf(plugin, req.body));
+          existingItem = await copyInSameState(plugin, existingItem, copy => sameCondition(copy.condition, updateData.condition, parts));
+        }
         // A copy hidden from this member is not theirs to add to: theirs is a new entry.
         if (existingItem) [existingItem] = await filterVisible([existingItem], res);
       }

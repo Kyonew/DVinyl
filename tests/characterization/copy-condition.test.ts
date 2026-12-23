@@ -3,9 +3,19 @@ import { after, before, describe, it } from 'node:test';
 import { backendFor } from './backend';
 import { App, startApp } from './sandbox';
 import { Client } from './client';
-import { addMusic, enableModules, exportInstance, listedIds, setupAdmin } from './fixtures';
+import { addMusic, enableModules, eventually, exportInstance, listedIds, listedTitles, saveItem, setupAdmin } from './fixtures';
 
 const backend = backendFor('copy-condition');
+
+// A type written by hand that had a "condition" field of its own before the core did.
+const OWN_CONDITION_PLUGIN = `
+import books from '../books/index';
+export default { ...books, id: 'shelf', kind: 'ShelfBook', routePrefix: '/shelfbook', collectionType: 'shelf', label: 'Shelf',
+  importers: [], apiRoutes: [], migrateItems: undefined, conditionParts: undefined, defaultFilters: ['condition'],
+  storedFields: { ...books.storedFields, condition: { type: 'text' } },
+  formFields: [...books.formFields.filter((f: any) => f.name !== 'condition').map((f: any) => ({ ...f })),
+    { name: 'condition', label: 'State', type: 'select', showIn: ['edit', 'confirm', 'manual'], group: 'metadata', options: [{ value: 'good', label: 'Good' }, { value: 'worn', label: 'Worn' }] }] };
+`;
 
 describe('the condition of a copy', { skip: !backend }, () => {
   let app: App;
@@ -17,7 +27,7 @@ describe('the condition of a copy', { skip: !backend }, () => {
     .sort();
 
   before(async () => {
-    app = await startApp(backend!);
+    app = await startApp(backend!, {}, { files: { 'plugins/shelf/index.ts': OWN_CONDITION_PLUGIN } });
     admin = await setupAdmin(app);
     await enableModules(admin, ['music']);
   });
@@ -99,5 +109,65 @@ describe('the condition of a copy', { skip: !backend }, () => {
     const reply = await admin.postJson('/backup/collection/import', backup);
     assert.equal(reply.status, 200, reply.text);
     assert.deepEqual(await copies('Hejira'), [['sleeve=VG', 1]]);
+  });
+
+  it('imports two rows rated differently as two copies, and the same file again as none', async () => {
+    let runs = 0;
+    // The last row is new each time: once it is there, the others have been dealt with.
+    const importRows = async (rows: string[]) => {
+      const last = `Last row ${++runs}`;
+      const reply = await admin.postJson('/import/csv', {
+        csv: ['Title;Artist;Disc;Cover', ...rows, `${last};X;;`].join('\n'), plugin: 'music', delimiter: ';',
+        mapping: {
+          title: { source: 'column', column: 'Title' }, artist: { source: 'column', column: 'Artist' }, media_type: { source: 'const', value: 'vinyl' },
+          'condition:media': { source: 'column', column: 'Disc' }, 'condition:sleeve': { source: 'column', column: 'Cover' }
+        }
+      });
+      assert.equal(reply.status, 202, reply.text);
+      await eventually(() => copies(last), found => found.length === 1, last);
+    };
+    const mingus = ['Mingus;Joni;NM;', 'Mingus;Joni;P;', 'Mingus;Joni;;'];
+    const three = [['', 1], ['media=NM', 1], ['media=P', 1]];
+    await importRows(mingus);
+    assert.deepEqual(await copies('Mingus'), three);
+    await importRows(mingus);
+    await importRows([...mingus].reverse());
+    assert.deepEqual(await copies('Mingus'), three);
+
+    // Rated on its sleeve alone until now: the file that also rates the disc is about it.
+    await addMusic(admin, { title: 'Shadows', artist: 'Joni', ...grades({ sleeve: 'NM' }) });
+    await importRows(['Shadows;Joni;VG+;NM', 'Shadows;Joni;;']);
+    assert.deepEqual(await copies('Shadows'), [['', 1], ['sleeve=NM', 1]], 'one row is that copy, the other a second one');
+
+    // Neither does a copy rated otherwise since bring its row back.
+    const worst = (await exportInstance(admin)).albums.find(i => i.title === 'Mingus' && i.condition?.[0]?.grade === 'P');
+    assert.equal((await admin.postJson('/api/collection/edit-selected', { ids: [worst._id], field: 'condition:media', value: 'F' })).json().updated, 1);
+    await importRows(mingus);
+    assert.deepEqual(await copies('Mingus'), [['', 1], ['media=F', 1], ['media=NM', 1]]);
+
+    // The same line twice is one copy, whatever that copy was rated since.
+    await addMusic(admin, { title: 'Hissing', artist: 'Joni', ...grades({ media: 'VG' }) });
+    await importRows(['Hissing;Joni;;', 'Hissing;Joni;;']);
+    assert.deepEqual(await copies('Hissing'), [['media=VG', 1]]);
+  });
+
+  it('adds one more to a copy whose grades the collection no longer shows', async () => {
+    const turbulent = { title: 'Turbulent', artist: 'Joni Mitchell' };
+    await addMusic(admin, { ...turbulent, ...grades({ media: 'NM', sleeve: 'VG' }) });
+    assert.equal((await admin.postJson('/create-plugin/customize/music', { conditionParts: [] })).status, 200);
+    await addMusic(admin, turbulent);
+    assert.deepEqual(await copies('Turbulent'), [['media=NM,sleeve=VG', 2]]);
+  });
+
+  it('leaves the field of that name to a plugin written by hand, with its filter and through a restore', async () => {
+    await enableModules(admin, ['music', 'shelf']);
+    for (const [title, condition] of [['Fine', 'good'], ['Tired', 'worn']]) {
+      assert.equal((await saveItem(admin, 'shelf', { title: title!, author: 'X', format: 'paperback', condition: condition! })).status, 302);
+    }
+    const shown = async () => listedTitles((await admin.get('/collection?type=shelf&nf_condition=worn')).text, await exportInstance(admin));
+    assert.deepEqual(await shown(), ['Tired']);
+    const backup = (await admin.get('/backup/collection/export')).json();
+    assert.equal((await admin.postJson('/backup/collection/import', backup)).status, 200);
+    assert.deepEqual(await shown(), ['Tired']);
   });
 });

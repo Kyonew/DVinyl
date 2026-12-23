@@ -172,3 +172,15 @@ test('a stats widget opens what it counts, through filters the collection shows'
   assert.equal(statLinkQuery(books, widget({ field: 'author' }), noCreator, 'Ursula K. Le Guin'), null);
   assert.equal(statLinkQuery(books, widget({ field: 'author' }), {}, ''), null);
 });
+
+test('a plugin written by hand keeps the filter on its own "condition" field, beside those of the parts', () => {
+  const own: any = {
+    id: 'shelf', kind: 'Shelf', creatorField: 'maker', defaultFilters: ['condition'],
+    storedFields: { condition: { type: 'text' } },
+    formFields: [{ name: 'condition', label: 'State', type: 'select', showIn: ['edit'], options: [{ value: 'worn', label: 'Worn' }] }]
+  };
+  const filter = filterCandidates(own, []).find(c => c.id === 'condition');
+  assert.deepEqual([filter?.label, filter?.defaultOn, filterParam(filter!.field!)], ['State', true, 'nf_condition']);
+  const core: any = { ...own, conditionParts: [{ id: 'box', label: 'Box' }], formFields: [{ name: 'condition', label: 'c', type: 'condition' }] };
+  assert.deepEqual(filterCandidates(core, []).map(c => c.id).filter(id => id.startsWith('condition')), ['condition:box']);
+});

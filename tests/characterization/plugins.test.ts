@@ -398,4 +398,20 @@ describe('custom plugins', { skip: !backend }, () => {
       [['issue', 'condition'], 'condition', { condition: true }, 'nf_condition_from=2020-01-01&type=comics'],
       'since 4.1.0 that name is the condition of the copy');
   });
+
+  it('restores a collection whose items kept the value of a "Condition" field taken out of their plugin', async () => {
+    const made = await admin.postJson('/create-plugin/save', { label: 'Coins', creatorLabel: 'Mint', fields: [{ label: 'Ref', type: 'text' }] });
+    assert.equal(made.json().success, true, made.text);
+    await enableModules(admin, ['music', 'comics', 'coins']);
+    await save(admin, 'coins', { title: 'Drachma', creator: 'Athens', ref: '7' });
+    for (const left of ['worn', ['worn', 'torn'], '2020-05-04T00:00:00.000Z']) {
+      const backup = (await admin.get('/backup/collection/export')).json();
+      backup.albums.find((a: any) => a.title === 'Drachma').condition = left;
+      const reply = await admin.postJson('/backup/collection/import', backup);
+      assert.equal(reply.status, 200, reply.text);
+      const after = await exportInstance(admin);
+      const coin = itemByTitle(after, 'Drachma');
+      assert.deepEqual([after.albums.length, coin.ref, coin.condition || []], [backup.albums.length, '7', []]);
+    }
+  });
 });

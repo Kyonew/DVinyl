@@ -151,12 +151,15 @@ export function withGrade(value: unknown, part: string, grade: string | null, or
   return names.filter(name => map[name]).map(name => ({ part: name, grade: map[name]! }));
 }
 
-/** Whether two stored conditions say the same thing (two copies in different states stay apart). */
-export function sameCondition(a: unknown, b: unknown): boolean {
+/**
+ * Whether two stored conditions say the same thing (two copies in different states stay
+ * apart). Only the parts given count: a grade the collection no longer shows would keep
+ * apart two copies nobody could tell from each other.
+ */
+export function sameCondition(a: unknown, b: unknown, parts: ConditionPart[]): boolean {
   const left = conditionMap(a);
   const right = conditionMap(b);
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-  return [...keys].every(key => left[key] === right[key]);
+  return parts.every(({ id }) => left[id] === right[id]);
 }
 
 /**
@@ -203,6 +206,15 @@ export function addConditionField(plugin: PluginDefinition): void {
   }
   const fields = plugin.formFields || (plugin.formFields = []);
   if (!fields.some(f => f.name === CONDITION_FIELD)) fields.push(conditionFormField());
+}
+
+/**
+ * Whether a type keeps the condition of a copy under that name, rather than a field of its
+ * own: a plugin written by hand may have declared one before the core did.
+ */
+export function hasCopyCondition(plugin: PluginDefinition | undefined): boolean {
+  return plugin?.storedFields?.[CONDITION_FIELD]?.type === 'records'
+    && (plugin.formFields || []).some(f => f.name === CONDITION_FIELD && f.type === 'condition');
 }
 
 /**
