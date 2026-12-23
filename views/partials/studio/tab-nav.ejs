@@ -64,7 +64,7 @@
 <section class="flex flex-col gap-2.5">
     <div class="flex items-baseline justify-between gap-3">
         <span class="<%= sectionLabel %>"><%= t('studio.shortcuts') %></span>
-        <span class="text-xs font-semibold opacity-80"><span data-shortcut-count>0</span> / 6</span>
+        <span class="text-xs font-semibold opacity-80"><span data-shortcut-count>0</span> / <%= maxShortcuts %></span>
     </div>
     <%
     // Global group, the collection's saved views, then one group per enabled plugin

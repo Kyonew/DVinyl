@@ -214,6 +214,8 @@
     },
     "modules": "Módulos",
     "modules_description": "Activar o desactivar los módulos de DVinyl",
+    "modules_nav_hint": "El menú de navegación no cambia al activar un módulo.",
+    "modules_nav_link": "Elegir sus accesos directos",
     "no_blocked_ips": "No hay direcciones IP bloqueadas.",
     "table": {
       "actions": "Comportamiento",
@@ -1367,8 +1369,7 @@
       "title": "Módulos activos",
       "games": "Videojuegos"
     },
-    "nav_desc": "Elija hasta 6 accesos directos para mostrar en su barra de navegación.",
-    "nav_max": "No puedes seleccionar más de 6 atajos.",
+    "nav_max": "No puedes seleccionar más de {{max}} atajos.",
     "nav_title": "Configuración de navegación",
     "save": "Guardar preferencias",
     "subtitle": "Personaliza la apariencia de tu interfaz DVinyl.",

@@ -223,6 +223,14 @@ describe('accounts and administration', { skip: !backend }, () => {
     assert.equal((await admin.postForm(`/admin/share/${link.token}/delete`, {})).location, '/admin/sharing?msg=error_share');
   });
 
+  it('points from the modules to the navigation shortcuts, with room for one more on a new collection', async () => {
+    assert.match((await admin.get('/admin')).text, /\/admin\/personnalisation#nav"/);
+    const offered = Number((await admin.get('/admin/personnalisation')).text.match(/data-shortcut-count>0<\/span> \/ (\d+)/)![1]);
+    const vinyl = collectionNamed(await refresh(), 'Vinyl')._id;
+    const { navbarShortcuts } = dump.settings.find(s => String(s.collection) === String(vinyl));
+    assert.ok(navbarShortcuts.includes('music_vinyl') && navbarShortcuts.length < offered);
+  });
+
   it('saves the info page and the look of the collection', async () => {
     let reply = await admin.postForm('/admin/collection-info', { enabled: 'on', title: '  Welcome  ', body: 'Our records' });
     assert.equal(reply.status, 302);

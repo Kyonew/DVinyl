@@ -214,6 +214,8 @@
     },
     "modules": "Moduli",
     "modules_description": "Attiva o disattiva i moduli di DVinyl",
+    "modules_nav_hint": "Il menu di navigazione non cambia quando attivi un modulo.",
+    "modules_nav_link": "Scegli le scorciatoie",
     "no_blocked_ips": "Nessun indirizzo IP bloccato.",
     "table": {
       "actions": "Azioni",
@@ -1367,8 +1369,7 @@
       "title": "Moduli attivi",
       "games": "Videogiochi"
     },
-    "nav_desc": "Scegli fino a 6 scorciatoie da visualizzare nella barra di navigazione.",
-    "nav_max": "Non è possibile selezionare più di 6 scorciatoie.",
+    "nav_max": "Non è possibile selezionare più di {{max}} scorciatoie.",
     "nav_title": "Configurazione della navigazione",
     "save": "Salva preferenze",
     "subtitle": "Personalizza l'aspetto della tua interfaccia DVinyl.",

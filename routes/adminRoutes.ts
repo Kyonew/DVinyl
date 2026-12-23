@@ -13,7 +13,7 @@ import bcrypt from "bcrypt";
 import QRCode from "qrcode";
 import { requireAuth, requireAdmin, requireCollectionRole } from "../middleware/authMiddleware";
 import { generateUniqueSlug, generateShareToken } from "../utils/collectionHelpers";
-import { BASE_URL, SUPPORTED_LANGUAGES, normalizeLanguage } from "../config/constants";
+import { BASE_URL, MAX_NAVBAR_SHORTCUTS, SUPPORTED_LANGUAGES, normalizeLanguage } from "../config/constants";
 import { getInstanceSettings, saveInstanceSettings, InstanceSettingsData } from "../utils/instanceSettings";
 import PRESETS from "../config/themes";
 
@@ -1227,6 +1227,7 @@ router.get("/personnalisation", requireAuth, requireCollectionRole("admin"), asy
       // control character or backslash passes.
       startPage: typeof req.query.page === "string" && /^\/(?![\/\\])[^\s\x00-\x1f\\]*$/.test(req.query.page) ? req.query.page : "/dashboard",
       startArrange: req.query.arrange === "1",
+      maxShortcuts: MAX_NAVBAR_SHORTCUTS,
       presets: PRESETS,
       lookStyles: LOOK_STYLES.map(look => ({ ...look, fields: lookStyleFields(look) })),
     });

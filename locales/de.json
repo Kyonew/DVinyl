@@ -214,6 +214,8 @@
     },
     "modules": "Module",
     "modules_description": "Aktivieren oder deaktivieren Sie die Module von DVinyl",
+    "modules_nav_hint": "Das Navigationsmenü ändert sich nicht, wenn Sie ein Modul aktivieren.",
+    "modules_nav_link": "Verknüpfungen auswählen",
     "no_blocked_ips": "Keine blockierten IP-Adressen.",
     "table": {
       "actions": "Aktionen",
@@ -1367,8 +1369,7 @@
       "title": "Aktive Module",
       "games": "Videospiele"
     },
-    "nav_desc": "Wählen Sie bis zu 6 Verknüpfungen zur Anzeige in Ihrer Navigationsleiste.",
-    "nav_max": "Sie können nicht mehr als 6 Verknüpfungen auswählen.",
+    "nav_max": "Sie können nicht mehr als {{max}} Verknüpfungen auswählen.",
     "nav_title": "Navigationskonfiguration",
     "save": "Einstellungen speichern",
     "subtitle": "Passen Sie das Erscheinungsbild Ihrer DVinyl-Schnittstelle an.",

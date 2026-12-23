@@ -29,6 +29,12 @@ export type SupportedLanguage = typeof SUPPORTED_LANGUAGES[number];
 export const DEFAULT_LANGUAGE: SupportedLanguage = 'en';
 
 /**
+ * How many navigation shortcuts a collection can pick. A new one starts with seven: home,
+ * music and its formats, and the wishlist (registry.getDefaultNavbarShortcuts).
+ */
+export const MAX_NAVBAR_SHORTCUTS = 8;
+
+/**
  * Each language under its own name, the way someone looking for theirs recognises it.
  */
 export const LANGUAGE_NAMES: Record<SupportedLanguage, string> = {
