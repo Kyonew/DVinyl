@@ -86,6 +86,15 @@ export interface PluginDefinition extends ItemListener {
   // Field holding the external API id (discogs_id, tmdb_id, igdb_id, hardcover_slug)
   externalIdField?: string;
 
+  // True when that id names one precise edition (a pressing, a LEGO set, a card printing)
+  // rather than the work itself (a film, a game): two items holding different ids are then
+  // never the same thing, whatever title and creator they share. Default false.
+  externalIdIsEdition?: boolean;
+
+  // The one spelling two forms of the same edition id share, when owners write it several
+  // ways ("60004" on a LEGO box, "60004-1" in the database). Only read to compare them.
+  normalizeEditionId?(id: string): string;
+
   // How the edit form words that id. A plugin whose id means something particular to its
   // owner says so here (music explains what a wrong Discogs id does to an estimate);
   // without them the form falls back to the generic wording in common.external_id_*.

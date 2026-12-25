@@ -5,6 +5,7 @@ import { db } from './db';
 import { and, ci, eq, idOf } from './db/query';
 import { createShelfLocationResolver } from './shelfStore';
 import { findWishlistDuplicate } from './wishlistDuplicate';
+import { editionIdOf } from './editionId';
 import { metadataLanguage } from './metadataLanguage';
 import { allowsExtraFormats, parseExtraFormats } from './extraFormats';
 import { conditionPartsFor, kindOf, partsForKind, sameCondition } from './copyCondition';
@@ -132,6 +133,20 @@ function fillEmptyFields(
     filled[key] = value;
   }
   return filled;
+}
+
+/**
+ * What a lookup by title found, for an item whose edition is already known. The hit may
+ * well be another edition: it completes the item, but neither its id nor the source pair
+ * pointing at it is written, else the same file read again would no longer know the item.
+ */
+function keepingEdition(plugin: PluginDefinition, enriched: Record<string, any>, item: Record<string, any>): Record<string, any> {
+  const known = editionIdOf(plugin, item);
+  if (known === null || editionIdOf(plugin, enriched) === known) return enriched;
+  const { source, source_id, ...rest } = enriched;
+  const idField = plugin.externalIdField!;
+  // As the owner wrote it: the form ids compare in is not one the source always answers to.
+  return { ...rest, [idField]: typeof known === 'number' ? known : String(item[idField]).trim() };
 }
 
 /** Rejects instead of hanging forever: providers have no timeout of their own. */
@@ -501,7 +516,8 @@ export async function runCsvImport(req: any, res: any, spec: CsvImportSpec): Pro
         const idField = plugin.externalIdField;
         const firstMatch = !!idField && isEmptyValue(current[idField]) && !isEmptyValue(enriched[idField]);
 
-        const patch = fillEmptyFields(current, enriched, allowed, firstMatch ? defaults : undefined);
+        const named = editionIdOf(plugin, data) !== null ? data : current;
+        const patch = fillEmptyFields(current, keepingEdition(plugin, enriched, named), allowed, firstMatch ? defaults : undefined);
         if (Object.keys(patch).length === 0) return 'skipped';
 
         // A sync, not an edit: this branch only ever writes what the provider returned,
@@ -514,13 +530,19 @@ export async function runCsvImport(req: any, res: any, spec: CsvImportSpec): Pro
         const enriched = await fetchEnrichment(plugin, enrichSource!, query, searchOptions, target, !!exactCode, pace);
         await pace.wait();
         if (enriched) {
-          fillEmptyFields(data, enriched, allowed);
+          const unnamed = editionIdOf(plugin, data) === null;
+          fillEmptyFields(data, keepingEdition(plugin, enriched, data), allowed);
           // A row too thin to recognize an item already owned (a title with no creator,
           // which is all a pasted list usually gives) is checked again with what the
           // source filled in, else the import would add a second copy of it.
-          const known = ctx.isWishlist
-            ? await findWishlistDuplicate(plugin, ctx.collectionId, data)
-            : await ownedCopy(data);
+          const find = (row: Record<string, any>) => ctx.isWishlist
+            ? findWishlistDuplicate(plugin, ctx.collectionId, row)
+            : ownedCopy(row);
+          // The edition of a row that named none is only the source's guess: an item of
+          // that title already there is the one meant, whatever its edition.
+          const guessed = unnamed && editionIdOf(plugin, data) !== null;
+          const known = await find(data)
+            || (guessed ? await find({ ...data, [plugin.externalIdField!]: undefined }) : null);
           if (known) return 'skipped';
         } else {
           totalUnenriched++;

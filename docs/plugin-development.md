@@ -298,6 +298,11 @@ externalLink(item: any) {
 }
 ```
 
+Add `externalIdIsEdition: true` when that id names one precise edition (a pressing, a card printing)
+rather than the work itself: two items with different ids are then kept apart in the wishlist and in
+the "already in your collection" notice, even with the same title. Your own `findDuplicate` should
+follow the same rule.
+
 **The spine on the furniture view**: `spineSize` gives a size in millimetres per format.
 `spineSizeFor(item, pluginSettings)` answers for one item when you know it better (a game's case is
 its console's), and is drawn at true scale; return `null` to fall back to `spineSize`.

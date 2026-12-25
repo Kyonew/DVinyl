@@ -14,6 +14,7 @@ export const digimonPlugin: PluginDefinition = {
   i18nKey: 'digimon',
   order: 130,
   externalIdField: 'digimon_card_id',
+  externalIdIsEdition: true,
   creatorField: 'set_name',
   creatorSearchFields: ['set_name'],
   summaryField: { label: 'confirm_digimon.set_name_label', field: 'set_name' },

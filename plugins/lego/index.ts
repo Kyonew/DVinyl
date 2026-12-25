@@ -1,7 +1,7 @@
 import { PluginDefinition } from '../../core/types';
 import { sourceFromProvider } from '../../core/sources';
 import { db } from '../../core/db';
-import { and, ci, eq, idOf, ne, or, Filter } from '../../core/db/query';
+import { and, blank, ci, eq, idOf, isIn, ne, or, Filter } from '../../core/db/query';
 import { RebrickableProvider } from './rebrickable';
 import { themeBadgeColor } from './constants';
 
@@ -16,6 +16,10 @@ const rebrickableSource = sourceFromProvider(rebrickable, {
   searchImages: (query: string) => rebrickable.searchImages(query)
 });
 
+// Rebrickable numbers the versions of a set: "60004-1" is the "60004" printed on the box.
+const bareSetNumber = (setNum: string) => setNum.replace(/-1$/, '');
+const sameSetNumber = (setNum: string) => isIn('set_num', [bareSetNumber(setNum), `${bareSetNumber(setNum)}-1`]);
+
 export const legoPlugin: PluginDefinition = {
   id: 'lego',
   kind: 'Lego',
@@ -23,6 +27,8 @@ export const legoPlugin: PluginDefinition = {
   i18nKey: 'lego',
   order: 50,
   externalIdField: 'set_num',
+  externalIdIsEdition: true,
+  normalizeEditionId: bareSetNumber,
   creatorField: 'theme',
   // The parts of a copy, rated apart (core/copyCondition.ts).
   conditionParts: [
@@ -278,13 +284,15 @@ export const legoPlugin: PluginDefinition = {
     );
 
     if (setNum) {
-      const item = await db.items.findOne(and(owned, eq('set_num', setNum)), { defaults: true });
+      const item = await db.items.findOne(and(owned, sameSetNumber(setNum)), { defaults: true });
       if (item) return item;
     }
 
     const matchTheme = (data.theme || data.creator || '').trim();
+    // A set already holding another number is another set, whatever name they share.
     return db.items.findOne(and(
       owned,
+      setNum ? blank('set_num') : null,
       ci('title', (data.title || '').trim()),
       matchTheme ? ci('theme', matchTheme) : null
     ), { defaults: true });
@@ -293,7 +301,7 @@ export const legoPlugin: PluginDefinition = {
   async findPotentialDuplicates(collectionId: any, data: Record<string, any>): Promise<any[]> {
     const matches: Filter[] = [];
     const setNum = (data.set_num || '').trim();
-    if (setNum) matches.push(eq('set_num', setNum));
+    if (setNum) matches.push(sameSetNumber(setNum));
     const title = (data.title || '').trim();
     if (title) matches.push(ci('title', title));
     if (matches.length === 0) return [];

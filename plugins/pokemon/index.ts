@@ -16,6 +16,7 @@ export const pokemonPlugin: PluginDefinition = {
   i18nKey: 'pokemon',
   order: 70,
   externalIdField: 'pokemon_card_id',
+  externalIdIsEdition: true,
   creatorField: 'set_name',
   creatorSearchFields: ['set_name'],
   summaryField: { label: 'confirm_pokemon.set_name_label', field: 'set_name' },

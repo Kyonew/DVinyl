@@ -14,6 +14,7 @@ export const fabPlugin: PluginDefinition = {
   i18nKey: 'fab',
   order: 140,
   externalIdField: 'fab_card_id',
+  externalIdIsEdition: true,
   creatorField: 'set_name',
   creatorSearchFields: ['set_name'],
   summaryField: { label: 'confirm_fab.set_name_label', field: 'set_name' },

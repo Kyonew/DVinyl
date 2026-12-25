@@ -39,6 +39,7 @@ import { ownedCopiesFor } from '../ownedCopies';
 import { parseRows, rowColumns } from '../rowsField';
 import { cleanCondition, conditionPartsFor, conditionScale, kindOf, partsForKind, sameCondition } from '../copyCondition';
 import { copyInSameState } from '../sameStateCopy';
+import { areOtherEditions } from '../editionId';
 import { EXTRA_FORMATS_FIELD, parseExtraFormats } from '../extraFormats';
 import { contentsOf, itemHref } from '../insideItems';
 import { copyItemImagesSoon } from '../imageDownload';
@@ -536,6 +537,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           const exactDuplicate = await plugin.findDuplicate(activeCollectionId, details);
           existingItemsArray = exactDuplicate ? [exactDuplicate] : [];
         }
+        // Another pressing of the album gets its own entry: nothing to warn about.
+        existingItemsArray = existingItemsArray.filter(item => !areOtherEditions(plugin, item, details));
         existingItemsArray = await filterVisible(existingItemsArray, res);
 
         const [memberWishes] = await memberWishesFor(plugin, req.user?._id, [details]);

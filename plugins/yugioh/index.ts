@@ -16,6 +16,7 @@ export const yugiohPlugin: PluginDefinition = {
   i18nKey: 'yugioh',
   order: 90,
   externalIdField: 'ygo_card_id',
+  externalIdIsEdition: true,
   creatorField: 'set_name',
   creatorSearchFields: ['set_name'],
   summaryField: { label: 'confirm_yugioh.set_name_label', field: 'set_name' },

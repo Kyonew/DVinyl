@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test';
 import { backendFor } from './backend';
 import { App, startApp } from './sandbox';
 import { Client } from './client';
-import { addMusic, enableModules, exportInstance, itemByTitle, saveItem, setupAdmin, titles } from './fixtures';
+import { addMusic, enableModules, eventually, exportInstance, itemByTitle, saveItem, setupAdmin, titles } from './fixtures';
 
 const backend = backendFor('items');
 
@@ -222,5 +222,50 @@ describe('item lifecycle', { skip: !backend }, () => {
     const reply = await admin.postJson(`/api/album/${item._id}/refresh-info`, {});
     assert.equal(reply.status, 422);
     assert.match(reply.json().error, /added by hand.*Discogs ID/);
+  });
+
+  it('keeps two releases sharing a title and an artist apart, in the collection, the wishlist and a CSV import', async () => {
+    const thunderdome = { title: 'Thunderdome IV', artist: 'Various', media_type: 'cd' };
+    const entries = async (wished: boolean) => (await exportInstance(admin)).albums
+      .filter(item => item.title === 'Thunderdome IV' && item.in_wishlist === wished)
+      .map(item => [item.discogs_id, item.quantity])
+      .sort((a, b) => a[0] - b[0]);
+
+    await addMusic(admin, { ...thunderdome, discogs_id: '2429808' });
+    await addMusic(admin, { ...thunderdome, discogs_id: '87173' });
+    assert.deepEqual(await entries(false), [[87173, 1], [2429808, 1]]);
+    await addMusic(admin, { ...thunderdome, discogs_id: '87173' });
+    assert.deepEqual(await entries(false), [[87173, 2], [2429808, 1]], 'the same release still adds up');
+
+    for (const discogs_id of ['2429808', '87173', '87173']) {
+      await addMusic(admin, { ...thunderdome, discogs_id, in_wishlist: 'true' });
+    }
+    assert.deepEqual(await entries(true), [[87173, 1], [2429808, 1]]);
+
+    const importRows = async (last: string) => {
+      const reply = await admin.postJson('/import/csv', {
+        csv: `Title;Artist;Release\nThunderdome IV;Various;87173\nThunderdome IV;Various;55501\n${last};Various;`,
+        plugin: 'music', delimiter: ';',
+        mapping: {
+          title: { source: 'column', column: 'Title' }, artist: { source: 'column', column: 'Artist' },
+          discogs_id: { source: 'column', column: 'Release' }, media_type: { source: 'const', value: 'cd' }
+        }
+      });
+      assert.equal(reply.status, 202, reply.text);
+      await eventually(() => exportInstance(admin), dump => dump.albums.some(item => item.title === last), last);
+    };
+    await importRows('Import one');
+    await importRows('Import two');
+    assert.deepEqual(await entries(false), [[55501, 1], [87173, 2], [2429808, 1]]);
+  });
+
+  it('keeps two LEGO sets sharing a name apart', async () => {
+    await enableModules(admin, ['music', 'lego']);
+    const add = (set_num: string) => saveItem(admin, 'lego', { title: 'Fire Station', theme: 'City', format: 'built', set_num });
+    for (const number of ['', '60004-1', '60110-1', '60110-1', '60110']) assert.equal((await add(number)).status, 302);
+    await enableModules(admin, ['music']);
+    const sets = (await exportInstance(admin)).albums.filter(item => item.title === 'Fire Station');
+    assert.deepEqual(sets.map(item => [item.set_num, item.quantity]).sort(), [['60004-1', 2], ['60110-1', 3]],
+      'the set first added without a number takes the first one given');
   });
 });

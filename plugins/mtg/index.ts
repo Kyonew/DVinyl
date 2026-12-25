@@ -15,6 +15,7 @@ export const mtgPlugin: PluginDefinition = {
   i18nKey: 'mtg',
   order: 80,
   externalIdField: 'scryfall_id',
+  externalIdIsEdition: true,
   creatorField: 'set_name',
   creatorSearchFields: ['set_name'],
   summaryField: { label: 'confirm_mtg.set_name_label', field: 'set_name' },

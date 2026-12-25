@@ -12,7 +12,7 @@ import { musicImporters } from './importers';
 import { musicApiRoutes, discogsGalleryImages } from './apiRoutes';
 import { escapeRegExp, fetchJson, isBarcodeQuery, PermanentRefreshError, syncStamp } from '../../core/helpers';
 import { db } from '../../core/db';
-import { and, ci, eq, idOf, ne, or, textOrUnset, Filter } from '../../core/db/query';
+import { and, blank, ci, eq, idOf, ne, or, textOrUnset, Filter } from '../../core/db/query';
 import { holdsFormat } from '../../core/extraFormats';
 
 const discogsProvider = new DiscogsProvider();
@@ -52,6 +52,7 @@ export const musicPlugin: PluginDefinition = {
   order: 10,
   enabledByDefault: true,
   externalIdField: 'discogs_id',
+  externalIdIsEdition: true,
   // Pressing details matter to a few collectors and fill a long page for everyone else.
   detailFolded: ['pressing_plant', 'mastering_studio', 'mastering_engineer', 'rights_society', 'cutting_method', 'runouts', 'pressing_notes'],
   externalIdLabel: 'edit_vinyl.discogs_id_label',
@@ -542,8 +543,10 @@ export const musicPlugin: PluginDefinition = {
       if (item) return item;
     }
 
+    // An album already tied to another release is another pressing, not one more copy.
     return db.items.findOne(and(
       owned,
+      discogsId ? blank('discogs_id') : null,
       ci('title', (title || '').trim()),
       ci('artist', (artist || '').trim())
     ), { defaults: true });

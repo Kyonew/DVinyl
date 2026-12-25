@@ -14,6 +14,7 @@ export const lorcanaPlugin: PluginDefinition = {
   i18nKey: 'lorcana',
   order: 110,
   externalIdField: 'lorcana_card_id',
+  externalIdIsEdition: true,
   creatorField: 'set_name',
   creatorSearchFields: ['set_name'],
   summaryField: { label: 'confirm_lorcana.set_name_label', field: 'set_name' },
