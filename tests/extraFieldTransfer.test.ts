@@ -47,3 +47,22 @@ test('a shorthand lands on the one option it starts (#232)', () => {
   const twoWays: any = { type: 'select', options: [{ value: 'a', label: 'Very good' }, { value: 'b', label: 'Very good plus' }, { value: 'c', label: 'Very fine' }] };
   assert.equal(convertForNative('very', text, twoWays).ok, false, 'two options start the same way');
 });
+
+test('rows move under the columns of the plugin field, and none is left behind', () => {
+  const rows = (options: [string, string][]): any => ({ ...text, type: 'rows', options: options.map(([value, label]) => ({ value, label })) });
+  const native: any = { type: 'rows', columns: [{ name: 'title', label: 'c.title' }, { name: 'author', label: 'c.author' }, { name: 'pages', label: 'c.pages' }] };
+  const spanish = (key: string) => ({ 'c.title': 'Título', 'c.author': 'Autor', 'c.pages': 'Páginas' } as Record<string, string>)[key] || key;
+  const value = [{ _id: 'x', autor: 'Poul Anderson', titulo: 'Faith' }];
+  assert.deepEqual(convertForNative(value, rows([['titulo', 'Título'], ['autor', 'Autor']]), native, spanish),
+    { ok: true, value: [{ title: 'Faith', author: 'Poul Anderson' }] });
+  assert.deepEqual(convertForNative([{ title: 'Faith' }], rows([['title', 'Title']]), native, spanish), { ok: true, value: [{ title: 'Faith' }] });
+  // A column with nowhere to go blocks the move only when it holds something.
+  const translated = rows([['title', 'Title'], ['translator', 'Translator']]);
+  assert.equal(convertForNative([{ title: 'Faith', translator: 'Someone' }], translated, native).ok, false);
+  assert.deepEqual(convertForNative([{ title: 'Faith', translator: '' }], translated, native), { ok: true, value: [{ title: 'Faith' }] });
+  // Nor does a cell of a column removed from the field since go unnoticed.
+  assert.equal(convertForNative([{ title: 'Faith', translator: 'Someone' }], rows([['title', 'Title']]), native).ok, false);
+  assert.equal(convertForNative('Faith', text, native).ok, false);
+  assert.equal(convertForNative(value, rows([['titulo', 'Título']]), { type: 'text' } as any).ok, false);
+  assert.equal(convertForNative(value, rows([['titulo', 'Título']]), { type: 'tags' } as any).ok, false);
+});

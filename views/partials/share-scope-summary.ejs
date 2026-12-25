@@ -1,6 +1,7 @@
 <%#
     What a share link opens to, in words: the whole collection, or its types with the
-    formats picked within each ("Music (CD, Vinyl) · Books").
+    formats picked within each ("Music (CD, Vinyl) · Books"), then the wishlist when
+    the link opens it.
     Params: link (a collection share link). %>
 <%
     const summaryScope = (locals.link && link.scope) || [];
@@ -13,4 +14,4 @@
         });
         return t(summaryPlugin.label) + (formatLabels.length ? ' (' + formatLabels.join(', ') + ')' : '');
     }).filter(Boolean);
-%><%= summaryParts.length ? summaryParts.join(' · ') : t('collection.share_scope_all') %>
+%><%= (summaryParts.length ? summaryParts.join(' · ') : t('collection.share_scope_all')) + (locals.link && link.wishlist ? ' · ' + t('nav.wishlist') : '') %>

@@ -1,5 +1,6 @@
 import { db } from './db';
-import { and, desc, eq, idOf, isId, isIn, or } from './db/query';
+import { and, desc, eq, Filter, idOf, isId, isIn, notIn, or } from './db/query';
+import { hiddenItemIds } from '../utils/visibilityHelper';
 import { registry } from './registry';
 import { notify } from './notify';
 import { TypeField, TypeStep, typesOf } from './requestTypes';
@@ -139,10 +140,14 @@ export function isOverdue(request: any, now = new Date()): boolean {
   return request?.status === 'accepted' && !!due && due < now.toISOString().slice(0, 10);
 }
 
-/** The requests this member may read: every one meant for all members, and their own. */
-export function readableBy(userId: any) {
+/**
+ * The requests this member may read: every one meant for all members, and their own.
+ * One about an item hidden from them (`hidden`, see hiddenItemIds) is left to those taking
+ * part in it, who know what it is about and may have to give it back.
+ */
+export function readableBy(userId: any, hidden: Set<string>) {
   const me = idOf(userId);
-  return or(eq('visibility', 'members'), eq('sender', me), eq('recipient', me));
+  return or(and(eq('visibility', 'members'), notIn('item', [...hidden])), eq('sender', me), eq('recipient', me));
 }
 
 const ofCollection = (collectionId: any) => eq('collection', idOf(collectionId));
@@ -153,18 +158,18 @@ const ofCollection = (collectionId: any) => eq('collection', idOf(collectionId))
 
 export type Outcome = { request?: any; error?: string; params?: Record<string, any> };
 
-/** An item of the collection, wished for or owned. */
-export async function requestableItem(collectionId: any, id: unknown): Promise<any | null> {
+/** An item of the collection this member may see (`visible`), wished for or owned. */
+export async function requestableItem(collectionId: any, id: unknown, visible: Filter): Promise<any | null> {
   const itemId = idOf(id);
   if (!isId(itemId)) return null;
-  return db.items.findOne(and(eq('_id', itemId), ofCollection(collectionId)));
+  return db.items.findOne(and(eq('_id', itemId), ofCollection(collectionId), visible));
 }
 
 /** A request of the collection this member may read, or null. */
-export async function ownRequest(collectionId: any, id: unknown, userId: any): Promise<any | null> {
+export async function ownRequest(collectionId: any, id: unknown, userId: any, hidden: Set<string>): Promise<any | null> {
   const requestId = idOf(id);
   if (!isId(requestId)) return null;
-  return db.requests.findOne(and(eq('_id', requestId), ofCollection(collectionId), readableBy(userId)), { defaults: true });
+  return db.requests.findOne(and(eq('_id', requestId), ofCollection(collectionId), readableBy(userId, hidden)), { defaults: true });
 }
 
 /** The request keeping the item away right now, if one does. */
@@ -473,7 +478,7 @@ export async function requestCardData(res: any, item: any, t: (k: string, o?: an
       .sort((a: any, b: any) => a.username.localeCompare(b.username))
     : [];
 
-  const all = await db.requests.find(and(ofCollection(collectionId), eq('item', idOf(item._id)), readableBy(userId)), { sort: [desc('updated_at')], defaults: true });
+  const all = await db.requests.find(and(ofCollection(collectionId), eq('item', idOf(item._id)), readableBy(userId, await hiddenItemIds(res))), { sort: [desc('updated_at')], defaults: true });
   const rows = await describeRequests(all, { userId, role }, t);
   const open = rows.filter(r => r.status === 'pending' || r.status === 'accepted');
   const past = rows.filter(r => r.status !== 'pending' && r.status !== 'accepted').slice(0, 10);

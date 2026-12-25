@@ -11,7 +11,8 @@ import {
   isJpegBuffer,
   managedItemImageFile,
   managedItemImagesFrom,
-  storeItemImage
+  storeItemImage,
+  itemImageFields
 } from './itemImageStorage';
 import { eachRecord, jsonStream, Records, StreamedDocument } from './jsonStream';
 
@@ -77,11 +78,8 @@ function backupImages(data: any): string[] {
 
 function backupImageValues(data: any): string[] {
   const albums = Array.isArray(data?.albums) ? data.albums : [];
-  return albums.flatMap((album: any) => [
-    album?.cover_image,
-    album?.user_image,
-    ...(Array.isArray(album?.images) ? album.images : [])
-  ]).filter((image: unknown): image is string => typeof image === 'string' && image.length > 0)
+  return albums.flatMap((album: any) => itemImageFields().flatMap(field =>
+    Array.isArray(album?.[field]) ? album[field] : [album?.[field]])).filter((image: unknown): image is string => typeof image === 'string' && image.length > 0)
     .concat(infoPageImages(data), ambienceImageValues(data));
 }
 
@@ -105,9 +103,10 @@ function rewriteBackupImages(data: any, replacements: Map<string, string>): void
     : value;
 
   for (const album of (Array.isArray(data?.albums) ? data.albums : [])) {
-    album.cover_image = replace(album.cover_image);
-    album.user_image = replace(album.user_image);
-    if (Array.isArray(album.images)) album.images = album.images.map(replace);
+    for (const field of itemImageFields()) {
+      if (Array.isArray(album[field])) album[field] = album[field].map(replace);
+      else if (field in album) album[field] = replace(album[field]);
+    }
     // Which copy came from which address, by file: it follows the file to its new name.
     if (Array.isArray(album.image_origins)) {
       album.image_origins = album.image_origins.map((origin: any) =>

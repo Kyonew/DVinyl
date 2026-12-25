@@ -15,7 +15,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT">
-  <img src="https://img.shields.io/badge/Version-4.0.1-blue.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-4.1.0-blue.svg" alt="Version">
   <img src="https://img.shields.io/badge/Self--Hosted-Yes-green.svg" alt="Self-Hosted">
   <img src="https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker&logoColor=white" alt="Docker">
   <img src="https://img.shields.io/badge/ZimaOS-App_Store-black.svg" alt="ZimaOS">
@@ -59,8 +59,8 @@ read-only preview of a finished instance.
 - **AI assist.** Bring-your-own-key support for text, photo or barcode-fallback import, and for
   drafting a new no-code plugin from a one-sentence description. See the
   [AI Assist guide](./docs/ai.md) to set it up.
-- **Market value & price history.** Live valuation estimates for your records and cards, with
-  historical charts over time.
+- **Market value & price history.** Live valuation estimates for your records, cards and board
+  games, with historical charts over time.
 - **Game completion times.** Playtime estimates powered by IGDB.
 - **Printable labels.** Generate printable QR codes and barcodes for your physical media.
 - **Wishlist.** Keep track of items you are hunting for.
@@ -178,6 +178,7 @@ common ones:
 | `PUBLIC_URL`, `PUSH_CONTACT` | Public address, used for links and push notifications |
 | `BACKUP_DIR` | Forces the folder for scheduled backups |
 | `DISCOGS_TOKEN`, `TMDB_API_KEY`, `TWITCH_CLIENT_ID`… | Metadata providers ([API keys](./docs/api-keys.md)) |
+| `TMDB_MAX_CAST` | Leading cast members to import for movies and TV shows (1 to 50, default 10); applies on add and metadata refresh |
 | `OIDC_*` | Single sign-on ([details](./docs/getting-started.md#-environment-variables)) |
 | `AI_*` | Optional AI import ([AI Assist](./docs/ai.md)) |
 

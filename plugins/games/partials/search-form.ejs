@@ -3,7 +3,17 @@
     <% if (locals.searchType) { %>
         <input type="hidden" name="type" value="<%= searchType %>">
     <% } %>
-<% } else if (zone === 'bottom' && (locals.sources || []).some(src => src.id === 'screenscraper')) { %>
+<% } else if (zone === 'bottom') { %>
+    <%# Every game IGDB lists for one console, against the shelf: the way to see what is
+        still missing rather than look titles up one by one. %>
+    <% if ((locals.sources || []).some(src => src.id === 'igdb')) { %>
+        <div class="flex justify-center mt-4">
+            <a href="<%= baseUrl %>/browse-games" class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold bg-primary-theme/10 text-primary-theme hover:bg-primary-theme/20 transition-colors">
+                <i class="fa-solid fa-layer-group"></i> <%= t('browse_games.entry') %>
+            </a>
+        </div>
+    <% } %>
+<% if ((locals.sources || []).some(src => src.id === 'screenscraper')) { %>
     <%# The system to search ScreenScraper in. Searching all of them takes close to a
         minute, one of them a few seconds, so the row shows while ScreenScraper is the
         source picked (or the only one) and remembers the last system chosen. The list is
@@ -81,4 +91,5 @@
             refresh();
         })();
     </script>
+<% } %>
 <% } %>

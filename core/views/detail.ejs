@@ -9,7 +9,7 @@
 
 <div class="max-w-screen-xl mx-auto px-4 max-sm:px-0 pb-20">
 
-    <nav class="flex py-6 max-md:pt-0 max-md:pb-4 text-sm max-md:text-base max-md:font-semibold opacity-60 max-md:opacity-100 max-md:text-primary-theme transition-colors">
+    <nav class="flex items-center justify-between gap-3 py-6 max-md:pt-0 max-md:pb-4 text-sm max-md:text-base max-md:font-semibold max-md:text-primary-theme transition-colors">
         <%# A contained item is reachable from its holder alone, so that is where back
             leads: sending it to a collection it deliberately never appears in would be a
             dead end. %>
@@ -24,15 +24,41 @@
                 || (item.in_wishlist ? baseUrl + '/wishlist' : baseUrl + '/collection?type=' + plugin.id);
         %>
         <% if (locals.holder) { %>
-            <a href="<%= baseUrl %><%= plugin.routePrefix %>/<%= holder._id %><%= locals.backUrl ? '?from=' + encodeURIComponent(backUrl) : '' %>" class="hover:opacity-100 hover:text-primary-theme transition-colors flex items-center gap-2">
+            <a href="<%= baseUrl %><%= plugin.routePrefix %>/<%= holder._id %><%= locals.backUrl ? '?from=' + encodeURIComponent(backUrl) : '' %>" class="opacity-60 max-md:opacity-100 hover:opacity-100 hover:text-primary-theme transition-colors flex items-center gap-2">
                 <i class="fa-solid fa-arrow-left"></i>
                 <%= holder.title %>
             </a>
         <% } else { %>
-            <a href="<%= listingUrl %>" class="hover:opacity-100 hover:text-primary-theme transition-colors flex items-center gap-2">
+            <a href="<%= listingUrl %>" class="opacity-60 max-md:opacity-100 hover:opacity-100 hover:text-primary-theme transition-colors flex items-center gap-2">
                 <i class="fa-solid fa-arrow-left"></i>
                 <%= cameFromWishlist ? t('detail.back_to_wishlist') : t('detail.back_to_collection') %>
             </a>
+        <% } %>
+        <%# The items around this one in the listing it was opened from, in its order and
+            through its filters (listingNeighbors in collectionRoute.ts). The arrow keys
+            step too, see the script at the end of this page. %>
+        <% if (locals.neighbors) {
+            const stepClass = 'w-9 h-9 rounded-full card-theme flex items-center justify-center';
+        %>
+            <div class="flex items-center gap-2 flex-none max-md:font-normal" data-listing-steps>
+                <% if (neighbors.prev) { %>
+                    <a href="<%= baseUrl + neighbors.prev.href %>" data-step="prev" class="<%= stepClass %> hover:text-primary-theme hover:border-primary-theme transition-colors"
+                        aria-label="<%= t('detail.previous_item') %>" title="<%= t('detail.previous_item') %>: <%= neighbors.prev.title %>">
+                        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                    </a>
+                <% } else { %>
+                    <span class="<%= stepClass %> opacity-30" aria-hidden="true"><i class="fa-solid fa-chevron-left"></i></span>
+                <% } %>
+                <span class="text-xs opacity-60 tabular-nums whitespace-nowrap"><%= t('detail.listing_position', { position: neighbors.position, total: neighbors.total }) %></span>
+                <% if (neighbors.next) { %>
+                    <a href="<%= baseUrl + neighbors.next.href %>" data-step="next" class="<%= stepClass %> hover:text-primary-theme hover:border-primary-theme transition-colors"
+                        aria-label="<%= t('detail.next_item') %>" title="<%= t('detail.next_item') %>: <%= neighbors.next.title %>">
+                        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                    </a>
+                <% } else { %>
+                    <span class="<%= stepClass %> opacity-30" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+                <% } %>
+            </div>
         <% } %>
     </nav>
 
@@ -128,7 +154,7 @@
         // is, its condition, its notes), the edition it belongs to next. These are the
         // fields that describe the copy rather than the release; location has a row of
         // its own at the top of that section.
-        const copyFieldNames = ['quantity', 'sleeve_condition', 'variant_color', 'user_rating', 'rating', 'purchase_price'];
+        const copyFieldNames = ['quantity', 'condition', 'variant_color', 'user_rating', 'rating', 'purchase_price'];
         const shownFields = detailFields.filter(f => !isEmptyValue(item[f.name]) || f.type === 'boolean');
         const copyFields = shownFields.filter(f => copyFieldNames.includes(f.name));
         const editionFields = shownFields.filter(f => !copyFieldNames.includes(f.name) && f.name !== 'location');
@@ -165,10 +191,19 @@
         layout. %>
     <%
         const phoneImages = item.images || [];
+        // A plugin's own drawing of the item instead of its main image (the games' 3D
+        // boxes): above the gallery on a phone, over the main image frame on a computer.
+        const detailCover = (plugin.detailCoverPartial && plugin.partialsPath && typeof plugin.customCover === 'function')
+            ? plugin.customCover(item, locals.settings?.pluginSettings?.[plugin.id] || {})
+            : null;
+        const detailCoverPath = detailCover ? '../../' + plugin.partialsPath + '/' + plugin.detailCoverPartial : '';
         const phoneSlideBox = (plugin.aspectRatioClass || 'aspect-square') === 'aspect-square'
             ? 'h-64 aspect-square' : 'h-72 ' + plugin.aspectRatioClass;
     %>
     <div class="md:hidden mb-5">
+        <% if (detailCover) { %>
+            <%- include(detailCoverPath, { item, cover: detailCover, layout: 'phone' }) %>
+        <% } %>
         <% if (phoneImages.length) { %>
         <div id="phoneGallery" class="relative flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 -mx-4 px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden <%= phoneImages.length > 1 ? '' : 'justify-center' %>">
             <% phoneImages.forEach((image, index) => { %>
@@ -212,6 +247,10 @@
         <div class="lg:col-span-6 min-w-0 flex flex-col items-center <%= sidebarZones.length ? '' : 'max-md:hidden' %>">
             <div class="max-md:hidden relative w-full <%= coverMaxWidth %> <%= coverAspect %> card-theme rounded-2xl shadow-xl overflow-hidden flex items-center justify-center group transition-colors">
                 <img id="mainImage" src="<%= itemImageUrl(item.images[0]) %>" class="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.02] cursor-zoom-in" alt="<%= item.title %>" onclick="openLightbox()">
+
+                <% if (detailCover) { %>
+                    <%- include(detailCoverPath, { item, cover: detailCover, layout: 'desktop' }) %>
+                <% } %>
 
                 <span id="imageBadge" class="absolute top-4 right-4 bg-white/90 dark:bg-black/60 backdrop-blur-md text-neutral-900 dark:text-white text-xs px-3 py-1 rounded-full border border-black/5 dark:border-white/10 shadow-sm transition-colors">
                     <%= mainImageLabel %>
@@ -291,12 +330,8 @@
                         </span>
                     <% } %>
 
-                    <% if (item.sleeve_condition) { %>
-                        <span class="px-3 py-1 bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 rounded-full text-xs flex items-center gap-2 transition-colors" title="<%= t('detail.sleeve_condition') %>">
-                            <i class="fa-solid fa-folder-open"></i>
-                            <%= item.sleeve_condition === 'Generic' ? t('confirm_vinyl.sleeve_condition_generic') : item.sleeve_condition %>
-                        </span>
-                    <% } %>
+                    <%# The condition of the copy, part by part (core/copyCondition.ts). %>
+                    <%- include('partials/condition-badges', { rows: conditionOf(plugin, item) }) %>
 
                     <span class="px-3 py-1 bg-black/5 dark:bg-white/10 border border-transparent rounded-full text-xs opacity-80 transition-colors">
                         <%= t('confirm_vinyl.field_quantity') %> : <%= item.quantity || 1 %>
@@ -628,7 +663,9 @@
                 <div class="max-md:order-4 card-theme rounded-xl max-md:rounded-2xl p-6 max-md:p-4 shadow-sm transition-colors">
                     <div class="flex justify-between items-center mb-2">
                         <span class="text-xs opacity-50 uppercase font-bold"><%= t('detail.estimation_title') %></span>
-                        <button id="btnEstimate" onclick="fetchEstimation('<%= estimateId %>', '<%= item.quantity || 1 %>', '<%= item.sleeve_condition || '' %>')" class="text-xs bg-black/5 dark:bg-white/5 hover:bg-primary-theme hover:text-white px-2 py-1 rounded transition-colors flex items-center gap-1 border border-transparent">
+                        <%# Values as data attributes, never inside the handler: a quote in one would end the script's string. %>
+                        <button id="btnEstimate" data-id="<%= estimateId %>" data-quantity="<%= item.quantity || 1 %>" data-condition="<%= ((Array.isArray(item.condition) ? item.condition : []).find(c => c && c.part === 'media') || {}).grade || '' %>"
+                            onclick="fetchEstimation(this.dataset.id, this.dataset.quantity, this.dataset.condition)" class="text-xs bg-black/5 dark:bg-white/5 hover:bg-primary-theme hover:text-white px-2 py-1 rounded transition-colors flex items-center gap-1 border border-transparent">
                             <i class="fa-solid fa-calculator"></i> <%= t('detail.calculate_btn') %>
                         </button>
                     </div>
@@ -751,6 +788,14 @@
                             <%= t('detail.copy_to_new_btn') %>
                         </a>
                     <% } %>
+                    <%# Stop naming this one release: any edition of the work will do
+                        (core/anyEdition.ts). Offered while it still names one. %>
+                    <% if (locals.canAnyEdition) { %>
+                        <button type="button" onclick="makeAnyEdition('<%= item._id %>')" class="md:whitespace-nowrap opacity-70 hover:opacity-100 hover:text-primary-theme px-4 py-2 text-sm transition-colors border border-black/10 dark:border-white/10 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 inline-flex items-center gap-2">
+                            <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                            <%= t('detail.any_edition_btn') %>
+                        </button>
+                    <% } %>
                     </div>
 
                     <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
@@ -818,6 +863,11 @@
                     <a href="<%= baseUrl %><%= plugin.routePrefix %>/copy/<%= item._id %>" class="<%= sheetRow %>">
                         <i class="fa-solid fa-copy w-5 text-center text-primary-theme" aria-hidden="true"></i><%= t('detail.copy_to_new_btn') %>
                     </a>
+                <% } %>
+                <% if (locals.canAnyEdition) { %>
+                    <button type="button" onclick="toggleItemActions(false); makeAnyEdition('<%= item._id %>')" class="<%= sheetRow %>">
+                        <i class="fa-solid fa-layer-group w-5 text-center text-primary-theme" aria-hidden="true"></i><%= t('detail.any_edition_btn') %>
+                    </button>
                 <% } %>
                 <button type="button" onclick="toggleItemActions(false); confirmDelete('<%= item._id %>')" class="<%= sheetRow %> text-red-600 dark:text-red-500">
                     <i class="fa-solid fa-trash w-5 text-center" aria-hidden="true"></i><%= t('admin.tooltips.delete') %>
@@ -1042,6 +1092,7 @@
     const translations = <%- JSON.stringify({
         confirm_delete: t('detail.confirm_delete'),
         confirm_move_to_wishlist: t('detail.move_to_wishlist_confirm'),
+        confirm_any_edition: t('detail.any_edition_confirm'),
         market_price: t('detail.market_price'),
         historical_estimate: t('detail.historical_estimate'),
         shipping_hint: t('detail.shipping_hint'),
@@ -1257,6 +1308,22 @@
         }
     }
 
+    async function makeAnyEdition(id) {
+        if (!confirm(translations.confirm_any_edition)) return;
+        try {
+            const response = await fetch(`<%= baseUrl %>/api<%= plugin.routePrefix %>/${id}/any-edition`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            const data = await response.json();
+            if (data.success) window.location.reload();
+            else alert(`${translations.error_server}: ${data.error}`);
+        } catch (err) {
+            console.error(err);
+            alert(translations.error_server);
+        }
+    }
+
     async function confirmDelete(id) {
         if (confirm(translations.confirm_delete)) {
             try {
@@ -1298,7 +1365,7 @@
         loader.classList.remove('hidden');
 
         try {
-            const res = await fetch(`<%= baseUrl %>/api/estimate/${id}?condition=${encodeURIComponent(condition || '')}`);
+            const res = await fetch(`<%= baseUrl %>/api/estimate/${encodeURIComponent(id)}?condition=${encodeURIComponent(condition || '')}`);
             const data = await res.json();
 
             if (data.success && data.price) {
@@ -1364,6 +1431,8 @@
                 `;
                 loader.classList.add('hidden');
                 resultDiv.classList.remove('hidden');
+            } else {
+                throw new Error(data.error || 'unavailable');
             }
         } catch (err) {
             loader.innerHTML = `<span class="opacity-50 text-xs italic">${translations.unavailable_data}</span>`;
@@ -1486,5 +1555,22 @@
         background: rgba(255, 255, 255, 0.2);
     }
 </style>
+
+<% if (locals.neighbors) { %>
+<script>
+    // The arrow keys step through the listing like the buttons at the top, unless
+    // something else has them: a field being typed in, or an open overlay (the image
+    // viewer pages through its pictures with them).
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const target = event.target;
+        if (target.closest && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+        if (document.querySelector('.dv-overlay:not(.hidden), dialog[open]')) return;
+        const step = document.querySelector(`[data-listing-steps] a[data-step="${event.key === 'ArrowLeft' ? 'prev' : 'next'}"]`);
+        if (step) window.location.href = step.href;
+    });
+</script>
+<% } %>
 
 <%- include('../../views/partials/footer') %>

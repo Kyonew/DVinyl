@@ -26,6 +26,17 @@ export interface StoredField {
   max?: number;
   /** The fields of each record of a `records` field. */
   fields?: StoredFields;
+  /**
+   * Written by the server only (a lookup's result): never carried by a form, never read
+   * from one, never offered to an import. A form opened before the server wrote it would
+   * otherwise put the old value back.
+   */
+  systemOnly?: boolean;
+  /**
+   * Holds the path of one of the item's own pictures, so the image cleanup, the backups
+   * and the restores take it along like the cover (core/itemImageStorage.ts).
+   */
+  image?: boolean;
 }
 
 export type StoredFields = Record<string, StoredField>;

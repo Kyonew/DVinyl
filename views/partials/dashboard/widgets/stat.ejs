@@ -2,8 +2,13 @@
     <div class="card-theme h-full p-4 rounded-2xl text-sm opacity-60 flex items-center gap-2">
         <i class="fa-solid fa-chart-simple" aria-hidden="true"></i><%= t('dashboard.stat_unavailable') %>
     </div>
-<% } else if (data.kind === 'top') { %>
-    <div class="card-theme h-full p-6 max-md:p-4 rounded-2xl flex items-center gap-6 max-md:gap-4 transition-all hover:scale-[1.01]">
+<% } else {
+    // A widget that declares what it counts opens those items (StatWidget.link).
+    const statTag = data.href ? 'a' : 'div';
+    const statLinkClass = data.href ? ' hover:border-primary-theme focus-visible:outline-2 focus-visible:outline-primary-theme' : '';
+%>
+<% if (data.kind === 'top') { %>
+    <<%= statTag %><% if (data.href) { %> href="<%= baseUrl + data.href %>"<% } %> class="card-theme h-full p-6 max-md:p-4 rounded-2xl flex items-center gap-6 max-md:gap-4 transition-all hover:scale-[1.01]<%= statLinkClass %>">
         <div class="w-16 h-16 max-md:w-12 max-md:h-12 rounded-full <%= data.color %> flex items-center justify-center text-3xl max-md:text-xl flex-shrink-0">
             <i class="fa-solid <%= data.icon %>"></i>
         </div>
@@ -16,10 +21,10 @@
                 <h3 class="text-2xl max-md:text-xl font-bold opacity-40">-</h3>
             <% } %>
         </div>
-    </div>
+    </<%= statTag %>>
 <% } else {
     const statWide = size !== 's'; %>
-    <div class="card-theme h-full p-6 max-md:p-4 rounded-2xl flex items-center justify-between gap-2 transition-all hover:scale-[1.02]">
+    <<%= statTag %><% if (data.href) { %> href="<%= baseUrl + data.href %>"<% } %> class="card-theme h-full p-6 max-md:p-4 rounded-2xl flex items-center justify-between gap-2 transition-all hover:scale-[1.02]<%= statLinkClass %>">
         <div class="min-w-0">
             <p class="opacity-60 font-medium text-xs uppercase tracking-wider mb-1 truncate"><%= t(data.label) %></p>
             <h3 class="<%= statWide ? 'text-4xl md:text-5xl font-black' : 'text-3xl max-md:text-2xl font-bold' %>">
@@ -29,5 +34,6 @@
         <div class="w-10 h-10 max-md:w-8 max-md:h-8 flex-none rounded-full <%= data.color %> <%= data.text || '' %> flex items-center justify-center text-lg max-md:text-sm">
             <i class="fa-solid <%= data.icon %>"></i>
         </div>
-    </div>
+    </<%= statTag %>>
+<% } %>
 <% } %>

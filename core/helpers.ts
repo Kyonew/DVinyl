@@ -17,7 +17,9 @@ export function buildCopySeed(formatted: any, plugin: PluginDefinition): any {
   const seed: any = formatted;
   for (const key of ['_id', 'mongo_id', '__v', 'added_at', 'modified_at', 'synced_at',
     'owner', 'modified_by', 'parent', 'inside', 'in_wishlist', 'quantity', 'barcode', 'barcode_locked',
-    'purchase_price', 'purchase_currency', 'kept_fields', 'import_filled', 'source_values', 'image_download_failed']) {
+    'purchase_price', 'purchase_currency', 'kept_fields', 'import_filled', 'source_values', 'image_download_failed',
+    // Another physical copy, in whatever state it is in (core/copyCondition.ts).
+    'condition']) {
     delete seed[key];
   }
   for (const f of plugin.copyDropFields || []) delete seed[f];
@@ -129,6 +131,9 @@ export function safeReturnPath(candidate: any, host?: string): string {
     } catch {
       return '';
     }
+    // The path of an address on this host can still start with two slashes
+    // (`http://here//evil.example`), and on its own it would name another site.
+    if (/^\/[\\/]/.test(path)) return '';
   }
 
   const route = BASE_URL && path.startsWith(BASE_URL) ? path.slice(BASE_URL.length) : path;
@@ -624,5 +629,16 @@ export class PermanentRefreshError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'PermanentRefreshError';
+  }
+}
+
+/**
+ * A source's not-found action refused the call with a message meant for the person who
+ * clicked it. `status` is the HTTP status the generic endpoint should answer with.
+ */
+export class NotFoundActionError extends Error {
+  constructor(message: string, public status: number = 400) {
+    super(message);
+    this.name = 'NotFoundActionError';
   }
 }

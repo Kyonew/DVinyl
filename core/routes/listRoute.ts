@@ -4,16 +4,19 @@ import { and, asc, contains, desc, each, eq, Filter, idOf, isId, isIn, missing, 
 import { requireAuth, requireCollectionRole } from '../../middleware/authMiddleware';
 import { escapeRegExp } from '../helpers';
 import { registry } from '../registry';
+import { hiddenItemIds, visibilityFilter } from '../../utils/visibilityHelper';
 import { itemImageUrl } from '../itemImageStorage';
 import {
   ownList, isListKind, cleanListName, cleanListDescription, resolveListEntries, listCovers,
-  pluginsWithTracks, MAX_LIST_ENTRIES, MAX_LIST_BULK_ADD
+  pluginsWithTracks, MAX_LIST_ENTRIES, MAX_LIST_BULK_ADD, LIST_SORTS, listSortOf,
+  defaultListSort, sortLists, visibleEntries
 } from '../listStore';
 
 /**
  * Lists: named selections of a collection's items ("Backlog", "Finished in 2026") or of
  * their tracks (a playlist). They belong to the collection like its shelves do: every
- * member reads them, editors arrange them. Share links do not reach them yet.
+ * member reads them, editors arrange them. Share links do not reach them yet. What the
+ * collection hides from a member stays out of what they see, count and add here.
  */
 const router = express.Router();
 
@@ -27,10 +30,18 @@ router.get('/lists', requireAuth, requireCollectionRole('viewer'), async (req: a
       return res.render('no-collection', { user: res.locals.user, msgKey: req.query.msg });
     }
 
-    const lists = await db.lists.find(eq('collection', idOf(collectionId)), { sort: [desc('updated_at')] });
-    const covers = await listCovers(lists, collectionId);
+    // Remembered per browser once picked, like the collection page's own sort.
+    const picked = listSortOf(req.query.sort);
+    if (picked) res.cookie('listSortPref', picked, { maxAge: 365 * 24 * 60 * 60 * 1000 });
+    const stored = await db.lists.find(eq('collection', idOf(collectionId)));
+    const sort = picked || listSortOf(req.cookies.listSortPref) || defaultListSort(stored);
+    const hidden = await hiddenItemIds(res);
+    const lists = sortLists(stored, sort, req.language, hidden);
+    const covers = await listCovers(lists, collectionId, hidden);
 
     res.render('lists', {
+      listSort: sort,
+      listSorts: LIST_SORTS,
       user: res.locals.user,
       settings: res.locals.settings,
       lists: lists.map((list: any) => ({
@@ -38,7 +49,7 @@ router.get('/lists', requireAuth, requireCollectionRole('viewer'), async (req: a
         name: list.name,
         description: list.description || '',
         kind: list.kind,
-        count: (list.entries || []).length,
+        count: visibleEntries(list, hidden).length,
         covers: covers.get(String(list._id)) || []
       })),
       canMakePlaylists: pluginsWithTracks(res.locals.settings).length > 0
@@ -56,7 +67,7 @@ router.get('/lists/:id', requireAuth, requireCollectionRole('viewer'), async (re
     const list: any = collectionId ? await ownList(collectionId, req.params.id) : null;
     if (!list) return res.status(404).render('404');
 
-    const lines = await resolveListEntries(list, collectionId);
+    const lines = await resolveListEntries(list, collectionId, await hiddenItemIds(res));
 
     res.render('list', {
       user: res.locals.user,
@@ -145,13 +156,14 @@ router.get('/api/lists', requireAuth, requireCollectionRole('viewer'), async (re
     const track = isId(req.query.track) ? String(req.query.track) : '';
 
     const lists = await db.lists.find(and(eq('collection', idOf(collectionId)), eq('kind', kind)), { sort: [desc('updated_at')] });
+    const hidden = await hiddenItemIds(res);
     res.json({
       success: true,
       lists: lists.map((list: any) => ({
         id: String(list._id),
         name: list.name,
-        count: (list.entries || []).length,
-        contains: !!item && (list.entries || []).some((e: any) =>
+        count: visibleEntries(list, hidden).length,
+        contains: !!item && visibleEntries(list, hidden).some((e: any) =>
           String(e.item) === item && (kind === 'items' || String(e.track) === track)
         )
       }))
@@ -179,6 +191,7 @@ router.get('/api/lists/:id/candidates', requireAuth, requireCollectionRole('edit
     if (q.length < 1) return res.json({ success: true, results: [] });
     const regex = new RegExp(escapeRegExp(q), 'i');
     const plugins = registry.getEnabled(res.locals.settings);
+    const visible = visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings);
     const describe = (raw: any) => {
       const plugin = registry.getByKind(raw.kind);
       const view = plugin ? plugin.formatForView(raw) : raw;
@@ -195,18 +208,19 @@ router.get('/api/lists/:id/candidates', requireAuth, requireCollectionRole('edit
     };
 
     if (list.kind === 'tracks') {
-      // Only the tracks whose title matches, not every track of an album that does.
+      // Only the tracks whose title or own artist matches, not every track of an album that does.
       const items = await db.items.find(
-        and(eq('collection', idOf(collectionId)), missing('parent'), contains('tracklist.title', q)),
+        and(eq('collection', idOf(collectionId)), visible, missing('parent'), or(contains('tracklist.title', q), contains('tracklist.artist', q))),
         { sort: [asc('sort_title')], limit: MAX_CANDIDATES }
       );
       const present = new Set(list.entries.map((e: any) => `${e.item}:${e.track}`));
       const results: any[] = [];
       for (const raw of items as any[]) {
         for (const track of raw.tracklist || []) {
-          if (!regex.test(track.title || '') || results.length >= MAX_CANDIDATES) continue;
+          if (!(regex.test(track.title || '') || regex.test(track.artist || '')) || results.length >= MAX_CANDIDATES) continue;
           results.push({
             ...describe(raw),
+            ...(track.artist ? { creator: track.artist } : {}),
             track: String(track._id),
             trackTitle: track.title,
             position: track.position || '',
@@ -221,7 +235,7 @@ router.get('/api/lists/:id/candidates', requireAuth, requireCollectionRole('edit
     // seasons of a show) stay out, as they do from every listing.
     const searchFields = ['title', 'barcode', ...new Set(plugins.map(p => p.creatorField).filter(Boolean))];
     const items = await db.items.find(
-      and(eq('collection', idOf(collectionId)), missing('parent'), or(...searchFields.map(field => contains(field, q)))),
+      and(eq('collection', idOf(collectionId)), visible, missing('parent'), or(...searchFields.map(field => contains(field, q)))),
       { sort: [asc('sort_title')], limit: MAX_CANDIDATES }
     );
     const present = new Set(list.entries.map((e: any) => String(e.item)));
@@ -243,12 +257,13 @@ router.post('/api/lists/:id/add', requireAuth, requireCollectionRole('editor'), 
     const list: any = await ownList(collectionId, req.params.id);
     if (!list) return res.status(404).json({ success: false, error: req.t('errors.not_found') });
 
+    const visible = visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings);
     let additions: { item: any; track?: any }[] = [];
 
     if (list.kind === 'tracks') {
       const { item, track } = req.body || {};
       if (!isId(item) || !isId(track)) return res.status(400).json({ success: false, error: 'bad_request' });
-      const owner = await db.items.exists(and(eq('_id', item), eq('collection', idOf(collectionId)), eq('tracklist._id', track)));
+      const owner = await db.items.exists(and(eq('_id', item), eq('collection', idOf(collectionId)), visible, eq('tracklist._id', track)));
       if (!owner) return res.status(404).json({ success: false, error: req.t('errors.not_found') });
       const already = list.entries.some((e: any) => String(e.item) === item && String(e.track) === track);
       if (!already) additions = [{ item, track }];
@@ -256,8 +271,8 @@ router.post('/api/lists/:id/add', requireAuth, requireCollectionRole('editor'), 
       const ids: string[] = (Array.isArray(req.body?.items) ? req.body.items : [])
         .filter(isId)
         .slice(0, MAX_LIST_BULK_ADD);
-      // Only the collection's own items, whatever ids the request carries
-      const found = await db.items.find(and(isIn('_id', ids), eq('collection', idOf(collectionId))), { fields: ['_id'] });
+      // Only the collection's own items this member may see, whatever ids the request carries
+      const found = await db.items.find(and(isIn('_id', ids), eq('collection', idOf(collectionId)), visible), { fields: ['_id'] });
       const valid = new Set(found.map((f: any) => String(f._id)));
       const present = new Set(list.entries.map((e: any) => String(e.item)));
       additions = [...new Set(ids)]
@@ -272,7 +287,7 @@ router.post('/api/lists/:id/add', requireAuth, requireCollectionRole('editor'), 
     if (additions.length > 0) {
       await db.lists.updateOne(eq('_id', idOf(list._id)), { push: { entries: each(additions) } });
     }
-    res.json({ success: true, added: additions.length, count: list.entries.length + additions.length });
+    res.json({ success: true, added: additions.length, count: visibleEntries(list, await hiddenItemIds(res)).length + additions.length });
   } catch (err: any) {
     console.error('[ERR] List add:', err.message);
     res.status(500).json({ success: false, error: req.t('errors.generic_server_error') });
@@ -300,24 +315,53 @@ router.post('/api/lists/:id/remove', requireAuth, requireCollectionRole('editor'
   }
 });
 
+// POST /api/lists/reorder -> { order: [listIds] }, every list of the collection in its new
+// order. Refused unless it names exactly the lists there are, like the lines of a list below.
+router.post('/api/lists/reorder', requireAuth, requireCollectionRole('editor'), async (req: any, res: any) => {
+  try {
+    const collectionId = res.locals.activeCollectionId;
+    if (!collectionId) return res.status(404).json({ success: false, error: req.t('errors.not_found') });
+    const ofCollection = eq('collection', idOf(collectionId));
+    const known = new Set((await db.lists.find(ofCollection, { fields: ['_id'] })).map((l: any) => String(l._id)));
+
+    const order: string[] = Array.isArray(req.body?.order) ? req.body.order.map(String) : [];
+    const sameSet = order.length === known.size && new Set(order).size === order.length && order.every(id => known.has(id));
+    if (!sameSet) return res.status(409).json({ success: false, error: req.t('lists.err_order_stale') });
+
+    // As stored: moving a list is not a change to it, so its last change keeps its date.
+    for (const [position, id] of order.entries()) {
+      await db.lists.updateOne(and(eq('_id', idOf(id)), ofCollection), { set: { position } }, { asStored: true });
+    }
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[ERR] Lists reorder:', err.message);
+    res.status(500).json({ success: false, error: req.t('errors.generic_server_error') });
+  }
+});
+
 // POST /api/lists/:id/reorder -> { order: [entryIds] }, the whole list in its new order.
-// Refused unless it names exactly the lines the list holds, so a page drawn before
-// someone else changed the list cannot drop or double a line.
+// Refused unless it names exactly the lines this member sees in the list, so a page drawn before
+// someone else changed the list cannot drop or double a line. Lines hidden from them keep
+// their place.
 router.post('/api/lists/:id/reorder', requireAuth, requireCollectionRole('editor'), async (req: any, res: any) => {
   try {
     const list: any = await ownList(res.locals.activeCollectionId, req.params.id);
     if (!list) return res.status(404).json({ success: false, error: req.t('errors.not_found') });
 
     const order: string[] = Array.isArray(req.body?.order) ? req.body.order.map(String) : [];
-    const byId = new Map(list.entries.map((e: any) => [String(e._id), e]));
+    const hidden = await hiddenItemIds(res);
+    const byId = new Map(visibleEntries(list, hidden).map((e: any) => [String(e._id), e]));
     const sameSet = order.length === byId.size && new Set(order).size === order.length && order.every(id => byId.has(id));
     if (!sameSet) return res.status(409).json({ success: false, error: req.t('lists.err_stale') });
+
+    let next = 0;
+    const arranged = list.entries.map((e: any) => (hidden.has(String(e.item)) ? e : byId.get(order[next++]!)));
 
     // Written only if the list still holds exactly these lines: an add or a removal that
     // landed since it was read makes this match nothing, instead of being overwritten.
     const result = await db.lists.updateOne(
-      and(eq('_id', idOf(list._id)), size('entries', order.length), ...order.map(id => eq('entries._id', id))),
-      { set: { entries: order.map(id => byId.get(id)) } }
+      and(eq('_id', idOf(list._id)), size('entries', arranged.length), ...arranged.map((e: any) => eq('entries._id', idOf(e._id)))),
+      { set: { entries: arranged } }
     );
     if (result.matched === 0) return res.status(409).json({ success: false, error: req.t('lists.err_stale') });
     res.json({ success: true });

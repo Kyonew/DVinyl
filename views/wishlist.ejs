@@ -13,6 +13,8 @@
         // The wishlist mixes every type, so there is no current module to add to: the add
         // hub asks. It also carries the fast-add shortcut, so the entry points here behave
         // exactly like the dashboard one.
+        // The phone keeps the header's buttons in a menu: selecting for editors, the syncs.
+        const wishlistMenuShown = locals.canEditCollection || wishlistActions.length > 0;
         const canAdd = locals.canEditCollection && registry.getEnabled(settings).length > 0;
         const scanPlugins = registry.getEnabled(settings).filter(p => hasBarcodeScan(p));
         const canScan = locals.canEditCollection && scanPlugins.length > 0;
@@ -53,10 +55,20 @@
 
             <div class="flex gap-2">
 
-                <% if (wishlistActions.length) { %>
+                <% if (wishlistMenuShown) { %>
                     <button type="button" onclick="toggleWishlistMenu(true)" aria-haspopup="dialog" aria-label="<%= t('detail.more_actions') %>"
                         class="md:hidden flex-none mt-1 w-11 h-11 rounded-full card-theme flex items-center justify-center">
                         <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+                    </button>
+                <% } %>
+                <% if (locals.canEditCollection) { %>
+                    <button type="button" id="selectModeBtn" onclick="toggleSelectMode()"
+                        class="max-md:hidden flex-shrink-0 w-10 h-10 md:w-auto md:px-4 card-theme hover:text-primary-theme hover:border-primary-theme rounded-lg transition-all shadow-sm flex items-center justify-center gap-2 group"
+                        title="<%= t('collection.select_btn') %>">
+                        <i class="fa-solid fa-check-double group-hover:scale-110 transition-transform"></i>
+                        <span class="hidden md:inline text-xs font-bold uppercase tracking-widest">
+                            <%= t('collection.select_btn') %>
+                        </span>
                     </button>
                 <% } %>
                 <% if (canAdd) { %>
@@ -93,8 +105,8 @@
 
         </div>
 
-        <% if (wishlistActions.length) { %>
-        <%# Phone: the sync actions the desktop header shows as buttons, same handlers. %>
+        <% if (wishlistMenuShown) { %>
+        <%# Phone: what the desktop header shows as buttons (selecting, the sync actions), same handlers. %>
         <div id="wishlistMenu" class="dv-overlay md:hidden fixed inset-0 z-[60] hidden">
             <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="toggleWishlistMenu(false)"></div>
             <div role="dialog" aria-modal="true" aria-label="<%= t('detail.more_actions') %>"
@@ -102,6 +114,12 @@
                 style="padding-bottom: calc(1rem + env(safe-area-inset-bottom));">
                 <div class="w-12 h-1.5 bg-black/10 dark:bg-white/10 rounded-full mx-auto mb-4" aria-hidden="true"></div>
                 <div class="rounded-2xl bg-black/5 dark:bg-white/5 divide-y divide-black/5 dark:divide-white/10 overflow-hidden">
+                    <% if (locals.canEditCollection) { %>
+                        <button type="button" onclick="toggleWishlistMenu(false); toggleSelectMode()"
+                            class="flex items-center gap-4 w-full text-left px-4 min-h-[52px] font-semibold">
+                            <i class="fa-solid fa-check-double w-5 text-center text-primary-theme" aria-hidden="true"></i><%= t('collection.select_btn') %>
+                        </button>
+                    <% } %>
                     <% wishlistActions.forEach(action => { %>
                         <button type="button" onclick="toggleWishlistMenu(false); runImporterSync('<%= action.importerId %>', '<%= action.id %>')"
                             class="flex items-center gap-4 w-full text-left px-4 min-h-[52px] font-semibold">
@@ -155,6 +173,10 @@
     </div>
 
     <%- include('partials/wishlist-move-script') %>
+
+    <% if (locals.canEditCollection) { %>
+        <%- include('partials/select-mode', { isWishlist: true }) %>
+    <% } %>
 
     <%- include('partials/shelf-scroll-restore') %>
 

@@ -14,6 +14,7 @@ export const digimonPlugin: PluginDefinition = {
   i18nKey: 'digimon',
   order: 130,
   externalIdField: 'digimon_card_id',
+  externalIdIsEdition: true,
   creatorField: 'set_name',
   creatorSearchFields: ['set_name'],
   summaryField: { label: 'confirm_digimon.set_name_label', field: 'set_name' },
@@ -50,9 +51,9 @@ export const digimonPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'digimon_total', label: 'stats.digimon_total_label', icon: 'fa-egg', color: 'bg-orange-100 dark:bg-orange-900/30', text: 'text-orange-600', kind: 'count' },
-    { id: 'digimon_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' },
-    { id: 'digimon_color', label: 'stats.top_color_label', icon: 'fa-palette', color: 'bg-purple-100 dark:bg-purple-500/20', kind: 'top' }
+    { id: 'digimon_total', label: 'stats.digimon_total_label', icon: 'fa-egg', color: 'bg-orange-100 dark:bg-orange-900/30', text: 'text-orange-600', kind: 'count', link: {} },
+    { id: 'digimon_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'set_name' } },
+    { id: 'digimon_color', label: 'stats.top_color_label', icon: 'fa-palette', color: 'bg-purple-100 dark:bg-purple-500/20', kind: 'top', link: { field: 'card_color' } }
   ],
 
   duplicateCheckFields: ['card_condition'],

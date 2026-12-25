@@ -25,7 +25,12 @@ function comparable(value: any): any {
   if (Array.isArray(value)) return value.length === 0 ? '' : value.map(comparable);
   if (typeof value === 'object') {
     if (typeof value.toHexString === 'function') return value.toHexString();
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, comparable(value[key])]));
+    // A row of a list is given a new id each time the form posts it, and a column it leaves
+    // blank may not have been stored at all: neither is something its owner wrote.
+    return Object.fromEntries(Object.keys(value).sort()
+      .filter(key => key !== '_id')
+      .map(key => [key, comparable(value[key])] as const)
+      .filter(([, content]) => content !== ''));
   }
   // A textarea posts its line breaks as CRLF, and a number comes back as text.
   return String(value).replace(/\r\n?/g, '\n').trim();

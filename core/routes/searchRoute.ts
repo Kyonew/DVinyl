@@ -2,8 +2,9 @@ import express from 'express';
 import { registry } from '../registry';
 import { requireAuth } from '../../middleware/authMiddleware';
 import { shelfFilter } from '../../utils/visibilityHelper';
+import { itemSearchFilter } from '../itemSearch';
 import { db } from '../db';
-import { and, contains, desc, eq, idOf, isIn, or } from '../db/query';
+import { and, desc, eq, idOf, isIn, or } from '../db/query';
 
 const router = express.Router();
 
@@ -51,11 +52,8 @@ router.get('/search', requireAuth, async (req: any, res: any) => {
     const settingsById = new Map<string, any>();
     settingsDocs.forEach((s: any) => settingsById.set(String(s.collection), s));
 
-
-    // Title, personal notes and creator field. Notes are searched because that is where
-    // a box set records what it contains (its individual films have no entry of their
-    // own); barcode and the rest of extraSearchFields remain a separate roadmap item
-    // (full-text search), kept out here to keep this query cheap across every collection.
+    // Each collection is searched the way its own page searches it: through the types it
+    // shows and the fields it added.
     const subFilters = collectionIds.map((id: any) => {
       const idStr = String(id);
       // A collection nobody has opened yet has no Settings doc (settingsMiddleware
@@ -63,19 +61,12 @@ router.get('/search', requireAuth, async (req: any, res: any) => {
       // "enabledByDefault plugins only, no visibility restrictions" default that
       // middleware/settingsMiddleware.ts uses for that exact case.
       const settings = settingsById.get(idStr) || { modules: registry.getDefaultModules() };
-      const enabledPlugins = registry.getEnabled(settings);
-      const creatorFields = new Set<string>();
-      enabledPlugins.forEach(p => creatorFields.add(p.creatorField));
 
       // Same shelf every other listing shows: what is owned, holders only. A wishlist
       // entry is not in the collection yet, and a season belongs to its show.
       return and(
         shelfFilter({ collectionId: id, inWishlist: false, isAdmin: roleById.get(idStr) === 'admin', settings, keepInside: true }),
-        or(
-          contains('title', rawQuery),
-          contains('comments', rawQuery),
-          ...Array.from(creatorFields).map(f => contains(f, rawQuery))
-        )
+        itemSearchFilter(settings, registry.getEnabled(settings), rawQuery)
       );
     });
 

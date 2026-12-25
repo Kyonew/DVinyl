@@ -1,3 +1,4 @@
+import { conditionPartField, gradeOptions } from './copyCondition';
 import { FieldDefinition, PluginDefinition } from './types';
 
 /**
@@ -18,11 +19,24 @@ const NOT_BULK = new Set(['title', 'barcode', 'location', 'purchase_price', 'ext
 
 export type TagsMode = 'add' | 'remove' | 'replace';
 
+// Each part of a copy's condition is a list of its own here, as the collection rates it.
+function conditionFields(field: FieldDefinition): FieldDefinition[] {
+  return (field.conditionParts || []).map(part => ({
+    name: conditionPartField(part.id),
+    label: 'condition.csv_column',
+    labelPart: part.label,
+    conditionPart: part.id,
+    type: 'select',
+    options: gradeOptions(field.conditionScale || 'bar', key => key),
+    showIn: field.showIn
+  }));
+}
+
 /** The fields of a plugin a selection can be given one value for. */
 export function bulkFieldsOf(plugin: PluginDefinition): FieldDefinition[] {
   const identity = new Set([plugin.creatorField, plugin.externalIdField].filter(Boolean) as string[]);
   const seen = new Set<string>();
-  return (plugin.formFields || []).filter(field => {
+  return (plugin.formFields || []).flatMap(field => (field.type === 'condition' ? conditionFields(field) : [field])).filter(field => {
     if (seen.has(field.name)) return false;
     seen.add(field.name);
     return field.showIn.includes('edit')
@@ -47,7 +61,7 @@ export function sharedBulkFields(plugins: PluginDefinition[]): FieldDefinition[]
   const others = rest.map(p => new Map(bulkFieldsOf(p).map(f => [f.name, f])));
   return bulkFieldsOf(first!).filter(field => others.every(map => {
     const other = map.get(field.name);
-    return !!other && other.type === field.type && optionKey(other) === optionKey(field)
+    return !!other && other.type === field.type && other.labelPart === field.labelPart && optionKey(other) === optionKey(field)
       && !!other.extraField === !!field.extraField;
   }));
 }

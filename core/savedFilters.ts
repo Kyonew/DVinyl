@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import type { PluginDefinition } from './types';
 
 /**
  * Named views of the collection page ("7\" singles", "45 RPM"), kept per collection and
@@ -52,4 +53,52 @@ export function newSavedFilter(name: unknown, query: unknown): SavedFilter | { e
   const cleanQuery = canonicalQuery(String(query ?? '').slice(0, MAX_QUERY));
   if (!cleanQuery) return { error: 'nothing_to_save' };
   return { id: randomBytes(6).toString('hex'), name: cleanName, query: cleanQuery };
+}
+
+/**
+ * Saved views offered as navbar shortcuts, beside the ones the core and the plugins
+ * declare. A shortcut is stored by id in settings.navbarShortcuts, so a view's stays
+ * `view_<its id>`. Deleting the view takes its shortcut with it; an id nothing resolves
+ * any more is skipped by the navbar like any other unknown id.
+ */
+export const VIEW_SHORTCUT_PREFIX = 'view_';
+
+export interface ViewShortcut {
+  id: string;
+  label: string;
+  url: string;
+  // The view's canonical query, which is how the navbar tells it is the page being shown.
+  query: string;
+  icon: string;
+  // The type the view opens, when it names one the instance has: the navbar then hides
+  // the shortcut while that type is switched off, as it does the type's own shortcuts.
+  pluginId?: string;
+  module?: string;
+}
+
+type ShortcutPlugin = Pick<PluginDefinition, 'id' | 'icon' | 'collectionType' | 'fastAddOptions'>;
+
+/**
+ * One shortcut per saved view, in the order the views were saved. The icon says what the
+ * view shows: the format it filters on, else its type, else a bookmark for a view that
+ * spans every type.
+ */
+export function viewShortcuts(settings: any, plugins: ShortcutPlugin[]): ViewShortcut[] {
+  return savedFiltersOf(settings).map(view => {
+    const params = new URLSearchParams(view.query);
+    const plugin = plugins.find(p => p.id === params.get('type'));
+    const format = params.get('format');
+    const formatIcon = plugin && format
+      ? (plugin.fastAddOptions || []).find(o => String(o.value) === format && o.icon)?.icon
+      : undefined;
+    const icon = formatIcon || (plugin ? 'fa-' + String(plugin.icon || 'box').replace(/^fa-/, '') : 'fa-bookmark');
+    return {
+      id: VIEW_SHORTCUT_PREFIX + view.id,
+      label: view.name,
+      url: '/collection?' + view.query,
+      query: view.query,
+      icon,
+      ...(plugin ? { pluginId: plugin.id, module: plugin.collectionType } : {})
+    };
+  });
 }

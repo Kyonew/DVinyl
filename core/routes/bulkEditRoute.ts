@@ -10,6 +10,9 @@ import { and, eq, isIn } from '../db/query';
 import { idOf, isId } from '../db/ids';
 import { editStamp } from '../helpers';
 import { trackOwnerEdits } from '../keptFields';
+import { CONDITION_FIELD, conditionPartsFor, kindOf, partsForKind, withGrade } from '../copyCondition';
+import { isTranslationKey } from '../cardFields';
+import { anyEditionPatch } from '../anyEdition';
 import { PluginDefinition } from '../types';
 import {
   BulkValueError, MAX_BULK_EDIT_SELECTION, TagsMode, bulkValueFor, sharedBulkFields, storedPath, tagsFor
@@ -29,7 +32,8 @@ async function loadSelection(req: any, res: any): Promise<{ items: { item: any; 
   if (ids.length === 0 || ids.length > MAX_BULK_EDIT_SELECTION || !res.locals.activeCollectionId) return null;
   const found = await db.items.find(and(isIn('_id', ids), shelfFilter({
     collectionId: res.locals.activeCollectionId,
-    inWishlist: false,
+    // Taken from the wishlist when the selection was made there.
+    inWishlist: req.body?.wishlist === true,
     isAdmin: res.locals.isCollectionAdmin,
     settings: res.locals.settings
   })), { defaults: true });
@@ -48,6 +52,10 @@ function pluginsOf(items: { plugin: PluginDefinition }[]): PluginDefinition[] {
   return [...new Map(items.map(({ plugin }) => [plugin.id, plugin])).values()];
 }
 
+// A console has no manual: a part is only set on the items it belongs to.
+const hasPart = (settings: any, plugin: PluginDefinition, item: any, part: string): boolean =>
+  partsForKind(conditionPartsFor(settings, plugin), kindOf(plugin, item)).some(p => p.id === part);
+
 // The fields the whole selection can be given a value for, for the dialog to offer.
 router.post('/api/collection/bulk-fields', ...editor, async (req: any, res: any) => {
   try {
@@ -56,9 +64,14 @@ router.post('/api/collection/bulk-fields', ...editor, async (req: any, res: any)
       return res.status(400).json({ success: false, error: req.t('errors.not_found') });
     }
     const label = (text: string) => req.t(text, { defaultValue: text });
-    const fields = sharedBulkFields(pluginsOf(selection.items)).map(field => ({
+    const settings = res.locals.settings;
+    const offered = sharedBulkFields(pluginsOf(selection.items)).filter(field => !field.conditionPart
+      || selection.items.some(({ item, plugin }) => hasPart(settings, plugin, item, field.conditionPart!)));
+    const fields = offered.map(field => ({
       name: field.name,
-      label: label(field.label),
+      label: field.labelPart
+        ? req.t(field.label, { part: isTranslationKey(field.labelPart) ? label(field.labelPart) : field.labelPart, interpolation: { escapeValue: false } })
+        : label(field.label),
       type: field.type,
       required: field.required === true,
       options: (field.options || []).map(o => ({ value: String(o.value), label: label(o.label) }))
@@ -92,13 +105,24 @@ router.post('/api/collection/edit-selected', ...editor, async (req: any, res: an
       throw err;
     }
     const mode: TagsMode = ['add', 'remove', 'replace'].includes(req.body?.mode) ? req.body.mode : 'add';
-    const path = storedPath(field);
+    const path = field.conditionPart ? CONDITION_FIELD : storedPath(field);
     let updated = 0;
 
     for (const { item, plugin } of selection.items) {
+      if (field.conditionPart && !hasPart(res.locals.settings, plugin, item, field.conditionPart)) continue;
       const id = eq('_id', idOf(item._id));
       const current = field.extraField ? item.extra?.[field.name] : item[field.name];
-      const next = field.type === 'tags' ? tagsFor(current, value, mode) : value;
+      let next = field.type === 'tags' ? tagsFor(current, value, mode) : value;
+      if (field.conditionPart) {
+        next = withGrade(item[CONDITION_FIELD], field.conditionPart, value, conditionPartsFor(res.locals.settings, plugin).map(p => p.id));
+      }
+      // Tidied by the plugin the way its edit form is (a console name loses its spaces).
+      // Only the field being set is taken back from it.
+      if (!field.extraField && !field.conditionPart && next !== null && typeof plugin.normalizeForSave === 'function') {
+        const probe: Record<string, any> = { [field.name]: next };
+        plugin.normalizeForSave(probe);
+        next = probe[field.name];
+      }
       const set: Record<string, any> = { ...editStamp(req.user._id) };
       const unset: string[] = [];
       if (next === null) unset.push(path); else set[path] = next;
@@ -117,6 +141,28 @@ router.post('/api/collection/edit-selected', ...editor, async (req: any, res: an
     res.json({ success: true, updated, failed: selection.asked - updated });
   } catch (err: any) {
     console.error('Bulk edit error:', err.message);
+    res.status(500).json({ success: false, error: req.t('errors.generic_server_error') });
+  }
+});
+
+// Every selected item that names one release stands for any edition of its work instead
+// (core/anyEdition.ts).
+router.post('/api/collection/any-edition-selected', ...editor, async (req: any, res: any) => {
+  try {
+    const selection = await loadSelection(req, res);
+    if (!selection || selection.items.length === 0) {
+      return res.status(400).json({ success: false, error: req.t('errors.not_found') });
+    }
+    let updated = 0;
+    for (const { item, plugin } of selection.items) {
+      const patch = anyEditionPatch(plugin, item);
+      if (!patch) continue;
+      await db.items.updateOne(eq('_id', idOf(item._id)), { set: { ...patch.set, ...editStamp(req.user._id) }, unset: patch.unset }, { kind: plugin.kind, allowUndeclared: true });
+      updated++;
+    }
+    res.json({ success: true, updated, failed: selection.asked - selection.items.length });
+  } catch (err: any) {
+    console.error('Bulk any edition error:', err.message);
     res.status(500).json({ success: false, error: req.t('errors.generic_server_error') });
   }
 });

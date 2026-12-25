@@ -1,7 +1,7 @@
 import path from 'path';
 import { PluginDefinition } from '../../core/types';
 import { sourceFromProvider } from '../../core/sources';
-import { TMDBProvider, tmdbFetch, isProfilePath, MAX_CAST } from './tmdb';
+import { TMDBProvider, tmdbFetch, isProfilePath, MAX_CONFIGURABLE_CAST } from './tmdb';
 import { dvdImporters } from './importers';
 import { escapeRegExp, PermanentRefreshError, editStamp, splitTagFields } from '../../core/helpers';
 import { db } from '../../core/db';
@@ -54,6 +54,12 @@ export const dvdPlugin: PluginDefinition = {
   routePrefix: '/dvd',
   collectionType: 'dvd',
   creatorField: 'director',
+  // The parts of a copy, rated apart (core/copyCondition.ts).
+  conditionParts: [
+    { id: 'disc', label: 'condition.part_disc', icon: 'disc' },
+    { id: 'case', label: 'condition.part_case', icon: 'case' },
+    { id: 'slipcover', label: 'condition.part_slipcover', icon: 'slipcover' }
+  ],
   // A film is also looked for by its original title and by who is in it.
   extraSearchFields: ['studio', 'original_title', 'cast'],
   supportsBarcodeSearch: true,
@@ -202,28 +208,36 @@ export const dvdPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'dvd_total', label: 'stats.dvd_total_label', icon: 'fa-film', color: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-600', kind: 'count' },
-    { id: 'dvd_dvd', label: 'media.dvds', icon: 'fa-compact-disc', color: 'bg-sky-100 dark:bg-sky-900/30', text: 'text-sky-600', kind: 'count' },
-    { id: 'dvd_bluray', label: 'media.blurays', icon: 'fa-circle-dot', color: 'bg-indigo-100 dark:bg-indigo-900/30', text: 'text-indigo-600', kind: 'count' },
-    { id: 'dvd_4k', label: 'media.4k_pl', icon: 'fa-wand-magic-sparkles', color: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600', kind: 'count' },
-    { id: 'dvd_vhs', label: 'media.vhss', icon: 'fa-tape', color: 'bg-stone-100 dark:bg-stone-900/30', text: 'text-stone-600', kind: 'count' },
-    { id: 'dvd_laserdisc', label: 'media.laserdiscs', icon: 'fa-compact-disc', color: 'bg-teal-100 dark:bg-teal-900/30', text: 'text-teal-600', kind: 'count' },
-    { id: 'dvd_digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count' },
-    { id: 'director', label: 'stats.top_director_label', icon: 'fa-clapperboard', color: 'bg-red-100 dark:bg-red-500/20', kind: 'top' },
-    { id: 'studio', label: 'stats.top_studio_label', icon: 'fa-video', color: 'bg-rose-100 dark:bg-rose-500/20', kind: 'top' }
+    { id: 'dvd_total', label: 'stats.dvd_total_label', icon: 'fa-film', color: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-600', kind: 'count', link: {} },
+    { id: 'dvd_dvd', label: 'media.dvds', icon: 'fa-compact-disc', color: 'bg-sky-100 dark:bg-sky-900/30', text: 'text-sky-600', kind: 'count', link: { format: 'dvd' } },
+    { id: 'dvd_bluray', label: 'media.blurays', icon: 'fa-circle-dot', color: 'bg-indigo-100 dark:bg-indigo-900/30', text: 'text-indigo-600', kind: 'count', link: { format: 'bluray' } },
+    { id: 'dvd_4k', label: 'media.4k_pl', icon: 'fa-wand-magic-sparkles', color: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600', kind: 'count', link: { format: '4k' } },
+    { id: 'dvd_vhs', label: 'media.vhss', icon: 'fa-tape', color: 'bg-stone-100 dark:bg-stone-900/30', text: 'text-stone-600', kind: 'count', link: { format: 'vhs' } },
+    { id: 'dvd_laserdisc', label: 'media.laserdiscs', icon: 'fa-compact-disc', color: 'bg-teal-100 dark:bg-teal-900/30', text: 'text-teal-600', kind: 'count', link: { format: 'laserdisc' } },
+    { id: 'dvd_digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count', link: { format: 'digital' } },
+    { id: 'director', label: 'stats.top_director_label', icon: 'fa-clapperboard', color: 'bg-red-100 dark:bg-red-500/20', kind: 'top', link: { field: 'director' } },
+    { id: 'studio', label: 'stats.top_studio_label', icon: 'fa-video', color: 'bg-rose-100 dark:bg-rose-500/20', kind: 'top', link: { field: 'studio' } }
   ],
 
   defaultCardFields: ['director'],
+
+  // IMDB ids are what most people have at hand (and what CSV exports carry), while the
+  // field holds TMDB's: an IMDB id typed in is looked up on TMDB.
+  async resolveExternalId(value: string, context: { language: string }) {
+    if (!process.env.TMDB_API_KEY) throw new Error('TMDB_API_KEY missing');
+    return tmdbProvider.findByImdbId(value.trim(), context.language);
+  },
 
   // The cast field posts its names as one comma-separated line.
   normalizeForSave(data: Record<string, any>): void {
     splitTagFields(data, ['cast']);
     // Posted by the confirm page, so anything could arrive: only plain text and TMDB
-    // portrait paths are kept.
+    // portrait paths are kept. Always allow previously imported credits, even if the
+    // instance's TMDB import limit has since been lowered.
     if (data.cast_details !== undefined) {
       data.cast_details = (Array.isArray(data.cast_details) ? data.cast_details : [])
         .filter((c: any) => c && typeof c.name === 'string' && c.name.trim())
-        .slice(0, MAX_CAST)
+        .slice(0, MAX_CONFIGURABLE_CAST)
         .map((c: any) => ({
           name: c.name.trim().slice(0, 200),
           character: typeof c.character === 'string' ? c.character.trim().slice(0, 200) : '',
@@ -565,6 +579,7 @@ export const dvdPlugin: PluginDefinition = {
     body: Record<string, any>;
     ownerId: any;
     collectionId: any;
+    visible: Filter;
     language?: string;
   }): Promise<boolean> {
     // The form posts one value per ticked box, which arrives as a string on its own when a
@@ -604,7 +619,8 @@ export const dvdPlugin: PluginDefinition = {
       // id with an unrelated show. Only a TV item can hold seasons; scoping to it stops
       // the seasons being filed under a same-id movie.
       eq('media_type', 'tv'),
-      missing('parent')
+      missing('parent'),
+      ctx.visible
     ));
 
     // Created as Dvd items (the `kind` below): director, tmdb_id and season are fields of

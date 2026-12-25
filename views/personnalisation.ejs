@@ -243,7 +243,7 @@
         changesOne: t('studio.changes_one', { count: '{{count}}' }),
         changesOther: t('studio.changes_other', { count: '{{count}}' }),
         discardConfirm: t('studio.discard_confirm'),
-        maxShortcuts: t('perso.nav_max'),
+        maxShortcuts: t('perso.nav_max', { max: maxShortcuts }),
         lookCurrent: t('studio.preset_current', { name: '{{name}}' }),
         lookCustom: t('studio.preset_custom'),
         dark: t('studio.mode_dark'),
@@ -1142,7 +1142,7 @@
         if (!name) return; // the packs section's and the palette editor's own fields
         if (name === 'homePreset') mood = null;
         if (name === 'navbarShortcuts' && event.target.checked
-            && form.querySelectorAll('[name="navbarShortcuts"]:checked').length > 6) {
+            && form.querySelectorAll('[name="navbarShortcuts"]:checked').length > <%= maxShortcuts %>) {
             event.target.checked = false;
             return alert(i18n.maxShortcuts);
         }
@@ -1196,6 +1196,8 @@
         sessionStorage.removeItem('studioStay');
         if (!startTab && stay) startTab = sessionStorage.getItem('studioTab');
     } catch (e) { /* private mode */ }
+    // A link from elsewhere in the app names the tab it is about (#more).
+    if (!startTab && window.location.hash) startTab = window.location.hash.slice(1);
     if (startTab && tabs.some(tab => tab.dataset.studioTab === startTab)) showTab(startTab);
     syncAll();
     syncDarkLabel();

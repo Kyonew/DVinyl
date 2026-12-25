@@ -48,7 +48,7 @@
         </h1>
 
         <% if (typeof oidcError !== 'undefined' && oidcError) { %>
-          <% const oidcErrorKeys = { oidc_unlinked: 'login.error_oidc_unlinked', oidc_forbidden: 'login.error_oidc_forbidden' }; %>
+          <% const oidcErrorKeys = { oidc_unlinked: 'login.error_oidc_unlinked', oidc_forbidden: 'login.error_oidc_forbidden', oidc_account_exists: 'login.error_oidc_account_exists' }; %>
           <div class="error text-sm text-center mb-6">
             <%= t(oidcErrorKeys[oidcError] || 'login.error_oidc_unavailable') %>
           </div>

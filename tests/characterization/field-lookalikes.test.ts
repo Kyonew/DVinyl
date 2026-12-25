@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test';
 import { backendFor } from './backend';
 import { App, startApp } from './sandbox';
 import { Client } from './client';
-import { addMusic, enableModules, exportInstance, itemByTitle, setupAdmin } from './fixtures';
+import { addMusic, enableModules, exportInstance, itemByTitle, saveItem, setupAdmin } from './fixtures';
 
 const backend = backendFor('field_lookalikes');
 
@@ -56,5 +56,29 @@ describe('a collection field the plugin now has itself', { skip: !backend }, () 
     const mood = (await fields()).find((f: any) => f.label === 'Mood').name;
     const usage = (await admin.get(`/create-plugin/customize/music/fields/${mood}`)).json();
     assert.deepEqual([usage.withValue, usage.native], [0, null]);
+  });
+
+  it('moves a "Contents" field of books into the one books now have, and finds a book by its stories', async () => {
+    await enableModules(admin, ['music', 'books']);
+    await admin.postJson('/create-plugin/customize/books', {
+      extraFields: [{ label: 'Contents', type: 'rows', options: [{ value: 'title', label: 'Title' }, { value: 'author', label: 'Author' }] }]
+    });
+    const own = (await exportInstance(admin)).settings[0].pluginExtraFields.books[0].name;
+    const story = (title: string, author: string) => [{ title, author }];
+    await saveItem(admin, 'books', { title: 'Tribute', author: 'Various', [`${own}_json`]: JSON.stringify(story('Faith', 'Poul Anderson')) });
+    await saveItem(admin, 'books', { title: 'Both', author: 'B', [`${own}_json`]: JSON.stringify(story('Mine', 'C')), contents_json: JSON.stringify(story('Other', 'D')) });
+
+    const done = (await admin.postJson(`/create-plugin/customize/books/fields/${own}/transfer`, {})).json();
+    assert.deepEqual([done.moved, done.cleared, done.left, done.removed], [1, 0, 1, false], 'two different lists are never taken for one');
+    const dump = await exportInstance(admin);
+    const row = itemByTitle(dump, 'Tribute').contents[0];
+    assert.deepEqual([row.title, row.author], ['Faith', 'Poul Anderson']);
+    assert.equal(itemByTitle(dump, 'Both').extra[own][0].title, 'Mine');
+
+    for (const url of ['/collection?search=poul+anderson', '/search?q=faith']) {
+      const page = (await admin.get(url)).text;
+      assert.match(page, /Tribute/, url);
+    }
+    assert.match((await admin.get(`/book/${itemByTitle(dump, 'Tribute')._id}`)).text, /Poul Anderson/);
   });
 });

@@ -4,7 +4,7 @@
 %>
 <label class="flex items-center gap-3 p-3 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer transition-colors">
     <span class="flex-1 min-w-0">
-        <span class="block text-sm font-bold"><%= title %></span>
+        <span class="block break-words text-sm font-bold"><%= title %></span>
         <% if (locals.desc) { %><span class="block text-xs opacity-60 mt-0.5"><%= desc %></span><% } %>
     </span>
     <span class="relative inline-flex items-center shrink-0">

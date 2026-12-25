@@ -32,8 +32,25 @@ describe('record sizes, speeds and release types, and saved views', { skip: !bac
     assert.equal(single.variant_color, 'Blue', 'format words leave the edition line');
     assert.match(single.format_type, /45 RPM/);
     const lp = itemByTitle(dump, 'Long Player');
-    assert.deepEqual([lp.disc_size, lp.release_type, lp.disc_count], [undefined, 'LP', 2]);
+    assert.deepEqual([lp.disc_size, lp.release_type, lp.disc_count], ['12"', 'LP', 2]);
     assert.equal(itemByTitle(dump, 'Chosen').disc_size, '10"', 'a value already set is left alone');
+  });
+
+  it('drops the number Discogs gives homonyms from the artists already stored, after a restore', async () => {
+    const backup = (await admin.get('/backup/collection/export')).json();
+    const stored = (title: string) => backup.albums.find((item: any) => item.title === title);
+    Object.assign(stored('Big Single'), { artist: 'Nirvana (2), Beck (3)', discogs_id: 11 });
+    Object.assign(stored('Long Player'), { artist: 'Mine (2)', discogs_id: 12, kept_fields: ['artist'] });
+    Object.assign(stored('Chosen'), { artist: 'Typed (2)' });
+    delete stored('Chosen').discogs_id;
+    assert.equal((await admin.postJson('/backup/collection/import', backup)).status, 200);
+
+    const dump = await exportInstance(admin);
+    const single = itemByTitle(dump, 'Big Single');
+    assert.equal(single.artist, 'Nirvana, Beck');
+    assert.equal(single.sort_creator, 'nirvana, beck', 'and sorts under the name it shows');
+    assert.equal(itemByTitle(dump, 'Long Player').artist, 'Mine (2)', 'a name its owner wrote is left alone');
+    assert.equal(itemByTitle(dump, 'Chosen').artist, 'Typed (2)', 'so is one that did not come from Discogs');
   });
 
   it('filters the collection on them from the start', async () => {
@@ -59,5 +76,34 @@ describe('record sizes, speeds and release types, and saved views', { skip: !bac
     reply = await admin.postJson(`/collection/saved-filters/${id}/delete`, {});
     assert.equal(reply.status, 200);
     assert.equal((await exportInstance(admin)).settings[0].savedFilters.length, 0);
+  });
+
+  it('puts a saved view in the navbar, and takes it out when the view goes', async () => {
+    let reply = await admin.postJson('/collection/saved-filters', { name: '<b>Singles</b>', query: 'type=music&nf_speed=45+RPM' });
+    const id = reply.json().filter.id;
+
+    const studio = (await admin.get('/admin/personnalisation')).text;
+    assert.match(studio, new RegExp(`value="view_${id}"`), 'the studio offers the view as a shortcut');
+    assert.match(studio, /&lt;b&gt;Singles&lt;\/b&gt;/, 'under its name, escaped');
+
+    reply = await admin.postForm('/admin/personnalisation/save', {
+      navbarShortcuts: ['global_home', 'music', `view_${id}`], statsWidgets: 'total', aspectRatioClass: 'aspect-square', fastAdd: ''
+    });
+    assert.equal(reply.status, 302);
+
+    // Shown with the filters in another order and a page number: still the view's page.
+    const shown = (await admin.get('/collection?page=1&nf_speed=45%20RPM&type=music')).text;
+    assert.match(shown, /href="\/collection\?nf_speed=45\+RPM&amp;type=music"\s+aria-current="page"/);
+    assert.doesNotMatch(shown, /<b>Singles<\/b>/);
+    // The type's own shortcut is not marked beside it: one page, one entry.
+    assert.doesNotMatch(shown, /href="\/collection\?type=music"\s+aria-current/);
+    // Any other page of the type is not that view.
+    const type = (await admin.get('/collection?type=music')).text;
+    assert.doesNotMatch(type, /href="\/collection\?nf_speed=45\+RPM&amp;type=music"\s+aria-current/);
+    assert.match(type, /href="\/collection\?type=music"\s+aria-current="page"/);
+
+    reply = await admin.postJson(`/collection/saved-filters/${id}/delete`, {});
+    assert.equal(reply.status, 200);
+    assert.deepEqual((await exportInstance(admin)).settings[0].navbarShortcuts, ['global_home', 'music']);
   });
 });

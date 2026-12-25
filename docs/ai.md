@@ -80,10 +80,18 @@ a form with these fields:
 - **Provider:** Choose from the presets, or "Custom" for a local or self-hosted endpoint.
 - **Base URL:** Only shown if you choose "Custom"; enter your endpoint's base URL.
 - **Model:** The model ID to use (the default for each provider is already filled in, but you can
-  change it to any other model the provider offers).
+  change it to any other model the provider offers). If the saved model or vision model is one
+  DVinyl knows its provider has retired, such as Anthropic's `claude-sonnet-4-5`, DVinyl replaces
+  it with the provider's successor (`claude-sonnet-5-5`) the next time it starts, and when a
+  backup is restored. OpenAI's `gpt-4o-mini` moves to `gpt-6-luna` the same way, ahead of its
+  shutdown on 14 January 2027. A model set through `AI_MODEL` is left as it is.
 - **Vision model:** A text input for the model ID used for photo import (reading images). Leave it
   blank to reuse the main model above, or enter a separate model ID if your provider has a
   dedicated vision-capable model.
+- **Retries when busy:** How many more times (0 to 5, 2 by default) a request is sent when the
+  provider answers that it is busy or overloaded, as free models often do. Each retry waits a
+  little longer than the one before, and all of them fit within the request's usual time limit.
+  This field stays editable when the other values come from `AI_*` variables.
 - **API key:** Paste the key you got from your provider (ignored if using a local endpoint).
 
 There is also a **Test connection** button so you can verify your setup works before saving.

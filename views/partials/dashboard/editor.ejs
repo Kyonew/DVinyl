@@ -196,7 +196,9 @@
         const template = document.createElement('template');
         template.innerHTML = data.html.trim();
         changedMarkup = true;
-        return template.content.firstElementChild;
+        const el = template.content.firstElementChild;
+        setBodiesInert(el, root.classList.contains('dash-editing'));
+        return el;
     }
 
     async function redraw(el, widget) {
@@ -213,8 +215,14 @@
     }
 
     // ---- Entering and leaving -------------------------------------------------
+    // The pointer is kept off the widgets by the stylesheet; the keyboard is kept off
+    // too, so a link inside one (a stat card) cannot leave the page while arranging.
+    function setBodiesInert(scope, on) {
+        scope.querySelectorAll('.dv-widget-body').forEach(body => { body.inert = on; });
+    }
     function setEditing(on) {
         root.classList.toggle('dash-editing', on);
+        setBodiesInert(document, on);
         history.replaceState(null, '', on ? '#arrange' : window.location.pathname + window.location.search);
         // Scripts of the widgets (charts, buttons) were wired on the page as it loaded.
         if (!on && changedMarkup) window.location.reload();

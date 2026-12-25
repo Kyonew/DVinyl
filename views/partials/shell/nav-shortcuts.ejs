@@ -42,19 +42,28 @@
               shortcutConfig[s.id] = { label: t(s.label), url: s.url, module: p.collectionType, pluginId: p.id, icon: shortcutIcon(p, s) };
           });
       });
+      // The collection's saved views (core/savedFilters.ts), which carry their own label
+      // and icon. A view of a type keeps that type's module, so it hides with it.
+      viewShortcuts(locals.settings, registry.getAll()).forEach(v => {
+          shortcutConfig[v.id] = { label: v.label, url: v.url, module: v.module, pluginId: v.pluginId, icon: v.icon, viewQuery: v.query };
+      });
   }
 
   // A scoped share link only ever browses its allowlisted types/formats -
   // drop shortcuts that would otherwise land a guest on an empty/blocked
-  // page, and drop account-only shortcuts (home, wishlist) that just
-  // bounce them to /login.
+  // page, and drop account-only shortcuts (home, lists, the wishlist unless
+  // the link opens it) that just bounce them to /login.
   const shareScopeList = locals.isShareView ? (locals.shareScope || []) : null;
   const shareScopeMap = shareScopeList && shareScopeList.length > 0
       ? new Map(shareScopeList.map(s => [s.pluginId, s.formats || []]))
       : null;
 
   function shortcutAllowed(id, item) {
-      if (locals.isShareView && (id === 'global_home' || id === 'global_wishlist' || id === 'global_lists')) return false;
+      if (locals.isShareView && (id === 'global_home' || id === 'global_lists')) return false;
+      // The wishlist only for a link that opens it (models/Collection.ts shareLinks).
+      if (locals.isShareView && id === 'global_wishlist' && !locals.shareWishlist) return false;
+      // Saved views belong to the collection's members: a share link never lists them.
+      if (locals.isShareView && id.startsWith(VIEW_SHORTCUT_PREFIX)) return false;
       // Chosen once for the whole collection, but the page it opens can be off,
       // empty or kept from the share links: the shortcut follows it.
       if (id === 'global_info') return isCollectionInfoVisible(locals.activeCollection, locals.isShareView);
@@ -72,7 +81,14 @@
   // A shortcut is the current page when the path matches and so do the type and format
   // filters: '/collection?type=books' stays off while a format of it is open.
   const currentParams = new URLSearchParams(locals.currentSearch || '');
-  function shortcutIsCurrent(url) {
+  // A saved view is the current page only when every filter matches, as its pill on the
+  // collection page is: two views of one type differ by the rest of their query.
+  function shortcutIsCurrent(url, viewQuery) {
+      if (viewQuery !== undefined) {
+          const qIndex = url.indexOf('?');
+          const path = qIndex >= 0 ? url.slice(0, qIndex) : url;
+          return path === locals.currentPath && canonicalQuery(locals.currentSearch || '') === viewQuery;
+      }
       const qIndex = url.indexOf('?');
       const path = qIndex >= 0 ? url.slice(0, qIndex) : url;
       if (path !== locals.currentPath) return false;
@@ -88,8 +104,13 @@
           const isModuleActive = item.module
               ? Boolean(settings.modules && (settings.modules instanceof Map ? settings.modules.get(item.module) : settings.modules[item.module]))
               : true;
-          if (isModuleActive) visibleShortcuts.push({ ...item, current: shortcutIsCurrent(item.url) });
+          if (isModuleActive) visibleShortcuts.push({ ...item, current: shortcutIsCurrent(item.url, item.viewQuery) });
       });
+  }
+  // A view open is the one page shown: the shortcut of its type steps back, as only the
+  // closest match may be marked.
+  if (visibleShortcuts.some(s => s.current && s.viewQuery !== undefined)) {
+      visibleShortcuts.forEach(s => { if (s.viewQuery === undefined) s.current = false; });
   }
 %>
 <% if (shortcutVariant === 'side') { %>
@@ -124,19 +145,20 @@
     <% visibleShortcuts.forEach(item => { %>
     <li>
       <a href="<%= baseUrl + item.url %>"
-        class="flex items-center h-10 px-4 rounded-full card-theme text-sm font-semibold whitespace-nowrap">
-        <%= item.label %>
+        class="flex items-center h-10 px-4 max-w-[16rem] rounded-full card-theme text-sm font-semibold">
+        <span class="truncate"><%= item.label %></span>
       </a>
     </li>
     <% }) %>
   </ul>
   <% } %>
 <% } else { %>
-  <ul class="flex flex-col font-medium p-4 md:p-0 mt-4 rounded-lg md:flex-row md:space-x-8 md:mt-0 md:border-0 md:bg-transparent">
+  <ul class="flex flex-col font-medium p-4 md:p-0 mt-4 rounded-lg md:flex-row md:space-x-4 xl:space-x-8 md:mt-0 md:border-0 md:bg-transparent">
     <% visibleShortcuts.forEach(item => { %>
     <li>
-      <a href="<%= baseUrl + item.url %>" <%- item.current ? 'aria-current="page"' : '' %>
-        class="block py-2 px-3 md:p-0 <%= item.current ? 'text-primary-theme' : 'text-[var(--text-sub)]' %> hover:text-primary-theme transition-colors">
+      <%# The name of a saved view is free text: cut short on the bar, whole in the tooltip. %>
+      <a href="<%= baseUrl + item.url %>" <%- item.current ? 'aria-current="page"' : '' %> <% if (item.viewQuery !== undefined) { %>title="<%= item.label %>"<% } %>
+        class="block <%= item.viewQuery !== undefined ? 'truncate md:max-w-[10rem]' : '' %> py-2 px-3 md:p-0 <%= item.current ? 'text-primary-theme' : 'text-[var(--text-sub)]' %> hover:text-primary-theme transition-colors">
         <%= item.label %>
       </a>
     </li>

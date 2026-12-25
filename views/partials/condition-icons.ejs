@@ -1,0 +1,20 @@
+<%# The condition of a copy on its card (core/copyCondition.ts): the pixel icon of each
+    rated part with its grade in green, amber or red, a cross when the part is missing.
+    Params: rows (conditionOf()), onDark (laid over the cover's dark shade). %>
+<%
+    const partName = r => (isTranslationKey(r.part.label) ? t(r.part.label) : r.part.label);
+    const inWords = r => partName(r) + ' : ' + (r.missing ? t('condition.missing')
+        : r.grade === 'Generic' ? t('condition.grade_generic') : /^[1-5]$/.test(r.grade) ? r.grade + '/5' : r.grade);
+    const gradeTone = r => r.missing ? 'opacity-60'
+        : r.level >= 4 ? (locals.onDark ? 'text-emerald-400' : 'text-emerald-600 dark:text-emerald-400')
+        : r.level === 3 ? (locals.onDark ? 'text-amber-400' : 'text-amber-600 dark:text-amber-400')
+        : (locals.onDark ? 'text-red-400' : 'text-red-600 dark:text-red-400');
+%>
+<div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-[11px] font-black leading-none" role="img"
+    title="<%= rows.map(inWords).join(' · ') %>" aria-label="<%= rows.map(inWords).join(', ') %>" data-condition-icons>
+    <% rows.forEach(r => { %>
+        <span class="inline-flex items-center gap-0.5 <%= gradeTone(r) %>">
+            <span class="<%= r.missing ? 'grayscale' : '' %>"><%- pixelIcon(r.icon, 1.25, locals.onDark === true) %></span><%= r.missing ? '×' : r.grade === 'Generic' ? 'Gen' : r.grade %>
+        </span>
+    <% }) %>
+</div>

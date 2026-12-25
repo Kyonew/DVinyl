@@ -1,5 +1,5 @@
 import { AiConfig, AiProviderId } from './types';
-import { getProviderPreset, DEFAULT_PROVIDER_ID } from './providers';
+import { getProviderPreset, DEFAULT_PROVIDER_ID, replacementFor } from './providers';
 import { decryptSecret } from './secret';
 
 /** The shape stored on InstanceSettings.ai. */
@@ -10,6 +10,23 @@ export interface StoredAiSettings {
   model: string;
   visionModel: string;
   apiKeyEncrypted: string;
+  /** Absent on settings saved before 4.1.0, which then get DEFAULT_AI_RETRIES. */
+  retries?: number;
+}
+
+/**
+ * Free models are often busy: a request they turn away is sent again this many times by
+ * default. Kept low, since every retry waits a little longer than the one before.
+ */
+export const DEFAULT_AI_RETRIES = 2;
+export const MAX_AI_RETRIES = 5;
+
+/** A retry count as stored or posted, brought back to a whole number from 0 to MAX_AI_RETRIES. */
+export function normalizeRetries(value: unknown): number {
+  if (value === undefined || value === null || value === '') return DEFAULT_AI_RETRIES;
+  const count = Number(value);
+  if (!Number.isFinite(count)) return DEFAULT_AI_RETRIES;
+  return Math.min(MAX_AI_RETRIES, Math.max(0, Math.floor(count)));
 }
 
 const stripTrailingSlash = (url: string): string => url.replace(/\/+$/, '');
@@ -23,6 +40,7 @@ interface AiCandidate {
   model: string;
   visionModel: string;
   apiKey: string;
+  retries: number;
 }
 
 /**
@@ -54,6 +72,7 @@ function resolveCandidate(candidate: AiCandidate, enabledFallback: boolean): AiC
     model,
     visionModel,
     apiKey,
+    retries: candidate.retries,
     fromEnv
   };
 }
@@ -75,8 +94,34 @@ export function resolveAiConfig(stored: StoredAiSettings | null | undefined): Ai
     baseUrl: stored?.baseUrl || '',
     model: stored?.model || '',
     visionModel: stored?.visionModel || '',
-    apiKey: decryptSecret(stored?.apiKeyEncrypted || '')
+    apiKey: decryptSecret(stored?.apiKeyEncrypted || ''),
+    retries: normalizeRetries(stored?.retries)
   }, stored?.enabled === true);
+}
+
+/** A saved model field that names a retired model, and the model to put in its place. */
+export interface RetiredModelSwap {
+  field: 'model' | 'visionModel';
+  retired: string;
+  replacement: string;
+}
+
+/**
+ * The saved model fields that name a model their provider has retired, each with the model
+ * that replaces it; empty when nothing needs moving. Judged on the provider the instance
+ * actually runs on (AI_PROVIDER first, as everywhere else). Pure, like resolveAiConfig:
+ * the boot pass in ./instance.ts writes what it returns.
+ */
+export function retiredModelSwaps(stored: StoredAiSettings | null | undefined): RetiredModelSwap[] {
+  if (!stored) return [];
+  const provider = resolveAiConfig(stored).provider;
+  const swaps: RetiredModelSwap[] = [];
+  for (const field of ['model', 'visionModel'] as const) {
+    const retired = stored[field] || '';
+    const replacement = replacementFor(provider, retired);
+    if (replacement) swaps.push({ field, retired, replacement });
+  }
+  return swaps;
 }
 
 /**
@@ -88,7 +133,7 @@ export function resolveAiConfig(stored: StoredAiSettings | null | undefined): Ai
  * instance has the feature switched on.
  */
 export function resolveTestConfig(
-  input: { provider: string; baseUrl: string; model: string; visionModel: string; apiKey: string },
+  input: { provider: string; baseUrl: string; model: string; visionModel: string; apiKey: string; retries?: unknown },
   stored: StoredAiSettings | null | undefined
 ): AiConfig {
   const provider = input.provider || stored?.provider || '';
@@ -100,7 +145,8 @@ export function resolveTestConfig(
     baseUrl: normalizeStoredBaseUrl(provider, input.baseUrl),
     model: input.model || stored?.model || '',
     visionModel: input.visionModel || stored?.visionModel || '',
-    apiKey: input.apiKey || decryptSecret(stored?.apiKeyEncrypted || '')
+    apiKey: input.apiKey || decryptSecret(stored?.apiKeyEncrypted || ''),
+    retries: normalizeRetries(input.retries ?? stored?.retries)
   }, true);
 
   // A key already held (stored, or from AI_API_KEY) only ever goes to the endpoint it was

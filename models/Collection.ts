@@ -83,6 +83,9 @@ const collectionSchema = new mongoose.Schema({
             // cosmetic - never rendered to a share visitor.
             label: { type: String, default: '' },
             enabled: { type: Boolean, default: true },
+            // Whether the link also opens the wishlist. Off unless asked for: what the
+            // members wish for is not part of a shelf shown to the public by default.
+            wishlist: { type: Boolean, default: false },
             // Restricts this link to specific plugin types and, within a type, to
             // specific format values (e.g. music -> only 'cd' and 'vinyl'). Empty
             // array = whole collection, every type and format. An entry with an

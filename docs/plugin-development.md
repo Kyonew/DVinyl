@@ -242,12 +242,35 @@ navbarShortcuts: [
 ```ts
 statsWidgets: [
   { id: 'boardgames_total', label: 'stats.boardgames_total_label', icon: 'fa-dice',
-    color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count' }
+    color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count', link: {} },
+  { id: 'boardgames_designer', label: 'stats.top_designer_label', icon: 'fa-pen-nib',
+    color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'designer' } }
 ]
 ```
 
 `kind: 'count'` shows a number. `kind: 'top'` shows a `{ name, count }` pair (for a "top publisher"
 style widget).
+
+`link` makes the widget open what it counts on the collection page: `{}` opens the plugin's items,
+`format` narrows them to a format, `where` to fixed values of the plugin's own filters
+(`{ item_kind: 'game' }`), and `field` (on a `top` widget) to the value it shows. Each narrowing
+goes through a filter of the collection page, so when the collection has switched that filter off,
+the widget stays a plain card. Without `link` the widget is not clickable.
+
+**Condition of a copy**, rated part by part in the forms, on the item page and on the cards:
+
+```ts
+conditionScale: 'bar',            // five steps, or 'grades' for the record trade's (M, NM, VG+...)
+conditionParts: [
+  { id: 'box', label: 'condition.part_box', icon: 'box' },
+  { id: 'rules', label: 'condition.part_rules', icon: 'manual' }
+]
+```
+
+These are the parts a collection starts from: its admin can rename, remove or add some. `icon` names
+a drawing of `core/pixelIcons.ts`; `conditionIcon(partId, item)` picks one that depends on the item.
+When the parts depend on the kind of item, `conditionKindField` names the field holding the kind and
+each part lists its `kinds`.
 
 **Quick add** button on the dashboard:
 
@@ -274,6 +297,29 @@ externalLink(item: any) {
   return item.bgg_id ? { label: 'BGG', url: `https://boardgamegeek.com/boardgame/${item.bgg_id}` } : null;
 }
 ```
+
+Add `externalIdIsEdition: true` when that id names one precise edition (a pressing, a card printing)
+rather than the work itself: two items with different ids are then kept apart in the wishlist and in
+the "already in your collection" notice, even with the same title. Your own `findDuplicate` should
+follow the same rule.
+
+**The spine on the furniture view**: `spineSize` gives a size in millimetres per format.
+`spineSizeFor(item, pluginSettings)` answers for one item when you know it better (a game's case is
+its console's), and is drawn at true scale; return `null` to fall back to `spineSize`.
+`spineArt(item, pluginSettings)` puts a picture on the spine instead of its tint and title: a
+`strip` cut out of a larger picture, or the `cover`'s own edge.
+
+**A cover drawn your way**, instead of the flat picture:
+
+```ts
+customCover(item, pluginSettings) { return item.has_box ? { depth: 12 } : null; },
+gridCoverPartial: 'my-cover-grid.ejs',      // in partialsPath, fills a grid tile
+detailCoverPartial: 'my-cover-detail.ejs',  // the cover of the detail page
+stylesheets: ['/styles/my-cover.css']       // files of public/, loaded by the pages
+```
+
+What `customCover` returns reaches both partials as `cover`; `null` keeps the usual cover. The 3D
+boxes of [`plugins/games/`](../plugins/games/) are built this way.
 
 Themes are automatic: as soon as your plugin is registered, its `collectionType` gets its own entry
 in the theme picker, so users can give your type its own color scheme.
@@ -376,6 +422,33 @@ const openLibrary = imageSourceFrom({
 One source being down, rate limited or short of its key costs its own results and nobody
 else's. A plugin with no image source simply offers none, rather than another plugin's.
 
+**When nothing is found.** Some services let their users add what is missing. A source that reads
+exact identifiers (it declares `exactQuery`) can offer it with `notFoundAction`: the add page shows a
+button when neither this source nor your plugin's others know the identifier, then searches again.
+
+```ts
+const catalogue = sourceFromProvider(new CatalogueProvider(), {
+  id: 'catalogue',
+  exactQuery: (query: string) => isIsbn(query),
+  notFoundAction: {
+    id: 'add-to-catalogue',
+    label: 'add_book.catalogue_add',               // i18n key
+    description: 'add_book.catalogue_add_hint',    // optional, shown above the button
+    available: async ({ settings }) => !!process.env.CATALOGUE_TOKEN,   // optional
+    async handler({ identifier, t }) {
+      const answer = await addToCatalogue(identifier);
+      if (answer.forbidden) throw new NotFoundActionError(t('add_book.catalogue_no_permission'), 403);
+      return {};                                   // or { requery: { query, source } }
+    }
+  }
+});
+```
+
+It only ever runs on a click by an editor, on an identifier your `exactQuery` accepts. Throw a
+`NotFoundActionError` (`core/helpers.ts`) to show your own message; any other error reads as the
+service being unreachable. If the action writes somewhere public, check the identifier's check digit
+too: `exactQuery` usually looks at its shape alone.
+
 The older `imageSearchProvider` and `secondaryImageSearchPath` are still merged in alongside
 sources, so a plugin declaring only those keeps the picker it had.
 
@@ -414,18 +487,23 @@ Once the basics work, these let your plugin do more, all still without touching 
   estimate). Note they mount from the **root**, so `path` is used verbatim, not under `routePrefix`.
 - **Collection actions** (`collectionActions[]`): buttons in the collection header. Two behaviors
   are rendered generically: `estimate` (sum a value across the collection) and `importer-sync`
-  (trigger an importer). See the music plugin.
+  (trigger an importer). See the music plugin. When your price source only knows some currencies,
+  `estimate.quotes` (`{ by: 'Discogs', in: ['USD', 'EUR'] }`) lets the page say so before the run.
 - **Plugin settings** (`settings[]`): per-collection toggles shown behind the gear icon in the
   admin, stored in `settings.pluginSettings[pluginId][key]`.
 - **Detail zones** (`detailZones[]`) and `partialsPath`: inject your own EJS partials into set spots
   of the detail page (a status badge, a sidebar block...).
 - **`normalizeForSave(data)`**: adjust the payload just before it is saved (for example LEGO mirrors
   its theme into `genre` so the generic genre filter works).
+- **`resolveExternalId(value, { language })`**: an id typed by hand that your external id field
+  cannot hold as it is, such as an IMDB id on a field of TMDB ids. Return the fields to write for
+  the matching record, `null` when nothing matches, and throw when the lookup could not be made.
 - **Items that hold other items** (`handleCreate(data, ctx)` + `cardContains(item, contains)`):
   when one submission is not one document. A TV show is stored as a show plus one item per
   season, each with its own cover, year and episodes, linked by the base field `parent`.
   `handleCreate` takes ownership of the whole creation step (return `false` to fall back to the
-  standard single-item save), and `cardContains` words in one line what the item holds
+  standard single-item save; look existing items up with `ctx.visible`, so nothing is attached to
+  one hidden from the member adding), and `cardContains` words in one line what the item holds
   ("Seasons 1 to 4"), returning a translation key and its parameters. The core does the rest on
   its own: a contained item is kept out of every listing and count, deleted with its holder, and
   its link is rebuilt on a restore. See [`plugins/dvds/index.ts`](../plugins/dvds/index.ts).
@@ -438,6 +516,74 @@ Once the basics work, these let your plugin do more, all still without touching 
   declares; nothing needs implementing on your side.
 
 Reach for these only when you need them. Many plugins never do.
+
+## Reacting to changes: item events
+
+A plugin can be told when items change, to keep something else in step with them: another service,
+a file, a notification. Three optional hooks, on any plugin:
+
+```ts
+listensTo: ['Music'],                      // kinds to hear about; left out, a type hears its own items
+
+async onItemSaved(item, ctx) {
+  // ctx.created    true for a new item
+  // ctx.changed    fields that changed: ['label', 'extra.custom_ab12']
+  // ctx.previous   the item as it was, null for a new one
+  // ctx.kind, ctx.collection
+},
+async onItemDeleted(item, ctx) { /* the item as it was */ },
+async onItemsRestored(ctx) { /* a backup replaced everything: ctx.collection, or null for the whole instance */ }
+```
+
+What you can rely on:
+
+- **It never gets in the way.** The hooks run after the change is stored, on the side. One that fails
+  is logged, one that takes more than 30 seconds is no longer waited for.
+- **Every way in counts:** forms, imports, syncs, bulk edits, moving a wish into the collection
+  (`changed` holds `in_wishlist`).
+- **One at a time, in order.** What others write to the same item within half a second is told as one
+  event, with the item as it is after all of it.
+- **Only real changes.** Dates of change and sort keys are not listed, nor told on their own.
+- **No loops.** What your plugin writes from a hook, or from its `start()`, is not told back to it.
+- `item` and `ctx.previous` are copies. To change the item, write it with `db.items.updateOne`.
+
+What you cannot: events are not kept. Those waiting when the server stops are lost, so a plugin that
+must miss nothing also needs a full pass of its own, from `start()` or after `onItemsRestored`. They
+need the default SQLite storage.
+
+### An integration: a plugin with no type
+
+A plugin that only connects DVinyl to something else has nothing to collect. Its folder exports an
+`IntegrationDefinition` instead of a `PluginDefinition`:
+
+```ts
+// plugins/tapes/index.ts
+import { IntegrationDefinition } from '../../core/types';
+
+const tapes: IntegrationDefinition = {
+  integration: true,
+  id: 'tapes',                             // the folder name
+  name: 'Tapes',
+  requiredEnvKeys: ['TAPES_URL'],          // off until all of them are set
+  listensTo: ['Music'],                    // left out: every kind
+
+  async onItemSaved(item, ctx) {
+    if (item.in_wishlist) return;
+    await fetch(`${process.env.TAPES_URL}/records/${item._id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ artist: item.artist, title: item.title }),
+      signal: AbortSignal.timeout(10_000)
+    });
+  }
+};
+
+export default tapes;
+```
+
+It hears about every collection of the instance: check `ctx.collection` if it should only follow some.
+An item holds everything its owner typed, the price paid and the notes included, so send out only the
+fields the other side needs.
 
 ## Translations
 

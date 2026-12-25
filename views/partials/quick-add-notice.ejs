@@ -1,0 +1,17 @@
+<%#
+    Shown on an add page reached through the collection's quick add (Studio > More), which
+    skips the menu: says why this page opened, and gives the menu back. Arriving any other
+    way, nothing is drawn. openAddMenu() lives in partials/add-hub.
+%>
+<% if (new URLSearchParams(locals.currentSearch || '').get('quick') === '1' && settings.fastAdd) { %>
+<div class="max-w-2xl mx-auto mb-6 px-4 py-2 rounded-2xl bg-black/5 dark:bg-white/5 text-sm flex flex-wrap items-center justify-center gap-x-4">
+    <span class="flex items-center gap-2 py-2">
+        <i class="fa-solid fa-bolt text-primary-theme" aria-hidden="true"></i>
+        <span class="opacity-70"><%= t('modal.quick_add_notice') %></span>
+    </span>
+    <button type="button" onclick="openAddMenu()" class="font-bold text-primary-theme hover:underline py-2"><%= t('modal.quick_add_other') %></button>
+    <% if (locals.collectionRole === 'admin') { %>
+    <a href="<%= baseUrl %>/admin/personnalisation#more" class="opacity-60 hover:opacity-100 hover:underline py-2"><%= t('modal.quick_add_settings') %></a>
+    <% } %>
+</div>
+<% } %>

@@ -15,6 +15,7 @@ export const swuPlugin: PluginDefinition = {
   i18nKey: 'swu',
   order: 120,
   externalIdField: 'swu_card_id',
+  externalIdIsEdition: true,
   creatorField: 'set_name',
   creatorSearchFields: ['set_name'],
   summaryField: { label: 'confirm_swu.set_name_label', field: 'set_name' },
@@ -40,6 +41,7 @@ export const swuPlugin: PluginDefinition = {
         idsEndpoint: '/api/swu/collection/ids',
         estimateEndpoint: '/api/swu/estimate',
         idField: 'swu_card_id',
+        quotes: { by: 'SWU-DB', in: ['USD'] },
         maxMultiplier: 1.3
       }
     }
@@ -61,8 +63,8 @@ export const swuPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'swu_total', label: 'stats.swu_total_label', icon: 'fa-jedi', color: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600', kind: 'count' },
-    { id: 'swu_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' },
+    { id: 'swu_total', label: 'stats.swu_total_label', icon: 'fa-jedi', color: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-600', kind: 'count', link: {} },
+    { id: 'swu_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'set_name' } },
     { id: 'swu_aspect', label: 'stats.top_aspect_label', icon: 'fa-palette', color: 'bg-purple-100 dark:bg-purple-500/20', kind: 'top' }
   ],
 

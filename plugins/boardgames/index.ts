@@ -3,6 +3,7 @@ import { sourceFromProvider } from '../../core/sources';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, ne, or, Filter } from '../../core/db/query';
 import { BggProvider } from './bgg';
+import { boardGamesApiRoutes } from './apiRoutes';
 
 const bgg = new BggProvider();
 
@@ -50,6 +51,12 @@ export const boardGamesPlugin: PluginDefinition = {
   }],
 
   creatorField: 'designer',
+  // The parts of a copy, rated apart (core/copyCondition.ts).
+  conditionParts: [
+    { id: 'box', label: 'condition.part_box', icon: 'box' },
+    { id: 'components', label: 'condition.part_components', icon: 'meeple' },
+    { id: 'rules', label: 'condition.part_rules', icon: 'manual' }
+  ],
   creatorSearchFields: ['designer', 'publisher'],
   extraSearchFields: ['bgg_id'],
   duplicateCheckFields: ['format'],
@@ -57,6 +64,24 @@ export const boardGamesPlugin: PluginDefinition = {
 
   sources: [bggSource],
   imageSearchType: 'boardgame',
+  apiRoutes: boardGamesApiRoutes,
+
+  // What the collection would sell for, from the asking prices on BGG's marketplace.
+  collectionActions: [
+    {
+      id: 'estimate',
+      label: 'index.btn_estimate',
+      icon: 'fa-calculator',
+      tooltip: 'index.btn_estimate',
+      behavior: 'estimate',
+      estimate: {
+        idsEndpoint: '/api/boardgames/collection/ids',
+        estimateEndpoint: '/api/boardgames/estimate',
+        idField: 'bgg_id',
+        maxMultiplier: 1.3
+      }
+    }
+  ],
 
   // BGG's XML API2 terms of use require the "Powered by BGG" logo, linked back to
   // BoardGameGeek, on any public-facing page that surfaces data pulled from it.
@@ -76,8 +101,8 @@ export const boardGamesPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'boardgames_total', label: 'stats.boardgames_total_label', icon: 'fa-dice-d20', color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count' },
-    { id: 'boardgames_designer', label: 'stats.top_designer_label', icon: 'fa-pen-nib', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' }
+    { id: 'boardgames_total', label: 'stats.boardgames_total_label', icon: 'fa-dice-d20', color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count', link: {} },
+    { id: 'boardgames_designer', label: 'stats.top_designer_label', icon: 'fa-pen-nib', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'designer' } }
   ],
 
   defaultCardFields: ['designer', 'players'],

@@ -103,7 +103,10 @@ ScreenScraper asks for two pairs of credentials:
 - **Your member account** (`SCREENSCRAPER_USER`, `SCREENSCRAPER_PASSWORD`) is optional: it is the
   login of a free [screenscraper.fr](https://www.screenscraper.fr/) account. ScreenScraper counts
   its quotas per member, so without one every lookup draws on the smallest allowance there is.
-  Set it as soon as you use the source for more than a few games.
+  Set it as soon as you use the source for more than a few games. The 3D game boxes need it:
+  the background lookup of their prints only runs on a member account, and stops at 70 % of the
+  day's quota so searches and imports keep the rest. Without it, games show a box built on
+  their cover.
 
 ScreenScraper is slow: a search across every system takes up to a minute, one within a single
 system a few seconds. The add page therefore offers a platform list while ScreenScraper is the
@@ -140,14 +143,18 @@ Just enable the ones you want per collection from the admin panel and they work 
 | Digimon | [DigimonCard.io](https://digimoncard.io/) |
 | Flesh and Blood | [goagain.dev](https://goagain.dev/) |
 
+Pokémon cards are searched and filled in in the collection's *Language of fetched information*
+(each member's own by default), then in English for a card that language does not have.
+
 > [!NOTE]
 > These are community-run, best-effort sources: card coverage can lag behind the very newest
 > set releases. If a search comes up empty for a card you know exists, "Add manually" still works.
 
 ## 🎲 BoardGameGeek (Board games)
 
-Used for board game metadata, designers, publishers and covers. Since July 2025 BGG requires a
-registered application token for every XML API request (unauthenticated calls now fail with 401).
+Used for board game metadata, designers, publishers and covers, and for the marketplace prices
+behind the collection estimate. Since July 2025 BGG requires a registered application token for
+every XML API request (unauthenticated calls now fail with 401).
 
 1. Read [Using the XML API](https://boardgamegeek.com/using_the_xml_api) and the
    [registration thread](https://boardgamegeek.com/thread/3525319/registration-to-use-the-xml-api-and-obtain-soon-to)

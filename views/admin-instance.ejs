@@ -1,4 +1,8 @@
 <%- include('partials/header') %>
+<%
+  // A password reset unlinks SSO, unless SSO is the only way in (giveNewPassword).
+  const resetNote = oidcEnabled && !localLoginDisabled ? '\n\n' + t('admin.confirm_reset_sso') : '';
+%>
 
     <div class="max-w-screen-xl mx-auto px-4 max-sm:px-0 pb-20 space-y-10">
 
@@ -298,6 +302,12 @@
                                     <p class="text-sm opacity-60 mt-2"><%= t('ai.vision_model_hint') %></p>
                                 </div>
 
+                                <div>
+                                    <label for="aiRetries" class="<%= fieldLabel %>"><%= t('ai.retries') %></label>
+                                    <input type="number" id="aiRetries" min="0" max="5" step="1" inputmode="numeric" class="<%= textInput %>">
+                                    <p class="text-sm opacity-60 mt-2"><%= t('ai.retries_hint') %></p>
+                                </div>
+
                                 <div class="sm:col-span-2">
                                     <label for="aiApiKey" class="<%= fieldLabel %>"><%= t('ai.api_key') %></label>
                                     <div class="relative">
@@ -426,7 +436,7 @@
                                         <td class="px-6 py-4 text-right flex justify-end gap-2">
                                             <% if (!isOtherAdmin) { %>
                                             <form action="<%= baseUrl %>/admin/reset-password" method="POST"
-                                                onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: u.username })) %>)">
+                                                onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: u.username }) + resetNote) %>)">
                                                 <input type="hidden" name="userId" value="<%= u._id %>">
                                                 <button type="submit"
                                                     class="text-yellow-600 bg-yellow-100 dark:bg-yellow-500/10 p-2 rounded-lg transition-colors hover:brightness-110"
@@ -505,7 +515,7 @@
                                     <div class="flex gap-2">
                                         <% if (!isOtherAdmin) { %>
                                         <form action="<%= baseUrl %>/admin/reset-password" method="POST"
-                                            onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: u.username })) %>)">
+                                            onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: u.username }) + resetNote) %>)">
                                             <input type="hidden" name="userId" value="<%= u._id %>">
                                             <button type="submit"
                                                 class="text-yellow-600 bg-yellow-50 dark:bg-yellow-500/10 px-4 py-2 rounded-xl border border-yellow-200 dark:border-yellow-500/20 text-sm font-bold">
@@ -928,7 +938,7 @@
                                                 <div class="flex justify-end gap-2 opacity-100 transition-opacity">
                                                     <% if (log.user) { %>
                                                         <form action="<%= baseUrl %>/admin/reset-password" method="POST"
-                                                            onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: log.username })) %>)">
+                                                            onsubmit="return confirm(<%= JSON.stringify(t('admin.confirm_reset', { name: log.username }) + resetNote) %>)">
                                                             <input type="hidden" name="userId" value="<%= log.user %>">
                                                             <button type="submit"
                                                                 class="bg-black/5 dark:bg-white/5 hover:bg-yellow-500 hover:text-white p-2 rounded-xl border border-transparent transition-colors"
@@ -1185,6 +1195,7 @@
                 const baseUrlEl = document.getElementById('aiBaseUrl');
                 const modelEl = document.getElementById('aiModel');
                 const visionModelEl = document.getElementById('aiVisionModel');
+                const retriesEl = document.getElementById('aiRetries');
                 const apiKeyEl = document.getElementById('aiApiKey');
                 const keySetLine = document.getElementById('aiKeySetLine');
                 const keyHintText = document.getElementById('aiKeyHintText');
@@ -1198,6 +1209,7 @@
 
                 let providers = [];
                 let pendingClear = false;
+                let lockedByEnv = false;
 
                 function setDisabled(disabled) {
                     // enabledEl is deliberately excluded: even when the rest of the panel is
@@ -1205,7 +1217,8 @@
                     // key-less local-endpoint env config (no AI_API_KEY) can still be turned
                     // on by hand: resolveCandidate() only force-enables when an env key is
                     // present, so without this the toggle would be the only way to flip
-                    // `enabled` and it would be stuck disabled.
+                    // `enabled` and it would be stuck disabled. The retry count stays open
+                    // too: it sends nothing anywhere new.
                     [providerEl, baseUrlEl, modelEl, visionModelEl, apiKeyEl, clearKeyBtn, saveBtn, testBtn]
                         .forEach(el => { if (el) el.disabled = disabled; });
                 }
@@ -1240,6 +1253,7 @@
                     baseUrlEl.value = data.baseUrl || '';
                     modelEl.value = data.model || '';
                     visionModelEl.value = data.visionModel || '';
+                    retriesEl.value = String(data.retries ?? '');
                     apiKeyEl.value = '';
 
                     if (data.hasKey) {
@@ -1251,7 +1265,8 @@
 
                     syncProviderFields();
                     fromEnvNotice.classList.toggle('hidden', !data.fromEnv);
-                    setDisabled(data.fromEnv);
+                    lockedByEnv = Boolean(data.fromEnv);
+                    setDisabled(lockedByEnv);
                 }
 
                 providerEl.addEventListener('change', () => {
@@ -1290,6 +1305,7 @@
                                 baseUrl: baseUrlEl.value,
                                 model: modelEl.value,
                                 visionModel: visionModelEl.value,
+                                retries: retriesEl.value,
                                 apiKey: pendingClear ? '__clear__' : apiKeyEl.value
                             })
                         });
@@ -1309,6 +1325,8 @@
                 // moment they flip it, without a separate Save click; every other field
                 // still needs Save since typing a key/model is not itself a decision to commit.
                 enabledEl.addEventListener('change', persistAiSettings);
+                // With the Save button locked by AI_* variables, the retry count saves itself.
+                retriesEl.addEventListener('change', () => { if (lockedByEnv) persistAiSettings(); });
 
                 testBtn.addEventListener('click', async () => {
                     testBtn.disabled = true;
@@ -1326,6 +1344,7 @@
                                 baseUrl: baseUrlEl.value,
                                 model: modelEl.value,
                                 visionModel: visionModelEl.value,
+                                retries: retriesEl.value,
                                 apiKey: pendingClear ? '' : apiKeyEl.value
                             })
                         });

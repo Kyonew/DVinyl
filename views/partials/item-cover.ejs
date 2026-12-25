@@ -17,15 +17,26 @@
     // whom, in the middle, the one place no badge or corner label ever takes. Only the
     // collection pages hand these down.
     const coverAway = locals.awayItems && awayItems.get(String(item._id));
+    // A plugin may draw some of its items its own way (the games' 3D boxes): it says so
+    // per item, and gets the tile's inside, the backdrop, badges and labels staying here.
+    const customCover = (locals.plugin && plugin.gridCoverPartial && plugin.partialsPath && typeof plugin.customCover === 'function')
+        ? plugin.customCover(item, locals.settings?.pluginSettings?.[plugin.id] || {})
+        : null;
 %>
 <div class="<%= gridAspect %> w-full relative overflow-hidden bg-black/5 dark:bg-white/5 flex items-center justify-center">
-    <% if (!fitsGrid) { %>
+    <% if (!fitsGrid || customCover) { %>
         <img src="<%= itemImageUrl(item.cover_image) %>"
             class="absolute inset-0 w-full h-full object-cover blur-xl opacity-30 scale-110 pointer-events-none">
     <% } %>
-    <img src="<%= itemImageUrl(item.cover_image) %>"
+    <% if (customCover) { %>
+        <div class="absolute inset-0 z-10">
+            <%- include('../../' + plugin.partialsPath + '/' + plugin.gridCoverPartial, { item, cover: customCover, coverAway }) %>
+        </div>
+    <% } else { %>
+        <img src="<%= itemImageUrl(item.cover_image) %>"
         class="relative z-10 w-full h-full <%= fitsGrid ? 'object-cover' : 'object-contain p-2' %> transition-transform duration-500 <%= typeof locals.imageHover === 'string' ? locals.imageHover : 'group-hover:scale-105' %> <%= coverAway ? 'opacity-50 grayscale' : '' %>"
         loading="lazy">
+    <% } %>
     <% if (coverAway) { %>
         <span class="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
             <span class="max-w-[85%] truncate text-white text-[10px] font-bold px-2 py-1 rounded-full backdrop-blur-md border border-white/10 shadow-sm <%= coverAway.overdue ? 'bg-red-600/80' : 'bg-black/70' %>"

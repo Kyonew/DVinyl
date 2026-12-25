@@ -65,6 +65,9 @@ describe('accounts and administration', { skip: !backend }, () => {
     assert.deepEqual((await admin.postJson('/settings/update-theme', { theme: 'light' })).json().success, true);
     assert.equal((await admin.postJson('/settings/update-theme', { theme: 'purple' })).status, 400);
     await admin.postForm('/settings/update-language', { language: 'fr' });
+    assert.equal((await admin.postForm('/settings/update-currency', { currency: 'RUB' })).status, 302);
+    assert.equal(userNamed(await refresh(), 'admin').currency, 'RUB');
+    assert.match((await admin.get('/settings')).text, /value="RUB"[^>]*selected/);
     await admin.postForm('/settings/update-currency', { currency: 'EUR' });
     assert.equal((await admin.postForm('/settings/update-currency', { currency: 'XYZ' })).status, 400);
 
@@ -220,6 +223,14 @@ describe('accounts and administration', { skip: !backend }, () => {
     assert.equal((await admin.postForm(`/admin/share/${link.token}/delete`, {})).location, '/admin/sharing?msg=error_share');
   });
 
+  it('points from the modules to the navigation shortcuts, with room for one more on a new collection', async () => {
+    assert.match((await admin.get('/admin')).text, /\/admin\/personnalisation#nav"/);
+    const offered = Number((await admin.get('/admin/personnalisation')).text.match(/data-shortcut-count>0<\/span> \/ (\d+)/)![1]);
+    const vinyl = collectionNamed(await refresh(), 'Vinyl')._id;
+    const { navbarShortcuts } = dump.settings.find(s => String(s.collection) === String(vinyl));
+    assert.ok(navbarShortcuts.includes('music_vinyl') && navbarShortcuts.length < offered);
+  });
+
   it('saves the info page and the look of the collection', async () => {
     let reply = await admin.postForm('/admin/collection-info', { enabled: 'on', title: '  Welcome  ', body: 'Our records' });
     assert.equal(reply.status, 302);
@@ -234,6 +245,22 @@ describe('accounts and administration', { skip: !backend }, () => {
     const settings = dump.settings.find(s => String(s.collection) === String(collectionNamed(dump, 'Vinyl')._id));
     const saved = (await refresh()).settings.find(s => String(s.collection) === String(settings.collection));
     assert.deepEqual([saved.navbarShortcuts, saved.statsWidgets], [['global_home', 'global_wishlist'], ['total']]);
+  });
+
+  it('says on the page a quick add opens why it opened, and only there', async () => {
+    const look = (fastAdd: string) => admin.postForm('/admin/personnalisation/save', {
+      navbarShortcuts: ['global_home', 'global_wishlist'], statsWidgets: 'total', aspectRatioClass: 'aspect-square', fastAdd
+    });
+    await look('vinyl');
+    assert.match((await admin.get('/collection')).text, /addHubFastUrl = "\/add-music\?format=vinyl&quick=1"/);
+    const opened = (await admin.get('/add-music?format=vinyl&quick=1')).text;
+    assert.match(opened, /Quick add opened this page directly/);
+    assert.match(opened, /\/admin\/personnalisation#more/);
+    assert.doesNotMatch((await admin.get('/add-music?format=vinyl')).text, /Quick add opened this page directly/);
+
+    await look('');
+    assert.match((await admin.get('/collection')).text, /addHubFastUrl = null/);
+    assert.doesNotMatch((await admin.get('/add-music?format=vinyl&quick=1')).text, /Quick add opened this page directly/);
   });
 
   it('lets members create collections within the instance quota', async () => {

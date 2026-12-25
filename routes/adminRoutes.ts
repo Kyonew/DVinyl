@@ -13,7 +13,7 @@ import bcrypt from "bcrypt";
 import QRCode from "qrcode";
 import { requireAuth, requireAdmin, requireCollectionRole } from "../middleware/authMiddleware";
 import { generateUniqueSlug, generateShareToken } from "../utils/collectionHelpers";
-import { BASE_URL, SUPPORTED_LANGUAGES, normalizeLanguage } from "../config/constants";
+import { BASE_URL, MAX_NAVBAR_SHORTCUTS, SUPPORTED_LANGUAGES, normalizeLanguage } from "../config/constants";
 import { getInstanceSettings, saveInstanceSettings, InstanceSettingsData } from "../utils/instanceSettings";
 import PRESETS from "../config/themes";
 
@@ -25,6 +25,7 @@ import { deleteItemsAndContents } from "../utils/itemHelpers";
 import { cancelRequestsOf } from "../core/requests";
 import { deleteNotificationsOf } from "../core/notify";
 import { deleteSubscriptionsOf } from "../core/push";
+import { isLocalLoginDisabled } from "../config/oidc";
 import { checkForUpdate, setUpdateCheck, updateStatus } from "../core/updateCheck";
 import { backupFile, backupStatus, runBackup, runBackupIfDue, saveBackupChoices } from "../core/instanceBackup";
 import { AI_PROVIDERS } from "../core/ai/providers";
@@ -406,6 +407,7 @@ router.get("/instance/ai", requireAuth, requireAdmin, async (_req: any, res: any
     baseUrl: config.baseUrl,
     model: config.model,
     visionModel: config.visionModel,
+    retries: config.retries,
     hasKey: Boolean(config.apiKey),
     keyHint: keyHint(config.apiKey),
     // The panel greys its inputs out when the environment is in charge, so nobody edits
@@ -428,7 +430,8 @@ router.post("/instance/ai", requireAuth, requireAdmin, async (req: any, res: any
       baseUrl: String(req.body?.baseUrl || ''),
       model: String(req.body?.model || ''),
       visionModel: String(req.body?.visionModel || ''),
-      apiKey: typeof req.body?.apiKey === 'string' ? req.body.apiKey : ''
+      apiKey: typeof req.body?.apiKey === 'string' ? req.body.apiKey : '',
+      retries: req.body?.retries
     });
     res.json({ success: true });
   } catch (err: any) {
@@ -447,7 +450,8 @@ router.post("/instance/ai/test", requireAuth, requireAdmin, async (req: any, res
     baseUrl: String(req.body?.baseUrl || ''),
     model: String(req.body?.model || ''),
     visionModel: String(req.body?.visionModel || ''),
-    apiKey: typeof req.body?.apiKey === 'string' ? req.body.apiKey.trim() : ''
+    apiKey: typeof req.body?.apiKey === 'string' ? req.body.apiKey.trim() : '',
+    retries: req.body?.retries
   }, stored);
   if (!isAiConfigured(config)) {
     // A hosted provider other than the saved one is tested with a key typed for it: the
@@ -811,6 +815,22 @@ router.post("/members/remove", requireAuth, requireCollectionRole("admin"), asyn
   }
 });
 
+/**
+ * Gives an account a new password and takes it back from whoever else was in it: their
+ * sessions, the devices they get notifications on, and the SSO identity linked to it,
+ * which may be theirs. The owner links their own again from the settings. The identity
+ * stays where SSO is the only way in, or the account would be left with none.
+ */
+async function giveNewPassword(userId: any): Promise<string> {
+  const password = createPassword();
+  await db.users.updateOne(eq("_id", idOf(userId)), {
+    set: { password: await bcrypt.hash(password, 10), lastChange: new Date() },
+    unset: isLocalLoginDisabled() ? [] : ["oidc"],
+  });
+  await deleteSubscriptionsOf(userId);
+  return password;
+}
+
 // Reset a member's password. Refused when the target is the instance admin OR
 // belongs to any other collection: resetting a shared user's password would let
 // this collection's admin impersonate them and take over their roles elsewhere.
@@ -833,9 +853,7 @@ router.post("/members/reset-password", requireAuth, requireCollectionRole("admin
       return res.redirect("/admin?msg=error_shared_member_reset");
     }
 
-    const password = createPassword();
-    const hashedPassword = await bcrypt.hash(password, 10);
-    await db.users.updateOne(eq("_id", userId), { set: { password: hashedPassword, lastChange: new Date() } });
+    const password = await giveNewPassword(userId);
 
     const data = await loadCollectionAdminData(res.locals.activeCollectionId);
     res.render("admin", {
@@ -918,8 +936,9 @@ router.post("/share/create", requireAuth, requireCollectionRole("admin"), async 
   try {
     const label = String(req.body.label || "").trim().slice(0, 60);
     const scope = parseShareScope(req.body);
+    const wishlist = req.body.wishlist === "1";
 
-    await db.collections.updateOne(activeCollection(res), { push: { shareLinks: { token: generateShareToken(), label, enabled: true, scope } } });
+    await db.collections.updateOne(activeCollection(res), { push: { shareLinks: { token: generateShareToken(), label, enabled: true, scope, wishlist } } });
     res.redirect("/admin/sharing?msg=share_link_created");
   } catch (err) {
     console.error("Share create error:", err);
@@ -945,14 +964,16 @@ router.post("/share/:token/toggle", requireAuth, requireCollectionRole("admin"),
   }
 });
 
-// Update an existing link's scope and/or label in place.
+// Update an existing link's scope, label and wishlist choice in place.
 router.post("/share/:token/scope", requireAuth, requireCollectionRole("admin"), async (req: any, res: any) => {
   try {
     const label = String(req.body.label || "").trim().slice(0, 60);
     const scope = parseShareScope(req.body);
+    // An unticked box sends nothing, which closes the wishlist again.
+    const wishlist = req.body.wishlist === "1";
 
     const result = await db.collections.updateListRecord(activeCollection(res), {
-      list: "shareLinks", where: { token: req.params.token }, set: { scope, label }
+      list: "shareLinks", where: { token: req.params.token }, set: { scope, label, wishlist }
     });
     if (result.matched === 0) return res.redirect("/admin/sharing?msg=error_share");
     res.redirect("/admin/sharing?msg=share_scope_updated");
@@ -1039,10 +1060,7 @@ router.post("/reset-password", requireAuth, requireAdmin, async (req: any, res: 
     }
 
     if (userToUpdate) {
-      const password = createPassword();
-      const hashedPassword = await bcrypt.hash(password, 10);
-
-      await db.users.updateOne(eq("_id", userId), { set: { password: hashedPassword, lastChange: new Date() } });
+      const password = await giveNewPassword(userId);
 
       // Reload data for the view after change.
       const data = await loadInstanceAdminData();
@@ -1209,6 +1227,7 @@ router.get("/personnalisation", requireAuth, requireCollectionRole("admin"), asy
       // control character or backslash passes.
       startPage: typeof req.query.page === "string" && /^\/(?![\/\\])[^\s\x00-\x1f\\]*$/.test(req.query.page) ? req.query.page : "/dashboard",
       startArrange: req.query.arrange === "1",
+      maxShortcuts: MAX_NAVBAR_SHORTCUTS,
       presets: PRESETS,
       lookStyles: LOOK_STYLES.map(look => ({ ...look, fields: lookStyleFields(look) })),
     });

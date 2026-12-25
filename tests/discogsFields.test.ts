@@ -22,13 +22,11 @@ describe('Discogs custom fields', () => {
       { field_id: 3, value: 'A word' },
       { field_id: 4, value: 'Test' }
     ]);
-    assert.equal(values.sleeve_condition, 'M');
+    // The disc and the sleeve are parts of the copy's condition (core/copyCondition.ts).
+    assert.deepEqual(values.condition, [{ part: 'media', grade: 'NM' }, { part: 'sleeve', grade: 'M' }]);
     assert.equal(values.comments, 'A word');
     assert.equal(mapper.changed, true);
-    assert.equal(mapper.defs.length, 2);
-    const media = mapper.defs.find(d => d.label === 'Media Condition')!;
-    assert.equal(media.type, 'select');
-    assert.equal(values[`extra.${media.name}`], media.options!.find(o => o.label === 'Near Mint (NM or M-)')!.value);
+    assert.deepEqual(mapper.defs.map(d => d.label), ['Hello']);
     assert.equal(values[`extra.${mapper.defs.find(d => d.label === 'Hello')!.name}`], 'Test');
   });
 
@@ -40,9 +38,10 @@ describe('Discogs custom fields', () => {
     assert.equal(mapper.changed, false);
   });
 
-  it('keeps a grade DVinyl has no entry for', () => {
+  it('reads "No Cover" as a missing sleeve, and an ungraded part as nothing', () => {
     const mapper = new DiscogsFieldMapper(plugin, [], fields);
-    assert.equal(mapper.valuesFor([{ field_id: 2, value: 'No Cover' }]).sleeve_condition, 'No Cover');
+    assert.deepEqual(mapper.valuesFor([{ field_id: 2, value: 'No Cover' }]).condition, [{ part: 'sleeve', grade: 'missing' }]);
+    assert.deepEqual(mapper.valuesFor([{ field_id: 1, value: 'Not Graded' }]), {});
   });
 
   it('finds its field again once renamed, and adopts one of the same name', () => {
@@ -72,16 +71,25 @@ describe('Discogs custom fields', () => {
   });
 
   it('never replaces what an item holds', () => {
-    const item = { comments: 'mine', sleeve_condition: '', extra: { custom_a: 'kept' } };
+    const item = { comments: 'mine', condition: [], extra: { custom_a: 'kept' } };
     assert.deepEqual(
-      missingValues(item, { comments: 'theirs', sleeve_condition: 'M', 'extra.custom_a': 'theirs', 'extra.custom_b': 'new' }),
-      { sleeve_condition: 'M', 'extra.custom_b': 'new', import_filled: ['sleeve_condition', 'extra.custom_b'] }
+      missingValues(item, { comments: 'theirs', condition: [{ part: 'sleeve', grade: 'M' }], 'extra.custom_a': 'theirs', 'extra.custom_b': 'new' }),
+      { condition: [{ part: 'sleeve', grade: 'M' }], 'extra.custom_b': 'new', import_filled: ['condition:sleeve', 'extra.custom_b'] }
     );
   });
 
   it('does not bring back what was emptied after an import', () => {
     const item = { comments: '', user_rating: 0, import_filled: ['comments', 'user_rating'] };
     assert.deepEqual(missingValues(item, { comments: 'theirs', user_rating: 4 }), {});
+  });
+
+  it('fills the condition part by part', () => {
+    const theirs = { condition: [{ part: 'media', grade: 'NM' }, { part: 'sleeve', grade: 'VG' }] };
+    assert.deepEqual(missingValues({ condition: [{ part: 'sleeve', grade: 'P' }] }, theirs),
+      { condition: [{ part: 'media', grade: 'NM' }, { part: 'sleeve', grade: 'P' }], import_filled: ['condition:media'] });
+    assert.deepEqual(missingValues({ condition: [{ part: 'sleeve', grade: 'P' }], import_filled: ['condition:media'] }, theirs), {},
+      'a grade cleared since stays cleared');
+    assert.deepEqual(asNewItemFields(theirs).import_filled, ['condition:media', 'condition:sleeve']);
   });
 
   it('fills a value Discogs gained since the last import', () => {

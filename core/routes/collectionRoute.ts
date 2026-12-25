@@ -6,7 +6,7 @@ import { shelfChoices } from '../shelfStore';
 import { CollectionViewContext } from '../types';
 import { BASE_URL } from '../../config/constants';
 import { requireAuth, requireAuthOrShareView, requireCollectionRole } from '../../middleware/authMiddleware';
-import { pluginKindFilter, shareScopeFilter, shelfFilter } from '../../utils/visibilityHelper';
+import { pluginKindFilter, shareScopeFilter, shelfFilter, visibilityFilter, wishlistHiddenFromViewer } from '../../utils/visibilityHelper';
 import { getPublicProtocol, generateBarcodeDataUrl, safeReturnPath } from '../helpers';
 import { db } from '../db';
 import {
@@ -17,17 +17,23 @@ import { generateUniqueSlug, setActiveCollection } from '../../utils/collectionH
 import { resolveShelfItems, deleteItemsAndContents } from '../../utils/itemHelpers';
 import { checkCollectionCreation } from '../../utils/instanceSettings';
 import {
-  getExtraFields, extraSearchConditions,buildExtraFieldConditions, parseExtraSort, extraSortKey,
+  getExtraFields, buildExtraFieldConditions, parseExtraSort, extraSortKey,
   filterParam, filterPath, isFilterable, isRangeFilter, isPickerFilter, EXTRA_ANY, EXTRA_NONE
 } from '../pluginExtraFields';
-import { filterCandidates, filterOverrides, activeFilters, CORE_FILTER_IDS } from '../filterFields';
+import { itemSearchFilter } from '../itemSearch';
+import { filterCandidates, filterOverrides, activeFilters, CORE_FILTER_IDS, oneSpellingEach } from '../filterFields';
 import { isTranslationKey } from '../cardFields';
-import { canonicalQuery, MAX_SAVED_FILTERS, newSavedFilter, savedFiltersOf } from '../savedFilters';
+import { canonicalQuery, MAX_SAVED_FILTERS, newSavedFilter, savedFiltersOf, VIEW_SHORTCUT_PREFIX } from '../savedFilters';
+import { conditionPartsFor } from '../copyCondition';
+import { duplicateItemIds } from '../duplicateWorks';
 import { anyTypeMovesItems, outByItem, outItemIds, requestsEnabled } from '../requests';
 
 const router = express.Router();
 
-router.get('/wishlist', requireAuth, async (req: any, res: any) => {
+// Open to a share link that was asked to open the wishlist too; any other one is sent
+// back to the collection it does show.
+router.get('/wishlist', requireAuthOrShareView, async (req: any, res: any) => {
+  if (wishlistHiddenFromViewer(res)) return res.redirect('/collection');
   const data = await buildShelfView(req, res, true);
   if (!data) return;
   if (isPartialRequest(req)) return renderShelfPartial(res, data, true);
@@ -82,10 +88,16 @@ function renderShelfPartial(res: any, data: Record<string, any>, isWishlist: boo
 // shelf, so they share everything below and differ only on `inWishlist`.
 // Returns null once it has answered on its own (no collection to show, or a
 // failure): the caller must not render on top of a response already sent.
-async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<Record<string, any> | null> {
+//
+// With `orderOnly`, nothing is answered or remembered: it gives the items the page lists
+// and their order, all pages together (see listingNeighbors), or null.
+async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<Record<string, any> | null>;
+async function buildShelfView(req: any, res: any, inWishlist: boolean, orderOnly: true): Promise<{ itemQuery: Filter; itemSort: Sort } | null>;
+async function buildShelfView(req: any, res: any, inWishlist: boolean, orderOnly = false): Promise<any> {
   try {
     const activeCollectionId = res.locals.activeCollectionId;
     if (!activeCollectionId) {
+      if (orderOnly) return null;
       res.render('no-collection', { user: res.locals.user, msgKey: req.query.msg });
       return null;
     }
@@ -96,7 +108,7 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
 
     let sort = req.query.sort;
     if (sort) {
-      res.cookie('sortPref', sort, { maxAge: 365 * 24 * 60 * 60 * 1000 });
+      if (!orderOnly) res.cookie('sortPref', sort, { maxAge: 365 * 24 * 60 * 60 * 1000 });
     } else {
       sort = (req.cookies.sortPref as string) || 'added_desc';
     }
@@ -110,7 +122,7 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
     let limit;
     if (req.query.limit) {
       limit = clampLimit(req.query.limit);
-      res.cookie('limitPref', String(limit), { maxAge: 365 * 24 * 60 * 60 * 1000 });
+      if (!orderOnly) res.cookie('limitPref', String(limit), { maxAge: 365 * 24 * 60 * 60 * 1000 });
     } else {
       limit = clampLimit(req.cookies.limitPref);
     }
@@ -142,7 +154,7 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
       : undefined;
     const extraDefs = selectedPlugin ? getExtraFields(settings, selectedPlugin.id) : [];
     const shownFilters = selectedPlugin
-      ? activeFilters(filterCandidates(selectedPlugin, extraDefs), filterOverrides(settings?.pluginCustomization, selectedPlugin.id))
+      ? activeFilters(filterCandidates(selectedPlugin, extraDefs, conditionPartsFor(settings, selectedPlugin)), filterOverrides(settings?.pluginCustomization, selectedPlugin.id))
       : null;
     const filterShown = (id: string) => !shownFilters || shownFilters.some(c => c.id === id);
     const shownParam = (id: string, value: any) => (filterShown(id) ? value : undefined);
@@ -160,29 +172,8 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
 
     // SEARCH QUERY
     if (trimmedSearch) {
-      const alternatives: Filter[] = [
-        contains('title', trimmedSearch),
-        contains('barcode', trimmedSearch),
-        // Personal notes carry what has no field of its own: the films inside a box set,
-        // the disc a bonus lives on. A search that skipped them could not find the box
-        // by any of its contents.
-        contains('comments', trimmedSearch)
-      ];
-
-      for (const plugin of enabledPlugins) {
-        alternatives.push(contains(plugin.creatorField, trimmedSearch));
-        for (const extra of plugin.extraSearchFields || []) {
-          alternatives.push(contains(extra, trimmedSearch));
-        }
-      }
-      // The collection's own fields too (audio tracks, age rating...), so a value
-      // typed into one can be found without opening its filter.
-      alternatives.push(...extraSearchConditions(settings, enabledPlugins, trimmedSearch));
-
-      if (isId(trimmedSearch)) {
-        alternatives.push(eq('_id', trimmedSearch));
-      }
-      conditions.push(or(...alternatives));
+      // The notes of a wish are kept from a share link (core/cardFields.ts forShareView).
+      conditions.push(itemSearchFilter(settings, enabledPlugins, trimmedSearch, { withoutNotes: inWishlist && res.locals.isShareView }));
     }
 
     // TYPE / PLUGIN MODULE FILTER
@@ -215,6 +206,28 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
     if (awayFilter) {
       const away = await outItemIds(activeCollectionId);
       conditions.push(awayFilter === 'out' ? isIn('_id', away) : notIn('_id', away));
+    }
+
+    // The page as it stands before any of the user's criteria, built through the same
+    // narrowing as the query itself so it can never show what the query would hide.
+    const unfilteredQuery = shelfFilter({
+      collectionId: activeCollectionId,
+      inWishlist,
+      isAdmin: res.locals.isCollectionAdmin,
+      settings,
+      shareScope: res.locals.isShareView ? shareScope : null,
+      keepInside: !!trimmedSearch
+    });
+
+    // DUPLICATES FILTER
+    // The items owned more than once as the same work (core/duplicateWorks.ts), found
+    // over the whole shelf of the selected type: a vinyl whose CD is also there counts
+    // even when the page is narrowed to vinyls. The wishlist has no copies to compare.
+    const duplicatesOffered = !inWishlist;
+    const duplicatesFilter = duplicatesOffered && req.query.duplicates === 'only' ? 'only' : '';
+    if (duplicatesFilter) {
+      const ids = await duplicateItemIds(and(unfilteredQuery, typeFilter), selectedPlugin ? [selectedPlugin] : enabledPlugins);
+      conditions.push(isIn('_id', ids));
     }
 
     // ARTIST / CREATOR FILTER
@@ -278,8 +291,13 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
     // filter come from items, and a lookup left wide open would name what the link keeps
     // from its visitor: asking for a type the link excludes lands here with no selected
     // plugin, which used to mean "every type" and now means "every type this link shows".
+    // Only the half of the shelf the page shows, and what it shows to this viewer: the
+    // values of the wishes or of hidden items would otherwise name what the page keeps
+    // out, a share link's visitor included.
     const typeScope = (): Filter => and(
       eq('collection', idOf(activeCollectionId)),
+      eq('in_wishlist', inWishlist),
+      visibilityFilter(res.locals.isCollectionAdmin, settings),
       shareScopeFilter(shareScope),
       selectedPlugin ? pluginKindFilter(selectedPlugin) : all()
     );
@@ -291,58 +309,8 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
       : filterMode === 'hide' ? not(and(...conditions))
         : and(...conditions);
 
-    // The page as it stands before any of the user's criteria, built through the same
-    // narrowing as the query itself so it can never show what the query would hide.
-    const unfilteredQuery = shelfFilter({
-      collectionId: activeCollectionId,
-      inWishlist,
-      isAdmin: res.locals.isCollectionAdmin,
-      settings,
-      shareScope: res.locals.isShareView ? shareScope : null,
-      keepInside: !!trimmedSearch
-    });
     const query = and(unfilteredQuery, typeFilter, criteria);
     const isNarrowed = conditions.length > 0 || typeFilter.op !== 'all';
-
-    const totalItems = await db.items.count(query);
-
-    // UNIQUE TITLES
-    // The same work owned in several formats (a film on Blu-ray and 4K, a book in
-    // paperback and hardcover) is several items but one work, so a plain item count
-    // overstates how many distinct works the collection holds. Grouped on the normalized
-    // title plus the creator, the same pair the "other formats" block on the detail page
-    // matches on, so the two agree: editions of one work fold together, while a remake
-    // stays apart through its different director/creator. The year is deliberately not
-    // used - it belongs to the edition (a reissue, a new pressing), not to the work.
-    //
-    // The all-types view has no single creator field, so each item keys on its OWN type's
-    // creator field. That keeps the all-types number equal to the sum of the per-type
-    // counts: two different-type items sharing a title stay apart.
-    //
-    // Skipped entirely when there are 0 or 1 items: the count then equals the item count
-    // and the badge hides anyway, so there is no reason to pay for it.
-    //
-    // A failure here only costs the badge (it then equals the item count and hides),
-    // never the page.
-    let uniqueTitles: number = totalItems;
-    if (totalItems > 1) {
-      try {
-        uniqueTitles = await db.items.countDistinctWorks(query, { selected: selectedPlugin, plugins: enabledPlugins });
-      } catch (aggErr: any) {
-        console.error('Unique titles count error:', aggErr.message);
-      }
-    }
-
-    // A code scanned from the filter bar names one item more often than not: open it
-    // rather than showing a list of one. Anything else falls through to the list.
-    if (req.query.scanned && totalItems === 1 && !isPartialRequest(req)) {
-      const hit: any = await db.items.findOne(query, { fields: ['_id', 'kind'] });
-      const hitPlugin = hit ? registry.getByKind(hit.kind) : undefined;
-      if (hit && hitPlugin) {
-        res.redirect(`${hitPlugin.routePrefix}/${hit._id}`);
-        return null;
-      }
-    }
 
     // BUILD SORT
     const buildSort = (): Sort => {
@@ -384,6 +352,48 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
     };
 
     const itemSort = buildSort();
+
+    if (orderOnly) return { itemQuery: query, itemSort };
+
+    const totalItems = await db.items.count(query);
+
+    // UNIQUE TITLES
+    // The same work owned in several formats (a film on Blu-ray and 4K, a book in
+    // paperback and hardcover) is several items but one work, so a plain item count
+    // overstates how many distinct works the collection holds. Grouped on the normalized
+    // title plus the creator, the same pair the "other formats" block on the detail page
+    // matches on, so the two agree: editions of one work fold together, while a remake
+    // stays apart through its different director/creator. The year is deliberately not
+    // used - it belongs to the edition (a reissue, a new pressing), not to the work.
+    //
+    // The all-types view has no single creator field, so each item keys on its OWN type's
+    // creator field. That keeps the all-types number equal to the sum of the per-type
+    // counts: two different-type items sharing a title stay apart.
+    //
+    // Skipped entirely when there are 0 or 1 items: the count then equals the item count
+    // and the badge hides anyway, so there is no reason to pay for it.
+    //
+    // A failure here only costs the badge (it then equals the item count and hides),
+    // never the page.
+    let uniqueTitles: number = totalItems;
+    if (totalItems > 1) {
+      try {
+        uniqueTitles = await db.items.countDistinctWorks(query, { selected: selectedPlugin, plugins: enabledPlugins });
+      } catch (aggErr: any) {
+        console.error('Unique titles count error:', aggErr.message);
+      }
+    }
+
+    // A code scanned from the filter bar names one item more often than not: open it
+    // rather than showing a list of one. Anything else falls through to the list.
+    if (req.query.scanned && totalItems === 1 && !isPartialRequest(req)) {
+      const hit: any = await db.items.findOne(query, { fields: ['_id', 'kind'] });
+      const hitPlugin = hit ? registry.getByKind(hit.kind) : undefined;
+      if (hit && hitPlugin) {
+        res.redirect(`${hitPlugin.routePrefix}/${hit._id}`);
+        return null;
+      }
+    }
 
     const found = await db.items.find(query, { sort: itemSort, skip: (page - 1) * limit, limit });
 
@@ -488,7 +498,7 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
     styles.sort();
 
     const platforms = filterShown(CORE_FILTER_IDS.platform)
-      ? await db.items.distinct('platform', and(typeScope(), notIn('platform', ['', null, 'other'])))
+      ? oneSpellingEach(await db.items.distinct('platform', and(typeScope(), notIn('platform', ['', null, 'other']))))
       : [];
     platforms.sort();
 
@@ -517,7 +527,7 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
       fieldFilters.map(async (field) => {
         const control = {
           name: field.name,
-          label: shownLabel(field.label),
+          label: field.labelPart ? req.t(field.label, { part: shownLabel(field.labelPart), interpolation: { escapeValue: false } }) : shownLabel(field.label),
           type: field.type,
           // "Filled in" and "empty" mean nothing for a plugin field that falls back to a
           // default: every item reads as one of its values.
@@ -559,10 +569,14 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
       currentPage: page,
       queryLimit: limit,
       currentType: type || 'all',
+      // The types a scoped share link shows, for the type pills to offer no others.
+      shareTypeIds: shareScopedPluginIds ? [...shareScopedPluginIds] : null,
       currentFormat: format || 'all',
       querySearch: trimmedSearch,
       queryLocation: res.locals.isShareView ? '' : (location || ''),
       queryAway: awayFilter,
+      queryDuplicates: duplicatesFilter,
+      duplicatesOffered,
       awayFilterOffered,
       awayItems,
       queryGenre: genre || '',
@@ -611,9 +625,63 @@ async function buildShelfView(req: any, res: any, inWishlist: boolean): Promise<
     return viewModel;
   } catch (err: any) {
     console.error("Collection page loading error:", err.message);
+    if (orderOnly) return null;
     res.status(500).send(req.t('errors.generic_server_error'));
     return null;
   }
+}
+
+/**
+ * The items before and after one in the listing it was opened from (`listing`, the
+ * same-site path the item page keeps to go back), in that listing's order and through
+ * its filters, its pages followed on. Only the collection and the wishlist are listings
+ * here; any other page, or one that no longer holds the item, gives null.
+ */
+export async function listingNeighbors(req: any, res: any, listing: string, itemId: string): Promise<{
+  prev: { href: string; title: string } | null;
+  next: { href: string; title: string } | null;
+  position: number;
+  total: number;
+} | null> {
+  let url: URL;
+  try {
+    url = new URL(listing, 'http://listing.invalid');
+  } catch {
+    return null;
+  }
+  const path = BASE_URL && url.pathname.startsWith(BASE_URL) ? url.pathname.slice(BASE_URL.length) : url.pathname;
+  const inWishlist = path === '/wishlist';
+  if (!inWishlist && path !== '/collection') return null;
+  // The wishlist is for members, and for a share link that opens it.
+  if (inWishlist && wishlistHiddenFromViewer(res)) return null;
+
+  // The listing's own request, its parameters in place of the item page's ones. The
+  // query is a getter of the request, hence a property of its own rather than a value.
+  // A parameter given twice keeps its first value.
+  const query: Record<string, string> = {};
+  for (const [key, value] of url.searchParams) if (!(key in query)) query[key] = value;
+  const listingReq = Object.create(req);
+  Object.defineProperty(listingReq, 'query', { value: query });
+  let items: any[];
+  try {
+    const order = await buildShelfView(listingReq, res, inWishlist, true);
+    if (!order) return null;
+    items = await db.items.find(order.itemQuery, { sort: order.itemSort, fields: ['_id', 'kind', 'title'] });
+  } catch (err: any) {
+    // Only the steps are lost, never the item page.
+    console.error('Listing neighbors error:', err.message);
+    return null;
+  }
+  const index = items.findIndex(i => String(i._id) === String(itemId));
+  if (index === -1) return null;
+  const link = (item: any) => {
+    // Items from before types belong to the plugin claiming them.
+    const plugin = item && (registry.getByKind(item.kind)
+      || (item.kind === undefined ? registry.getAll().find(p => p.matchesLegacyItems) : undefined));
+    if (!plugin) return null;
+    return { href: `${plugin.routePrefix}/${item._id}?from=${encodeURIComponent(listing)}`, title: String(item.title || '') };
+  };
+  return { prev: link(items[index - 1]), next: link(items[index + 1]), position: index + 1, total: items.length };
 }
 
 // How many labels one sheet may hold. Not a storage limit but a latency one: every
@@ -651,7 +719,15 @@ router.post('/collection/saved-filters/:id/delete', requireAuth, requireCollecti
     const current = savedFiltersOf(res.locals.settings);
     const kept = current.filter(f => f.id !== String(req.params.id));
     if (kept.length === current.length) return res.status(404).json({ success: false, error: 'not_found' });
-    await db.settings.updateOne(eq('collection', idOf(res.locals.activeCollectionId)), { set: { savedFilters: kept } });
+    // The view's navbar shortcut goes with it, so the studio does not count a shortcut
+    // nothing draws any more against the number a collection can pick.
+    const shortcutId = VIEW_SHORTCUT_PREFIX + String(req.params.id);
+    const shortcuts: unknown = res.locals.settings?.navbarShortcuts;
+    const set: Record<string, any> = { savedFilters: kept };
+    if (Array.isArray(shortcuts) && shortcuts.includes(shortcutId)) {
+      set.navbarShortcuts = shortcuts.filter(id => id !== shortcutId);
+    }
+    await db.settings.updateOne(eq('collection', idOf(res.locals.activeCollectionId)), { set });
     res.json({ success: true });
   } catch (err: any) {
     console.error('Saved filter delete error:', err.message);
@@ -768,7 +844,8 @@ router.post('/api/collection/delete-selected', requireAuth, requireCollectionRol
     // a handcrafted request must not delete items that are not reachable there.
     const query = and(isIn('_id', selectedIds), shelfFilter({
       collectionId: activeCollectionId,
-      inWishlist: false,
+      // Taken from the wishlist when the selection was made there.
+      inWishlist: req.body?.wishlist === true,
       isAdmin: res.locals.isCollectionAdmin,
       settings: res.locals.settings
     }));

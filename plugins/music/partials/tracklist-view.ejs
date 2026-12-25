@@ -27,6 +27,7 @@
                             </td>
                             <td class="px-4 py-3 font-medium transition-colors">
                                 <%= track.title %>
+                                <% if (track.artist) { %><div class="text-xs opacity-70"><%= track.artist %></div><% } %>
                                 <div class="tm-meta flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5 empty:hidden" data-idx="<%= idx %>"></div>
                             </td>
                             <td class="px-4 py-3 text-right font-mono text-xs opacity-70 align-top">
@@ -73,6 +74,7 @@
             <div class="min-w-0">
                 <div class="text-[10px] font-mono font-bold text-primary-theme opacity-80" id="tmPos"></div>
                 <h3 class="font-bold text-base leading-snug truncate" id="tmTitle"></h3>
+                <div class="text-xs opacity-70 truncate empty:hidden" id="tmArtist"></div>
                 <div class="text-xs font-mono opacity-50" id="tmDur"></div>
             </div>
             <button type="button" id="tmClose" class="opacity-40 hover:opacity-100 transition-opacity p-1 shrink-0">
@@ -171,6 +173,7 @@
         _id: String(tr._id || ""),
         position: tr.position || "",
         title: tr.title || "",
+        artist: tr.artist || "",
         duration: tr.duration || "",
         rating: tr.rating || 0,
         tags: tr.tags || [],
@@ -187,6 +190,7 @@
     const els = {
         pos: document.getElementById('tmPos'),
         title: document.getElementById('tmTitle'),
+        artist: document.getElementById('tmArtist'),
         dur: document.getElementById('tmDur'),
         bpm: document.getElementById('tmBpm'),
         key: document.getElementById('tmKey'),
@@ -244,6 +248,7 @@
         const tr = tracks[idx];
         els.pos.textContent = tr.position;
         els.title.textContent = tr.title;
+        els.artist.textContent = tr.artist;
         els.dur.textContent = tr.duration;
         modalRating = tr.rating || 0;
         paintStars(modalRating);
@@ -257,7 +262,7 @@
         els.lyricsBtn.classList.remove('hidden');
         els.lyricsBtn.disabled = false;
         els.lyricsBtn.innerHTML = '<i class="fa-solid fa-align-left"></i> <%= t("tracklist.load_lyrics") %>';
-        els.geniusLink.href = 'https://genius.com/search?q=' + encodeURIComponent(artist.replace(/\s*\(\d+\)\s*$/, '') + ' ' + tr.title);
+        els.geniusLink.href = 'https://genius.com/search?q=' + encodeURIComponent((tr.artist || artist).replace(/\s*\(\d+\)\s*$/, '') + ' ' + tr.title);
         overlay.classList.remove('hidden');
         overlay.classList.add('flex');
         document.body.style.overflow = 'hidden';

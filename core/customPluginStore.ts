@@ -54,10 +54,20 @@ export const RESERVED_FIELD_NAMES = new Set([
   // reference the core keeps there.
   'source', 'source_id',
   // Paths the core added later: what holds an item, the price paid, the fields a refresh
-  // leaves alone, and the bookkeeping of imports and image copies.
+  // leaves alone, the bookkeeping of imports and image copies, and the condition of a copy.
   'parent', 'inside', 'purchase_price', 'purchase_currency', 'kept_fields', 'source_values',
-  'import_filled', 'extra_formats', 'image_origins', 'image_download_failed', 'sort_creator'
+  'import_filled', 'extra_formats', 'image_origins', 'image_download_failed', 'sort_creator',
+  'condition'
 ]);
+
+/**
+ * The name a field is stored under when its label gives `name`. "Condition" is too natural
+ * a label to refuse, so its field goes beside the core's path, under the name the migration
+ * gives the older ones (utils/migrateReservedFieldNames.ts).
+ */
+export function builderFieldName(name: string): string {
+  return name === 'condition' ? 'condition_field' : name;
+}
 
 // Upper bounds on what a builder form may declare. Every field becomes a real Mongoose
 // path and the config is written and hot-registered, so an unbounded one is hard to walk
@@ -171,7 +181,8 @@ export function buildConfigFromSubmission(body: any, existing?: CustomPluginConf
   for (const raw of rawFields.slice(0, MAX_FIELDS)) {
     const fieldLabel = cleanText(raw?.label, 40);
     if (!fieldLabel) continue; // ignore empty builder rows
-    const name = FIELD_NAME_RE.test(cleanText(raw?.name, 30)) ? cleanText(raw.name, 30) : slugify(fieldLabel).replace(/-/g, '_');
+    const asked = FIELD_NAME_RE.test(cleanText(raw?.name, 30)) ? cleanText(raw.name, 30) : slugify(fieldLabel).replace(/-/g, '_');
+    const name = grandfathered.has(asked) ? asked : builderFieldName(asked);
     if (!FIELD_NAME_RE.test(name)) { errors.push('create_plugin.err_bad_field_name'); continue; }
     if ((RESERVED_FIELD_NAMES.has(name) || name.startsWith(EXTRA_FIELD_PREFIX)) && !grandfathered.has(name)) {
       errors.push('create_plugin.err_reserved_field');

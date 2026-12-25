@@ -39,7 +39,8 @@
 
   const cardLines = getCardLines(plugin, item, { lang: currentLng, isShareView: locals.isShareView === true });
   const plainLines = cardLines.filter(l => l.style === 'text');
-  const markedLines = cardLines.filter(l => l.style !== 'text');
+  const markedLines = cardLines.filter(l => l.style === 'pill' || l.style === 'dot');
+  const conditionRows = cardLines.some(l => l.style === 'icons') ? conditionOf(plugin, item) : [];
   // Only what looks like one of our own keys goes through t(): a collection names its own
   // fields and options in plain words, and a one-word name that happens to be a catalogue
   // section ("media", "status") comes back as an i18next error message otherwise.
@@ -81,5 +82,9 @@
                 <% } %>
             <% }) %>
         </div>
+    <% } %>
+
+    <% if (conditionRows.length > 0) { %>
+        <%- include('condition-icons', { rows: conditionRows, onDark: locals.placement === 'overlay' }) %>
     <% } %>
 </div>

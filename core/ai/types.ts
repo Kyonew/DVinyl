@@ -21,6 +21,8 @@ export interface AiConfig {
   model: string;
   visionModel: string;
   apiKey: string;
+  /** How many more times a request the provider turned away as busy is sent; 0 when absent. */
+  retries?: number;
   /** True when at least one value came from the environment rather than the database. */
   fromEnv: boolean;
 }

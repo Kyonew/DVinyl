@@ -6,8 +6,14 @@ import {
   ScreenScraperProvider, screenScraperMediaRoute, screenScraperSystemsRoute, SCREENSCRAPER_LOOKUP_TIMEOUT_MS
 } from './screenscraper';
 import { gamesImporters } from './importers';
+import { isCartridgePlatform } from './gameMedia';
 import { escapeRegExp, fetchJson } from '../../core/helpers';
 import { igdbRequest } from './igdbHelper';
+import { browseAddedRoute, browseRoute } from './browseRoute';
+import { box3dView, parseGeometry, withBox } from './box3d';
+import { boxFor } from './caseSizes';
+import { box3dCandidatesRoute, box3dChooseRoute } from './box3dRoutes';
+import { startBox3dSweep } from './box3dFetch';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, missing, ne, or, textOrUnset, Filter } from '../../core/db/query';
 import { withRegion } from '../../core/metadataLanguage';
@@ -57,6 +63,8 @@ const igdbConsoles = sourceFromProvider(new IGDBPlatformsProvider(), {
 const GAME_ONLY = { field: 'item_kind', values: ['game', ''] };
 const HARDWARE_ONLY = { field: 'item_kind', values: ['console', 'accessory'] };
 const isHardware = (item: any) => item?.item_kind === 'console' || item?.item_kind === 'accessory';
+// The stats leave consoles out (getStats), so the items their widgets open do too.
+const GAME_LINK = { item_kind: 'game' };
 
 // The retro side of the catalogue: MS-DOS, arcade and the 8 and 16-bit consoles, which
 // ScreenScraper documents far better than IGDB. Second in line, so IGDB stays the default
@@ -121,6 +129,9 @@ const itunesSoftware = imageSourceFrom({
   }
 });
 
+// The formats that come in the platform's usual case. The others' sizes are anyone's guess.
+const CASED_FORMATS = new Set(['physical', 'steelbook']);
+
 export const gamesPlugin: PluginDefinition = {
   id: 'games',
   kind: 'Game',
@@ -138,6 +149,26 @@ export const gamesPlugin: PluginDefinition = {
   routePrefix: '/game',
   collectionType: 'games',
   creatorField: 'developer',
+  // What a retro collector looks for to complete a copy, by kind of item
+  // (core/copyCondition.ts): a loose cartridge, then its box, then its manual.
+  conditionKindField: 'item_kind',
+  conditionParts: [
+    { id: 'game', label: 'condition.part_game', icon: 'disc', kinds: ['game'] },
+    { id: 'box', label: 'condition.part_box', icon: 'case', kinds: ['game'] },
+    { id: 'manual', label: 'condition.part_manual', icon: 'manual', kinds: ['game'] },
+    { id: 'console', label: 'condition.part_console', icon: 'console', kinds: ['console'] },
+    { id: 'cables', label: 'condition.part_cables', icon: 'cables', kinds: ['console'] },
+    { id: 'controllers', label: 'condition.part_controllers', icon: 'controllers', kinds: ['console'] },
+    { id: 'accessories', label: 'condition.part_accessories', icon: 'accessories', kinds: ['console'] },
+    { id: 'item', label: 'condition.part_item', icon: 'accessories', kinds: ['accessory'] },
+    { id: 'packaging', label: 'condition.part_packaging', icon: 'packaging' }
+  ],
+  // A cartridge comes in a carton box, a disc in a plastic case.
+  conditionIcon(partId: string, item: any): string | undefined {
+    if (partId !== 'game' && partId !== 'box') return undefined;
+    const cartridge = isCartridgePlatform(item?.platform);
+    return partId === 'game' ? (cartridge ? 'cartridge' : 'disc') : (cartridge ? 'box' : 'case');
+  },
   extraSearchFields: ['platform', 'publisher', 'manufacturer', 'serial_number'],
   supportsBarcodeSearch: true,
   barcodeNoiseTerms: ['Nintendo', 'PlayStation', 'Xbox', 'PS2', 'PS3', 'PS4', 'PS5', 'Switch', 'Wii U', 'Wii', 'Series X', 'Series S', 'One'],
@@ -149,7 +180,15 @@ export const gamesPlugin: PluginDefinition = {
   // search form.
   apiRoutes: [
     { method: 'get', path: '/api/games/screenscraper/media', requireEditor: true, handler: screenScraperMediaRoute },
-    { method: 'get', path: '/api/games/screenscraper/systems', requireEditor: true, handler: screenScraperSystemsRoute }
+    { method: 'get', path: '/api/games/screenscraper/systems', requireEditor: true, handler: screenScraperSystemsRoute },
+    // One console's games on IGDB, against what the collection holds. A page, not an API:
+    // the core mounts plugin routes as they are declared.
+    { method: 'get', path: '/browse-games', requireEditor: true, handler: (req: any, res: any) => browseRoute(gamesPlugin)(req, res) },
+    // What a card shows after a quick add made without leaving the list.
+    { method: 'get', path: '/browse-games/added', requireEditor: true, handler: (req: any, res: any) => browseAddedRoute(gamesPlugin)(req, res) },
+    // "Choose another 3D box" on a game's page (#272).
+    { method: 'get', path: '/api/games/box3d/:id/candidates', requireEditor: true, handler: box3dCandidatesRoute() },
+    { method: 'post', path: '/api/games/box3d/:id', requireEditor: true, handler: box3dChooseRoute() }
   ],
   // The system to search ScreenScraper in, which the form offers while it is the source
   // picked. IGDB ignores it.
@@ -174,10 +213,40 @@ export const gamesPlugin: PluginDefinition = {
   },
   importers: gamesImporters,
   partialsPath: 'plugins/games/partials',
+  // The 3D boxes (#272): a game ScreenScraper has the print of, or one built on its cover.
+  customCover(item: any, pluginSettings: Record<string, any>) {
+    const view = box3dView(item, pluginSettings?.box3d !== false);
+    return view.mode === 'flat' ? null : withBox(item, view);
+  },
+  // On the furniture: the real spine, cut out of the print, or one made from the cover.
+  spineArt(item: any, pluginSettings: Record<string, any>) {
+    const view = box3dView(item, pluginSettings?.box3d !== false);
+    // A big edition's print is the plain case's inside it: its spine would be stretched.
+    if (view.mode === 'texture' && CASED_FORMATS.has(String(item.format || 'physical'))) {
+      const g = view.geometry;
+      const box = boxFor(item, g);
+      return {
+        url: view.small || view.url, mode: 'strip' as const, x: g.width - g.front - g.spine, w: g.spine, textureW: g.width, textureH: g.height,
+        paper: { top: box.paper.top / box.height, height: box.paper.height / box.height, around: box.color }
+      };
+    }
+    if (view.mode === 'flat') return null;
+    const cover = String(item.cover_image || '').trim();
+    return cover && cover !== '/ressources/logo.png' ? { url: cover, mode: 'cover' as const } : null;
+  },
+  gridCoverPartial: 'box3d-grid.ejs',
+  detailCoverPartial: 'box3d-detail.ejs',
+  stylesheets: ['/styles/box3d.css'],
+  // The lookup of the 3D boxes, a few games at a time (box3dFetch.ts).
+  start: startBox3dSweep,
+  settings: [
+    { key: 'box3d', label: 'box3d.setting', type: 'boolean', default: true, description: 'box3d.setting_hint' }
+  ],
   detailZones: [
     { id: 'badge', partial: 'game-status.ejs' },
     { id: 'sidebar', partial: 'status-blocks.ejs' },
-    { id: 'sidebar', partial: 'completion-times.ejs' }
+    { id: 'sidebar', partial: 'completion-times.ejs' },
+    { id: 'sidebar', partial: 'box3d-choose.ejs' }
   ],
 
   fastAddOptions: [
@@ -195,15 +264,15 @@ export const gamesPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'game_total', label: 'stats.games_total_label', icon: 'fa-gamepad', color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count' },
-    { id: 'game_physical', label: 'media.physical', icon: 'fa-box', color: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-600', kind: 'count' },
-    { id: 'game_collector', label: 'media.collector', icon: 'fa-gem', color: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-600', kind: 'count' },
-    { id: 'game_limited', label: 'media.limited', icon: 'fa-star', color: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-600', kind: 'count' },
-    { id: 'game_steelbook', label: 'media.steelbook', icon: 'fa-shield', color: 'bg-sky-100 dark:bg-sky-900/30', text: 'text-sky-600', kind: 'count' },
-    { id: 'game_digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count' },
-    { id: 'game_developer', label: 'stats.top_developer_label', icon: 'fa-code', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top' },
-    { id: 'game_publisher', label: 'stats.top_game_publisher_label', icon: 'fa-building-columns', color: 'bg-teal-100 dark:bg-teal-500/20', kind: 'top' },
-    { id: 'game_platform', label: 'stats.top_platform_label', icon: 'fa-tv', color: 'bg-indigo-100 dark:bg-indigo-500/20', kind: 'top' }
+    { id: 'game_total', label: 'stats.games_total_label', icon: 'fa-gamepad', color: 'bg-emerald-100 dark:bg-emerald-900/30', text: 'text-emerald-600', kind: 'count', link: { where: GAME_LINK } },
+    { id: 'game_physical', label: 'media.physical', icon: 'fa-box', color: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-600', kind: 'count', link: { format: 'physical', where: GAME_LINK } },
+    { id: 'game_collector', label: 'media.collector', icon: 'fa-gem', color: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-600', kind: 'count', link: { format: 'collector', where: GAME_LINK } },
+    { id: 'game_limited', label: 'media.limited', icon: 'fa-star', color: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-600', kind: 'count', link: { format: 'limited', where: GAME_LINK } },
+    { id: 'game_steelbook', label: 'media.steelbook', icon: 'fa-shield', color: 'bg-sky-100 dark:bg-sky-900/30', text: 'text-sky-600', kind: 'count', link: { format: 'steelbook', where: GAME_LINK } },
+    { id: 'game_digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count', link: { format: 'digital', where: GAME_LINK } },
+    { id: 'game_developer', label: 'stats.top_developer_label', icon: 'fa-code', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top', link: { field: 'developer', where: GAME_LINK } },
+    { id: 'game_publisher', label: 'stats.top_game_publisher_label', icon: 'fa-building-columns', color: 'bg-teal-100 dark:bg-teal-500/20', kind: 'top', link: { field: 'publisher', where: GAME_LINK } },
+    { id: 'game_platform', label: 'stats.top_platform_label', icon: 'fa-tv', color: 'bg-indigo-100 dark:bg-indigo-500/20', kind: 'top', link: { field: 'platform', where: GAME_LINK } }
   ],
 
   defaultCardFields: ['developer'],
@@ -229,7 +298,15 @@ export const gamesPlugin: PluginDefinition = {
     // game nobody has timed yet, or one added before this existed.
     completionHastily: { type: 'number' },
     completionNormally: { type: 'number' },
-    completionCompletely: { type: 'number' }
+    completionCompletely: { type: 'number' },
+    // The 3D box (#272, box3d.ts): ScreenScraper's print of the whole box, how it folds,
+    // and where it came from. Written by the background lookup, never by the forms.
+    box3d_texture: { type: 'text', systemOnly: true, image: true },
+    box3d_thumb: { type: 'text', systemOnly: true, image: true },
+    box3d_geometry: { type: 'text', systemOnly: true },
+    box3d_source: { type: 'text', systemOnly: true },
+    box3d_region: { type: 'text', systemOnly: true },
+    screenscraper_id: { type: 'number', systemOnly: true }
   },
 
   formats: [
@@ -248,6 +325,17 @@ export const gamesPlugin: PluginDefinition = {
     limited: { thickness: 30, height: 180, shape: 'box' },
     steelbook: { thickness: 15, height: 170, shape: 'case' },
     digital: { thickness: 5, height: 170 }
+  },
+
+  // A game whose real spine is shown takes the room of its platform's own case. The others
+  // keep the width their name needs to be read, the true one being a few pixels next to
+  // records. A console stands in its carton: as wide as one, as tall as the shelf allows.
+  spineSizeFor(item: any, pluginSettings: Record<string, any>) {
+    if (pluginSettings?.box3d === false) return null;
+    if (item.item_kind === 'console') return { thickness: 100, height: 200, shape: 'box' as const };
+    if (gamesPlugin.spineArt!(item, pluginSettings)?.mode !== 'strip') return null;
+    const box = boxFor(item, parseGeometry(item.box3d_geometry));
+    return { thickness: box.depth, height: box.height, shape: box.shape, ...(box.round > 0 ? { round: true } : {}) };
   },
 
   formFields: [
@@ -555,6 +643,22 @@ export const gamesPlugin: PluginDefinition = {
     };
   },
 
+  // A console name with a space around it ("Xbox One ") reads as another console in the
+  // filter menu, and the filter, which trims what it is asked, never finds it.
+  normalizeForSave(data: Record<string, any>): void {
+    if (typeof data.platform === 'string') data.platform = cleanPlatform(data.platform) || 'other';
+  },
+
+  // The same for the games saved before, typed in, imported or restored.
+  async migrateItems(): Promise<number> {
+    const items = await db.items.find(eq('kind', 'Game'), { fields: ['platform'] });
+    const changes = (items as any[])
+      .filter(item => typeof item.platform === 'string' && cleanPlatform(item.platform) !== item.platform)
+      .map(item => ({ id: item._id, patch: { set: { platform: cleanPlatform(item.platform) || 'other' } } }));
+    if (changes.length > 0) await db.items.updateEach(changes);
+    return changes.length;
+  },
+
   getManualDefaults(): Record<string, any> {
     return {
       title: '',
@@ -580,3 +684,8 @@ export const gamesPlugin: PluginDefinition = {
 };
 
 export default gamesPlugin;
+
+/** A console name without spaces around it, and single spaces inside it. */
+export function cleanPlatform(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}

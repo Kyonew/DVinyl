@@ -89,6 +89,18 @@ describe('statistics and contained items', { skip: !backend }, () => {
     assert.match(html, /\b4 items\b/);
   });
 
+  it('hides the seasons of a hidden show from their own pages too', async () => {
+    const season = '64c000000000000000000021';
+    assert.equal((await admin.get(`/dvd/${season}`)).status, 200);
+    await admin.postForm('/admin/visibility/save', { hiddenItems: JSON.stringify([SHOW]), applyToAdmin: 'on' });
+    for (const url of [`/dvd/${SHOW}`, `/dvd/${season}`, `/dvd/edit/${season}`, `/dvd/${season}/episodes`]) {
+      assert.equal((await admin.get(url)).status, 404, url);
+    }
+    assert.equal((await admin.get('/album/64c000000000000000000010')).status, 200, 'an item held by nothing stays');
+    await admin.postForm('/admin/visibility/save', {});
+    assert.equal((await admin.get(`/dvd/${season}`)).status, 200);
+  });
+
   it('deletes contents with their holder and drops them from lists', async () => {
     const reply = await admin.delete(`/api/dvd/${SHOW}`);
     assert.equal(reply.status, 200);

@@ -1,6 +1,12 @@
 import express from 'express';
+import { assetUrl, cssUrl } from './core/assetUrl';
+import { conditionOf } from './core/copyCondition';
+import { activeIntegrations } from './core/integrations';
+import { runAs, startItemEvents } from './core/itemEvents';
+import { pixelIcon } from './core/pixelIcons';
 import session from 'express-session';
 import path from 'path';
+import { staticFileHeaders } from './core/uploadHeaders';
 import { checkUser } from './middleware/authMiddleware.js';
 import cookieParser from 'cookie-parser';
 import http from 'http';
@@ -37,6 +43,7 @@ import { importableFields } from './core/csvMapping.js';
 import { MAX_ITEM_IMAGES, MAX_ITEM_IMAGE_BYTES } from './core/itemImages.js';
 import { cleanupStaleItemImageUploads, ITEM_IMAGE_SWEEP_INTERVAL_MS, itemImageUrl } from './core/itemImageStorage.js';
 import { isCollectionInfoVisible } from './core/collectionInfo.js';
+import { canonicalQuery, viewShortcuts, VIEW_SHORTCUT_PREFIX } from './core/savedFilters.js';
 import { resolveLayout, layoutRootFontSize, LAYOUT_OPTIONS, SIDEBAR_COOKIE } from './core/layout';
 import { resolveTheme, themeChoiceFor, normalizePalettes, PALETTE_PREFIX, INHERIT_PRESET, MAX_PALETTES, THEME_TOKENS } from './core/theme';
 import { cardClasses, normalizeCardLook, CARD_FRAMES, CARD_HOVERS, CARD_TEXTS } from './core/cardStyle';
@@ -72,6 +79,7 @@ import { inboxCount, notifyOverdueRequests, requestsEnabled } from './core/reque
 import { checkForUpdate, UPDATE_CHECK_INTERVAL_MS } from './core/updateCheck';
 import { BACKUP_CHECK_INTERVAL_MS, runBackupIfDue } from './core/instanceBackup';
 import { scheduleImageDownloads } from './core/imageDownload';
+import { replaceRetiredAiModels } from './core/ai/instance';
 import searchRoute from './core/routes/searchRoute.js';
 import accountRoute from './core/routes/accountRoute.js';
 import manualAddRoute from './core/routes/manualAddRoute.js';
@@ -119,6 +127,12 @@ app.set('view engine', 'ejs');
 app.set('views', [path.join(__dirname, 'views'), path.join(__dirname, 'core/views')]);
 // Card bodies are resolved from the plugin declarations, not inlined per grid
 app.locals.getCardLines = getCardLines;
+// The rated parts of a copy, for the item page and the cards (core/copyCondition.ts).
+app.locals.conditionOf = conditionOf;
+app.locals.pixelIcon = pixelIcon;
+// A stylesheet's address with a fingerprint of its content (core/assetUrl.ts).
+app.locals.assetUrl = assetUrl;
+app.locals.cssUrl = cssUrl;
 app.locals.getTableColumns = getTableColumns;
 app.locals.getTableCell = getTableCell;
 app.locals.getCornerBadge = getCornerBadge;
@@ -151,6 +165,10 @@ app.locals.dateLocaleFor = dateLocaleFor;
 // Every entry point to the collection info page asks the same question before it links
 // to it, share visitors included (core/collectionInfo.ts).
 app.locals.isCollectionInfoVisible = isCollectionInfoVisible;
+// The collection's saved views, offered and drawn as navbar shortcuts (core/savedFilters.ts).
+app.locals.viewShortcuts = viewShortcuts;
+app.locals.canonicalQuery = canonicalQuery;
+app.locals.VIEW_SHORTCUT_PREFIX = VIEW_SHORTCUT_PREFIX;
 app.locals.resolveLayout = resolveLayout;
 app.locals.layoutRootFontSize = layoutRootFontSize;
 app.locals.LAYOUT_OPTIONS = LAYOUT_OPTIONS;
@@ -185,9 +203,12 @@ attachNotificationSockets(io);
 // Global middlewares
 // nosniff on the whole static tree, because part of it is now supplied by users: an
 // uploaded item image is only ever served as the image/jpeg its extension declares,
-// never as whatever a browser might decide the bytes look like.
+// never as whatever a browser might decide the bytes look like. See core/uploadHeaders.ts
+// for the uploads that are no picture.
 app.use(BASE_URL, express.static(path.join(__dirname, 'public'), {
-  setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff')
+  setHeaders: (res, filePath) => {
+    for (const [name, value] of Object.entries(staticFileHeaders(filePath))) res.setHeader(name, value);
+  }
 }));
 // Mounted with the static assets: no session, no settings, no collection lookup needed
 app.use(BASE_URL + '/plugin-assets', pluginAssetRoutes);
@@ -443,6 +464,13 @@ connectDB()
     } catch (err) {
       console.error('[BOOT] Custom field identity migration failed:', err);
     }
+    // A saved AI model the provider has retired answers every request with a 404. Never
+    // fatal either: if the swap fails, the next boot tries again.
+    try {
+      await replaceRetiredAiModels();
+    } catch (err: any) {
+      console.error('[BOOT] Retired AI model swap failed:', err?.message || err);
+    }
     const sweepAbandonedItemImages = async (label: string) => {
       try {
         const removed = await cleanupStaleItemImageUploads();
@@ -472,6 +500,15 @@ connectDB()
     setInterval(() => { void runBackupIfDue(); }, BACKUP_CHECK_INTERVAL_MS).unref();
     // Copies of linked images, for what came in by imports since copies were turned on.
     scheduleImageDownloads();
+    // From here on, changes to the items are told to the plugins that listen: what the
+    // migrations above did is not news.
+    startItemEvents();
+    // What each plugin keeps going in the background (PluginDefinition.start).
+    for (const plugin of [...registry.getAll(), ...activeIntegrations()]) {
+      // Not waited for: a plugin that takes its time to start does not hold the server back.
+      runAs(plugin.id, () => plugin.start?.())
+        .catch((err: any) => console.error(`[BOOT] ${plugin.id} could not start:`, err?.message || err));
+    }
     const port = process.env.VINYL_PORT || 3099;
     server.listen(port, () => {
       console.log(`[BOOT] Server started on port ${port} (BASE_URL="${BASE_URL || '/'}", env=${process.env.PROD === 'true' ? 'production' : 'development'})`);

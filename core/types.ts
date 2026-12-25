@@ -5,7 +5,66 @@ import type { StoredFields } from './db/storedFields';
 // a moulded media case, a bound book or a box.
 export type SpineShape = 'sleeve' | 'jewel' | 'case' | 'book' | 'box';
 
-export interface PluginDefinition {
+/** What happened when an item was saved (ItemListener.onItemSaved). */
+export interface ItemSavedContext {
+  kind: string;
+  collection: string; // id of the collection the item is in
+  created: boolean;
+  // The fields that changed, those a collection added as `extra.<name>`. Dates of change
+  // and other notes the app keeps are never listed, nor told on their own. A wish that was
+  // received is a change of `in_wishlist`.
+  changed: string[];
+  previous: any | null; // the item as it was, null when it was created
+}
+
+/**
+ * Hearing about items, for a plugin that keeps something else in step with them (another
+ * service, a file, a notification). Called after the change is stored, on the side and one
+ * at a time: a failure is logged and never reaches the person saving. What a listener
+ * writes itself is not told back to it. See core/itemEvents.ts for what is not promised.
+ */
+export interface ItemListener {
+  // The kinds to hear about ('Music'). Left out: a type hears about its own items, an
+  // integration about all of them.
+  listensTo?: string[];
+  onItemSaved?(item: any, context: ItemSavedContext): void | Promise<void>;
+  onItemDeleted?(item: any, context: { kind: string; collection: string }): void | Promise<void>;
+  // A backup was restored: the items were replaced at once, with no event for each. Null
+  // for the whole instance.
+  onItemsRestored?(context: { collection: string | null }): void | Promise<void>;
+}
+
+/**
+ * A plugin with no type of its own: it adds nothing to collect, and attaches to the items
+ * of the others. Default export of plugins/<id>/index.ts, like a type.
+ */
+export interface IntegrationDefinition extends ItemListener {
+  integration: true;
+  id: string; // the folder name
+  name: string;
+  // Variables it needs. Until all of them are set it is neither started nor told anything.
+  requiredEnvKeys?: string[];
+  start?(): void | Promise<void>; // same as PluginDefinition.start
+}
+
+/**
+ * A spine's picture (PluginDefinition.spineArt). `strip`: the columns x to x + w of a
+ * picture textureW by textureH, stretched over the spine. `cover`: the left edge of the
+ * item's cover, darkened, under its title.
+ */
+export interface SpineArt {
+  url: string;
+  mode: 'strip' | 'cover';
+  x?: number;
+  w?: number;
+  textureW?: number;
+  textureH?: number;
+  // For a strip: the printed part of the spine, as shares of its height, when the spine
+  // is not printed from end to end, and the colour of what is around it.
+  paper?: { top: number; height: number; around: string };
+}
+
+export interface PluginDefinition extends ItemListener {
   id: string;
   kind: string;
   label: string;
@@ -26,6 +85,15 @@ export interface PluginDefinition {
 
   // Field holding the external API id (discogs_id, tmdb_id, igdb_id, hardcover_slug)
   externalIdField?: string;
+
+  // True when that id names one precise edition (a pressing, a LEGO set, a card printing)
+  // rather than the work itself (a film, a game): two items holding different ids are then
+  // never the same thing, whatever title and creator they share. Default false.
+  externalIdIsEdition?: boolean;
+
+  // The one spelling two forms of the same edition id share, when owners write it several
+  // ways ("60004" on a LEGO box, "60004-1" in the database). Only read to compare them.
+  normalizeEditionId?(id: string): string;
 
   // How the edit form words that id. A plugin whose id means something particular to its
   // owner says so here (music explains what a wrong Discogs id does to an estimate);
@@ -66,6 +134,12 @@ export interface PluginDefinition {
   // boot and after a restore. Must be idempotent and must not reach the network. Returns
   // how many items it changed.
   migrateItems?(): Promise<number>;
+  // Background work the plugin keeps going while the server runs (a lookup a few items
+  // at a time), started once the server is up. Its timers must not hold the process open.
+  start?(): void | Promise<void>;
+  // Stylesheets of public/ the pages load for this plugin's drawings (its 3D boxes), as
+  // site paths ("/styles/box3d.css").
+  stylesheets?: string[];
 
   // Format badge shown on cards (collection/wishlist/dashboard).
   // If absent, the core derives label+color from `formats` and the item's format.
@@ -107,6 +181,13 @@ export interface PluginDefinition {
   // its few telling details (a jewel case hinge, the rounded top of a DVD case, the
   // bands of a bound book). Left out, the spine is drawn plain.
   spineSize?: Record<string, { thickness: number; height: number; shape?: SpineShape }>;
+
+  // The size of one item, when the plugin knows it better than its format says (a game's
+  // case is its platform's). Millimetres again, but drawn at true scale in both
+  // directions, where a format's thickness is compressed. That can be too thin for a name:
+  // meant for a spine whose picture says it (spineArt), or one wide enough. `round`: its
+  // edges are, and the spine is shaded so. Null leaves it to spineSize.
+  spineSizeFor?(item: any, pluginSettings: Record<string, any>): { thickness: number; height: number; shape?: SpineShape; round?: boolean } | null;
 
   creatorField: string;
 
@@ -220,6 +301,17 @@ export interface PluginDefinition {
   // and the source pair pointing at it, a book's ISBN). Optional.
   copyDropFields?: string[];
 
+  // The parts the condition of a copy is told by, by default (core/copyCondition.ts): a
+  // record's disc and sleeve, a game's box and manual. A collection may change them. The
+  // scale they are rated on, and the field telling which parts apply (a console has no
+  // manual), when they depend on the kind of item.
+  conditionParts?: import('./copyCondition').ConditionPart[];
+  conditionScale?: import('./copyCondition').ConditionScale;
+  conditionKindField?: string;
+  // The drawing of a part (core/pixelIcons.ts) when it depends on the item: a cartridge or
+  // a disc, after the console. Undefined falls back to the part's own `icon`.
+  conditionIcon?(partId: string, item: any): string | undefined;
+
   // Shortcuts offered for the navbar (personalisation); ids are stored in settings.navbarShortcuts
   navbarShortcuts?: NavbarShortcut[];
 
@@ -262,6 +354,13 @@ export interface PluginDefinition {
   // (e.g. books keep `isbn` and `barcode` in sync). Runs for both create and edit.
   normalizeForSave?(data: Record<string, any>): void;
 
+  // An id typed by hand into the external id field that the field cannot hold as it is,
+  // such as an IMDB id on a field of TMDB ids: the patch that points the item at the
+  // matching record (the plugin's own id, plus whatever has to change with it), or null
+  // when nothing matches. Throws when the lookup could not be made at all (a source down,
+  // a key missing). Asked before a create or an edit is saved; may reach the network.
+  resolveExternalId?(value: string, context: { language: string }): Promise<Record<string, any> | null>;
+
   // How to word, in one short line, what an item holds: a show says which seasons are
   // owned. Returns a translation key and its parameters, since a plugin cannot translate,
   // or null when the contents need no mention. Shown on the collection card and on the
@@ -281,6 +380,8 @@ export interface PluginDefinition {
     body: Record<string, any>;
     ownerId: any;
     collectionId: any;
+    // What this member may see: an item hidden from them is not one to attach to.
+    visible: Filter;
     language?: string;
   }): Promise<boolean>;
 
@@ -291,6 +392,17 @@ export interface PluginDefinition {
   suggestionsFor?(field: string, item: any): string[];
 
   partialsPath?: string;
+
+  // Draws some of the plugin's items its own way instead of their flat cover (the games'
+  // 3D boxes). customCover says, per item, what to draw (anything truthy, handed to the
+  // partials as `cover`) or null for the usual cover. The partials live in partialsPath:
+  // gridCoverPartial fills a grid tile, detailCoverPartial the cover of the detail page.
+  customCover?(item: any, pluginSettings: Record<string, any>): any;
+  gridCoverPartial?: string;
+  detailCoverPartial?: string;
+  // A picture for the item's spine on the furniture view, instead of its tint and title:
+  // a strip cut out of a larger picture, or the cover's own edge.
+  spineArt?(item: any, pluginSettings: Record<string, any>): SpineArt | null;
 
   detailZones?: DetailZone[];
 
@@ -317,11 +429,20 @@ export interface PluginDefinition {
 export interface FieldDefinition {
   name: string;
   label: string;
-  type: 'text' | 'number' | 'select' | 'radio-cards' | 'boolean' | 'rating' | 'hidden' | 'tags' | 'textarea' | 'date' | 'rows' | 'custom';
+  type: 'text' | 'number' | 'select' | 'radio-cards' | 'boolean' | 'rating' | 'hidden' | 'tags' | 'textarea' | 'date' | 'rows' | 'condition' | 'custom';
   required?: boolean;
   options?: { value: string; label: string; icon?: string }[];
   // A `rows` field's columns (core/rowsField.ts). A custom field gives them as options.
   columns?: { name: string; label: string }[];
+  // A `condition` field's parts, scale and kind field as the collection has them, set by
+  // the per-collection decoration (core/pluginCustomization.ts, core/copyCondition.ts).
+  conditionParts?: import('./copyCondition').ConditionPart[];
+  conditionScale?: import('./copyCondition').ConditionScale;
+  conditionKindField?: string;
+  // Set on the field one part of a condition stands for (core/bulkEdit.ts): the part, and
+  // its name for the label.
+  conditionPart?: string;
+  labelPart?: string;
   default?: any;
   showIn: ('edit' | 'add' | 'confirm' | 'detail' | 'manual')[];
   group?: 'main' | 'metadata' | 'status' | 'hidden';
@@ -438,6 +559,38 @@ export interface ExternalSource {
   // What lets scan mode (settings.instantAdd) save it without the confirm page being
   // looked at. Left unset by any source whose search is fuzzy.
   exactQuery?(query: string): boolean;
+
+  // Optional recovery action offered on the add page when an exact identifier (an ISBN,
+  // say) is found neither by this source nor by the plugin's others. Needs exactQuery,
+  // which says what counts as an identifier. One per source: the add page shows its button and posts to the generic add-{type}/not-found-action endpoint.
+  // Availability is checked when rendering and again when the action is called.
+  notFoundAction?: NotFoundAction;
+}
+
+export interface NotFoundActionContext {
+  identifier: string; // without spaces or hyphens, and accepted by the source's exactQuery
+  settings: any;
+  req: any;
+  t: (key: string, options?: any) => string;
+}
+
+export interface NotFoundActionResult {
+  // Overrides for the search the add page re-runs after the action succeeds; by default
+  // it re-runs the missed identifier against the missed source.
+  requery?: { query?: string; source?: string };
+}
+
+export interface NotFoundAction {
+  id: string;
+  label: string; // i18n key or plain text
+  description?: string; // i18n key or plain text
+  // Whether to offer the action for this missed identifier/context. Also checked by
+  // the endpoint, so a direct call cannot run an action that is switched off.
+  available?(ctx: NotFoundActionContext): Promise<boolean>;
+  handler(
+    ctx: NotFoundActionContext,
+    params: Record<string, any>
+  ): Promise<NotFoundActionResult | void> | NotFoundActionResult | void;
 }
 
 export interface PluginSortOption {
@@ -499,6 +652,13 @@ export interface StatWidget {
   color: string; // Tailwind classes for the badge background
   text?: string; // Tailwind class for the text (count widgets)
   kind: 'count' | 'top'; // 'count' -> number; 'top' -> { name, count }
+  // What a click on the widget opens on the collection page: the plugin's items, then
+  // narrowed to a format, to fixed values of its filters (`where`, field name to
+  // value), and for a 'top' widget to the value it names (`field`, the item field it
+  // counts). Each one goes through a filter the collection shows; when one is switched
+  // off the widget is not a link, rather than open a page wider than what it counts.
+  // Left out, the widget is not a link either.
+  link?: { format?: string; where?: Record<string, string>; field?: string };
 }
 
 export interface RequestTemplate {
@@ -585,6 +745,10 @@ export interface CollectionAction {
     estimateEndpoint: string; // GET `${estimateEndpoint}/${id}` -> { success, price: { value } }
     idField: string; // field holding the external id (e.g. 'discogs_id')
     maxMultiplier?: number; // upper bound of the price range (default 1.3)
+    // Who gives the prices and the currencies it gives them in. A reader on another one is
+    // told so before the run, which could only end on an empty total. Left out: any currency.
+    // `onItemPage` when the item page shows a price anyway, in a currency the source has.
+    quotes?: { by: string; in: readonly string[]; onItemPage?: boolean };
     // Where a finished run is kept and read back for the value chart. Optional: the
     // history is one series per collection, so only the plugin owning it declares it,
     // and a run of another type's estimate shows its total without touching it.

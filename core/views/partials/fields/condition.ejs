@@ -1,0 +1,133 @@
+<%# The condition of the copy, part by part (core/copyCondition.ts): one line per part the
+    collection rates this type by, each with its grade or "missing". Records are graded on
+    the trade's scale (a list), everything else on five steps (a bar to tap). Lines of
+    parts another kind of item has (a console's controllers on a game) are hidden while
+    the kind field says so. The whole state is posted as JSON in `condition_json`. %>
+<%
+    const conditionParts = Array.isArray(field.conditionParts) ? field.conditionParts : [];
+    const isGrades = field.conditionScale === 'grades';
+    const partLabel = l => (isTranslationKey(l) ? t(l) : l);
+    const stored = {};
+    (Array.isArray(value) ? value : []).forEach(e => { if (e && typeof e.part === 'string' && typeof e.grade === 'string') stored[e.part] = e.grade; });
+    const gradeOptions = [
+        ['M', 'Mint (M)'], ['NM', 'Near Mint (NM)'], ['VG+', 'Very Good Plus (VG+)'], ['VG', 'Very Good (VG)'],
+        ['G+', 'Good Plus (G+)'], ['G', 'Good (G)'], ['F', 'Fair (F)'], ['P', 'Poor (P)'], ['Generic', t('condition.grade_generic')]
+    ];
+%>
+<% if (conditionParts.length > 0) { %>
+<div data-condition-field data-kind-field="<%= field.conditionKindField || '' %>">
+    <label class="block mb-2 text-sm font-bold uppercase tracking-widest opacity-60"><%= t(field.label) %></label>
+    <input type="hidden" name="<%= field.name %>_json" value="<%= JSON.stringify(stored) %>" data-condition-value>
+    <div class="flex flex-col divide-y divide-black/5 dark:divide-white/10 rounded-xl bg-black/5 dark:bg-white/5">
+        <% conditionParts.forEach(part => { const grade = stored[part.id] || ''; %>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5" data-condition-part="<%= part.id %>" data-kinds="<%= (part.kinds || []).join(',') %>">
+                <span class="text-sm font-semibold min-w-[7rem] flex-1"><%= partLabel(part.label) %></span>
+                <% if (isGrades) { %>
+                    <select data-condition-select aria-label="<%= partLabel(part.label) %>"
+                        class="bg-white/60 dark:bg-black/20 border border-transparent rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-theme outline-none cursor-pointer">
+                        <option value="" class="bg-white dark:bg-[#1a1a1a]">-</option>
+                        <% gradeOptions.forEach(([g, label]) => { %>
+                            <option value="<%= g %>" class="bg-white dark:bg-[#1a1a1a]" <%= grade === g ? 'selected' : '' %>><%= label %></option>
+                        <% }) %>
+                        <option value="missing" class="bg-white dark:bg-[#1a1a1a]" <%= grade === 'missing' ? 'selected' : '' %>><%= t('condition.missing') %></option>
+                    </select>
+                <% } else { %>
+                    <div class="flex items-center gap-2 max-sm:w-full">
+                        <div class="flex gap-1 max-sm:flex-1" role="group" aria-label="<%= partLabel(part.label) %>">
+                            <% [1, 2, 3, 4, 5].forEach(n => { %>
+                                <button type="button" data-condition-step="<%= n %>" aria-label="<%= n %> / 5"
+                                    class="h-6 w-7 max-sm:flex-1 rounded-md bg-black/10 dark:bg-white/10 transition-colors"></button>
+                            <% }) %>
+                        </div>
+                        <button type="button" data-condition-missing
+                            class="px-2.5 py-1 rounded-md text-xs font-bold bg-black/10 dark:bg-white/10 transition-colors"><%= t('condition.missing') %></button>
+                    </div>
+                <% } %>
+            </div>
+        <% }) %>
+    </div>
+</div>
+
+<script>
+    (function () {
+        if (window.__conditionFieldsWired) { window.__conditionFieldsInit && window.__conditionFieldsInit(); return; }
+        window.__conditionFieldsWired = true;
+        // Red for a poor part, amber in between, green for a good one, as the views colour them.
+        const tone = n => (n >= 4 ? 'bg-emerald-500' : n === 3 ? 'bg-amber-500' : 'bg-red-500');
+        const TONES = ['bg-emerald-500', 'bg-amber-500', 'bg-red-500', 'bg-black/10', 'dark:bg-white/10'];
+
+        function init() {
+            document.querySelectorAll('[data-condition-field]:not([data-condition-ready])').forEach(box => {
+                box.setAttribute('data-condition-ready', '');
+                const hidden = box.querySelector('[data-condition-value]');
+                let state = {};
+                try { state = JSON.parse(hidden.value) || {}; } catch (e) { state = {}; }
+                const save = () => { hidden.value = JSON.stringify(state); };
+
+                box.querySelectorAll('[data-condition-part]').forEach(row => {
+                    const part = row.dataset.conditionPart;
+                    const select = row.querySelector('[data-condition-select]');
+                    if (select) {
+                        select.addEventListener('change', () => {
+                            if (select.value) state[part] = select.value; else delete state[part];
+                            save();
+                        });
+                        return;
+                    }
+                    const steps = [...row.querySelectorAll('[data-condition-step]')];
+                    const missing = row.querySelector('[data-condition-missing]');
+                    const paint = () => {
+                        const grade = state[part] || '';
+                        const n = parseInt(grade, 10) || 0;
+                        steps.forEach((step, i) => {
+                            step.classList.remove(...TONES);
+                            if (i < n) step.classList.add(tone(n));
+                            else step.classList.add('bg-black/10', 'dark:bg-white/10');
+                            step.setAttribute('aria-pressed', String(i < n));
+                        });
+                        const isMissing = grade === 'missing';
+                        missing.classList.toggle('bg-red-500', isMissing);
+                        missing.classList.toggle('text-white', isMissing);
+                        missing.classList.toggle('bg-black/10', !isMissing);
+                        missing.classList.toggle('dark:bg-white/10', !isMissing);
+                        missing.setAttribute('aria-pressed', String(isMissing));
+                    };
+                    steps.forEach(step => step.addEventListener('click', () => {
+                        const n = step.dataset.conditionStep;
+                        // Tapping the top filled step again takes the grade back off.
+                        if (state[part] === n) delete state[part]; else state[part] = n;
+                        save(); paint();
+                    }));
+                    missing.addEventListener('click', () => {
+                        if (state[part] === 'missing') delete state[part]; else state[part] = 'missing';
+                        save(); paint();
+                    });
+                    paint();
+                });
+
+                // Only the parts the kind picked in the form has (a console has no manual).
+                const kindName = box.dataset.kindField;
+                const form = box.closest('form');
+                if (!kindName || !form) return;
+                const kindValue = () => {
+                    const checked = form.querySelector('[name="' + kindName + '"]:checked');
+                    if (checked) return checked.value;
+                    const input = form.querySelector('[name="' + kindName + '"]');
+                    return input ? input.value : '';
+                };
+                const follow = () => {
+                    const kind = kindValue();
+                    box.querySelectorAll('[data-condition-part]').forEach(row => {
+                        const kinds = row.dataset.kinds ? row.dataset.kinds.split(',') : [];
+                        row.classList.toggle('hidden', kinds.length > 0 && !!kind && !kinds.includes(kind));
+                    });
+                };
+                form.addEventListener('change', event => { if (event.target && event.target.name === kindName) follow(); });
+                follow();
+            });
+        }
+        window.__conditionFieldsInit = init;
+        init();
+    })();
+</script>
+<% } %>

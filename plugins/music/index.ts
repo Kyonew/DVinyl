@@ -1,14 +1,18 @@
+import { discogsGrade } from './discogsFields';
+import { conditionPartField } from '../../core/copyCondition';
+import { migrateSleeveSettings } from './sleeveSettings';
 import { PluginDefinition } from '../../core/types';
 import { sourceFromProvider, imageSourceFrom } from '../../core/sources';
 import { DiscogsProvider } from './discogs';
-import { STANDARD_FORMAT_TERMS } from './constants';
-import { cleanName, pressingFromDiscogs } from './pressing';
+import { DISCOGS_CURRENCIES, STANDARD_FORMAT_TERMS } from './constants';
+import { cleanArtists, cleanName, pressingFromDiscogs } from './pressing';
+import { tracklistOf } from './tracks';
 import { DISC_SIZES, RELEASE_TYPES, SPEEDS, mediaOfFormat, otherMediaFromDiscogs, physicalForMedium, physicalFrom, physicalFromDiscogs, wordsOf } from './formatDetails';
 import { musicImporters } from './importers';
 import { musicApiRoutes, discogsGalleryImages } from './apiRoutes';
 import { escapeRegExp, fetchJson, isBarcodeQuery, PermanentRefreshError, syncStamp } from '../../core/helpers';
 import { db } from '../../core/db';
-import { and, ci, eq, idOf, ne, or, textOrUnset, Filter } from '../../core/db/query';
+import { and, blank, ci, eq, idOf, ne, or, textOrUnset, Filter } from '../../core/db/query';
 import { holdsFormat } from '../../core/extraFormats';
 
 const discogsProvider = new DiscogsProvider();
@@ -48,6 +52,7 @@ export const musicPlugin: PluginDefinition = {
   order: 10,
   enabledByDefault: true,
   externalIdField: 'discogs_id',
+  externalIdIsEdition: true,
   // Pressing details matter to a few collectors and fill a long page for everyone else.
   detailFolded: ['pressing_plant', 'mastering_studio', 'mastering_engineer', 'rights_society', 'cutting_method', 'runouts', 'pressing_notes'],
   externalIdLabel: 'edit_vinyl.discogs_id_label',
@@ -65,7 +70,13 @@ export const musicPlugin: PluginDefinition = {
   routePrefix: '/album',
   collectionType: 'music',
   creatorField: 'artist',
-  extraSearchFields: ['tracklist.title', 'tracklist.tags', 'runouts.inscription', 'runouts.matrix', 'runouts.stamper', 'runouts.notes', 'pressing_plant', 'mastering_studio', 'mastering_engineer', 'cutting_method', 'pressing_notes', 'catalog_number'],
+  // The record trade grades the disc and its sleeve apart (core/copyCondition.ts).
+  conditionScale: 'grades',
+  conditionParts: [
+    { id: 'media', label: 'condition.part_media', icon: 'record', csvAliases: ['Media Condition', 'Collection Media Condition'] },
+    { id: 'sleeve', label: 'condition.part_sleeve', icon: 'sleeve', csvAliases: ['confirm_vinyl.sleeve_condition_label', 'sleeve_condition', 'Collection Sleeve Condition'] }
+  ],
+  extraSearchFields: ['tracklist.title', 'tracklist.artist', 'tracklist.tags', 'runouts.inscription', 'runouts.matrix', 'runouts.stamper', 'runouts.notes', 'pressing_plant', 'mastering_studio', 'mastering_engineer', 'cutting_method', 'pressing_notes', 'catalog_number'],
   supportsBarcodeSearch: false,
   aspectRatioClass: 'aspect-square',
   imageLabels: { main: 'detail.official_cover' },
@@ -90,6 +101,7 @@ export const musicPlugin: PluginDefinition = {
         idsEndpoint: '/api/collection/ids',
         estimateEndpoint: '/api/estimate',
         idField: 'discogs_id',
+        quotes: { by: 'Discogs', in: DISCOGS_CURRENCIES, onItemPage: true },
         maxMultiplier: 1.3,
         snapshotEndpoint: '/api/estimate/snapshot',
         historyEndpoint: '/api/estimate/history'
@@ -116,13 +128,13 @@ export const musicPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'vinyl', label: 'media.vinyls', icon: 'fa-record-vinyl', color: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-600', kind: 'count' },
-    { id: 'cd', label: 'media.cds', icon: 'fa-compact-disc', color: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-600', kind: 'count' },
-    { id: 'cassette', label: 'media.cassettes', icon: 'fa-tape', color: 'bg-orange-100 dark:bg-orange-900/30', text: 'text-orange-600', kind: 'count' },
-    { id: 'digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count' },
-    { id: 'artist', label: 'stats.top_artist_label', icon: 'fa-crown', color: 'bg-purple-100 dark:bg-purple-500/20', kind: 'top' },
-    { id: 'music_genre', label: 'stats.top_genre_label', icon: 'fa-music', color: 'bg-pink-100 dark:bg-pink-500/20', kind: 'top' },
-    { id: 'label', label: 'stats.top_label_label', icon: 'fa-building', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top' }
+    { id: 'vinyl', label: 'media.vinyls', icon: 'fa-record-vinyl', color: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-600', kind: 'count', link: { format: 'vinyl' } },
+    { id: 'cd', label: 'media.cds', icon: 'fa-compact-disc', color: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-600', kind: 'count', link: { format: 'cd' } },
+    { id: 'cassette', label: 'media.cassettes', icon: 'fa-tape', color: 'bg-orange-100 dark:bg-orange-900/30', text: 'text-orange-600', kind: 'count', link: { format: 'cassette' } },
+    { id: 'digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count', link: { format: 'digital' } },
+    { id: 'artist', label: 'stats.top_artist_label', icon: 'fa-crown', color: 'bg-purple-100 dark:bg-purple-500/20', kind: 'top', link: { field: 'artist' } },
+    { id: 'music_genre', label: 'stats.top_genre_label', icon: 'fa-music', color: 'bg-pink-100 dark:bg-pink-500/20', kind: 'top', link: { field: 'genre' } },
+    { id: 'label', label: 'stats.top_label_label', icon: 'fa-building', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top', link: { field: 'label' } }
   ],
 
   defaultCardFields: ['artist', 'format_type', 'variant_color'],
@@ -176,7 +188,9 @@ export const musicPlugin: PluginDefinition = {
     cutting_method: { type: 'texts', default: [] },
     // What is known about how this pressing was made, apart from the owner's own notes.
     pressing_notes: { type: 'text', default: '' },
-    sleeve_condition: { type: 'text', default: '' },
+    // Before the condition of the copy (core/copyCondition.ts): read once by migrateItems,
+    // which moves it into the sleeve part.
+    sleeve_condition: { type: 'text', systemOnly: true },
     // Out of 5. No default: an album nobody rated has no rating, rather than a 0.
     user_rating: { type: 'number', min: 0, max: 5 },
     discogs_id: { type: 'number' },
@@ -192,6 +206,8 @@ export const musicPlugin: PluginDefinition = {
       fields: {
         position: { type: 'text' },
         title: { type: 'text' },
+        // Only when it is not the record's own: a compilation, a split, a guest.
+        artist: { type: 'text' },
         duration: { type: 'text' },
         rating: { type: 'number', min: 0, max: 5 },
         tags: { type: 'texts' },
@@ -392,25 +408,6 @@ export const musicPlugin: PluginDefinition = {
       placeholder: 'placeholders.location'
     },
     {
-      name: 'sleeve_condition',
-      label: 'confirm_vinyl.sleeve_condition_label',
-      type: 'select',
-      options: [
-        { value: '', label: 'confirm_vinyl.sleeve_condition_placeholder' },
-        { value: 'M', label: 'Mint (M)' },
-        { value: 'NM', label: 'Near Mint (NM)' },
-        { value: 'VG+', label: 'Very Good Plus (VG+)' },
-        { value: 'VG', label: 'Very Good (VG)' },
-        { value: 'G+', label: 'Good Plus (G+)' },
-        { value: 'G', label: 'Good (G)' },
-        { value: 'F', label: 'Fair (F)' },
-        { value: 'P', label: 'Poor (P)' },
-        { value: 'Generic', label: 'confirm_vinyl.sleeve_condition_generic' }
-      ],
-      showIn: ['edit', 'confirm', 'manual'],
-      group: 'metadata'
-    },
-    {
       name: 'user_rating',
       label: 'confirm_vinyl.field_rating',
       type: 'number',
@@ -519,7 +516,6 @@ export const musicPlugin: PluginDefinition = {
       year: obj.year || '',
       format_type: obj.format_type || '',
       variant_color: obj.variant_color || '',
-      sleeve_condition: obj.sleeve_condition || '',
       location: obj.location || '',
       genre: obj.genre || '',
       quantity: obj.quantity || 1,
@@ -547,8 +543,10 @@ export const musicPlugin: PluginDefinition = {
       if (item) return item;
     }
 
+    // An album already tied to another release is another pressing, not one more copy.
     return db.items.findOne(and(
       owned,
+      discogsId ? blank('discogs_id') : null,
       ci('title', (title || '').trim()),
       ci('artist', (artist || '').trim())
     ), { defaults: true });
@@ -601,7 +599,6 @@ export const musicPlugin: PluginDefinition = {
       media_type: 'vinyl',
       user_image: '',
       location: '',
-      sleeve_condition: '',
       is_bootleg: false
     };
   },
@@ -633,7 +630,7 @@ export const musicPlugin: PluginDefinition = {
     const userFields = ['rating', 'tags', 'notes', 'bpm', 'key', 'lyrics'];
     const norm = (s: any) => String(s || '').trim().toLowerCase();
     const oldTracks: any[] = (item.tracklist || []).map((t: any) => t.toObject ? t.toObject() : t);
-    const freshTracks: any[] = data.tracklist || [];
+    const freshTracks: any[] = tracklistOf(data);
     const claimed = new Set<any>();
     const matchOf: any[] = new Array(freshTracks.length).fill(null);
     const passes: ((t: any) => string)[] = [
@@ -659,6 +656,8 @@ export const musicPlugin: PluginDefinition = {
       // The track keeps its id as well: a playlist points at it by that id, and a
       // fresh one on every refresh would silently empty every playlist holding it.
       const merged: any = { ...t, _id: old._id };
+      // One typed by hand stays where Discogs names none.
+      if (!merged.artist && old.artist) merged.artist = old.artist;
       for (const f of userFields) {
         if (old[f] !== undefined && old[f] !== null) merged[f] = old[f];
       }
@@ -702,12 +701,14 @@ export const musicPlugin: PluginDefinition = {
   // Items from before the size, speed and release type were kept get them from the
   // format and edition lines they already store. Only fields never set are filled, so a
   // value the owner cleared stays cleared. A vinyl LP that names no size or speed is
-  // 12" at 33 ⅓, as Discogs' rules have it (see physicalFrom). A label still carrying the number Discogs gives
-  // homonyms ("ADA (6)") loses it, as new ones do. A field the owner rewrote by hand
+  // 12" at 33 ⅓, as Discogs' rules have it (see physicalFrom). A label or an artist still
+  // carrying the number Discogs gives homonyms ("ADA (6)") loses it, as new ones do; the
+  // artist only on a record that came from Discogs. A field the owner rewrote by hand
   // (core/keptFields.ts) is left exactly as they wrote it.
   async migrateItems(): Promise<number> {
+    await migrateSleeveSettings();
     const items = await db.items.find(eq('kind', 'Music'), {
-      fields: ['media_type', 'format_type', 'variant_color', 'disc_size', 'speed', 'release_type', 'disc_count', 'label', 'kept_fields']
+      fields: ['media_type', 'format_type', 'variant_color', 'disc_size', 'speed', 'release_type', 'disc_count', 'label', 'artist', 'discogs_id', 'kept_fields', 'import_filled', 'sleeve_condition', 'condition']
     });
     const changes: { id: any; patch: any }[] = [];
     for (const item of items as any[]) {
@@ -718,6 +719,10 @@ export const musicPlugin: PluginDefinition = {
         if (item[field] === undefined || item[field] === null) set[field] = value;
       }
       if (typeof item.label === 'string' && /\s*\(\d+\)$/.test(item.label)) set.label = cleanName(item.label);
+      if (item.discogs_id && typeof item.artist === 'string') {
+        const artist = cleanArtists(item.artist);
+        if (artist && artist !== item.artist) set.artist = artist;
+      }
       // Words now read as format were filed as the edition before: moved back.
       const edition = wordsOf(item.variant_color);
       const kept = edition.filter(w => !STANDARD_FORMAT_TERMS.includes(w));
@@ -732,7 +737,25 @@ export const musicPlugin: PluginDefinition = {
         delete set.format_type;
       }
       for (const field of handWritten) delete set[field as string];
-      if (Object.keys(set).length > 0) changes.push({ id: item._id, patch: { set } });
+      // The sleeve condition of before is the sleeve part of the copy's condition now
+      // (core/copyCondition.ts). A grade the scale does not know stays where it was.
+      const unset: string[] = [];
+      if (typeof item.sleeve_condition === 'string' && item.sleeve_condition.trim()) {
+        const grade = discogsGrade(item.sleeve_condition);
+        if (grade) {
+          const parts = Array.isArray(item.condition) ? item.condition.filter((c: any) => c && c.part !== 'sleeve') : [];
+          const hasSleeve = Array.isArray(item.condition) && item.condition.some((c: any) => c && c.part === 'sleeve');
+          if (!hasSleeve) set.condition = [...parts, { part: 'sleeve', grade }];
+          unset.push('sleeve_condition');
+        }
+      } else if (item.sleeve_condition !== undefined) {
+        unset.push('sleeve_condition');
+      }
+      // A sleeve an import graded, and its owner cleared since, stays cleared.
+      if (Array.isArray(item.import_filled) && item.import_filled.includes('sleeve_condition')) {
+        set.import_filled = item.import_filled.map((path: string) => (path === 'sleeve_condition' ? conditionPartField('sleeve') : path));
+      }
+      if (Object.keys(set).length > 0 || unset.length > 0) changes.push({ id: item._id, patch: unset.length ? { set, unset } : { set } });
     }
     if (changes.length > 0) await db.items.updateEach(changes);
     return changes.length;

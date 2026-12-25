@@ -1,7 +1,10 @@
 import { PluginApiRoute } from '../../core/types';
 import { db } from '../../core/db';
 import { and, asc, eq, idOf, isId, missing, ne, or } from '../../core/db/query';
+import { visibilityFilter } from '../../utils/visibilityHelper';
 import { editStamp } from '../../core/helpers';
+import { cleanArtists } from './pressing';
+import { DISCOGS_CURRENCIES } from './constants';
 
 const fetchJson = async (url: string, options?: RequestInit): Promise<any> => {
   const response = await fetch(url, options);
@@ -17,6 +20,7 @@ async function getCollectionIds(req: any, res: any) {
     const albums = await db.items.find(and(
       eq('collection', idOf(res.locals.activeCollectionId)),
       eq('in_wishlist', false),
+      visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings),
       or(eq('kind', 'Music'), missing('kind'))
     ), { fields: ['discogs_id', 'quantity', 'purchase_price', 'purchase_currency'] });
 
@@ -33,7 +37,10 @@ async function getEstimate(req: any, res: any) {
   try {
     const discogsId = req.params.discogsId;
     const token = process.env.DISCOGS_TOKEN;
-    const userCurrency = res.locals.user.currency || 'USD';
+    // Asked for a currency it does not quote, Discogs answers with an error and no price at
+    // all. US dollars then: the price comes back labeled with the currency it is in.
+    const wanted = res.locals.user.currency || 'USD';
+    const userCurrency = DISCOGS_CURRENCIES.includes(wanted) ? wanted : 'USD';
 
     // PLAN A: Active marketplace prices
     try {
@@ -138,6 +145,13 @@ async function saveEstimateSnapshot(req: any, res: any) {
       typeof maxValue !== 'number' || typeof itemCount !== 'number'
     ) {
       return res.status(400).json({ success: false, error: 'invalid_payload' });
+    }
+
+    // An estimate that left out items hidden from this member is not what the collection is
+    // worth. When everyone has the same items hidden, all estimates cover the same ones.
+    const visible = visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings);
+    if (visible.op !== 'all' && !res.locals.settings.visibility.applyToAdmin) {
+      return res.json({ success: true, saved: false });
     }
 
     // Stamped here rather than taken from the payload: getEstimate above asks Discogs for
@@ -345,8 +359,9 @@ async function getTrackLyrics(req: any, res: any) {
       return res.json({ success: true, lyrics: track.lyrics, cached: true });
     }
 
-    // Discogs disambiguates homonym artists with a trailing "(2)"; lyrics.ovh won't know it
-    const artist = String(item.artist || '').replace(/\s*\(\d+\)\s*$/, '').trim();
+    // A name typed or imported with the number Discogs gives homonyms: lyrics.ovh won't know it.
+    // A compilation's own artist ("Various") sings none of its tracks.
+    const artist = cleanArtists(track.artist || item.artist);
     const title = String(track.title || '').trim();
     if (!artist || !title) return res.json({ success: false, error: 'not_found' });
 

@@ -4,21 +4,11 @@ import { backendFor } from './backend';
 import { App, startApp } from './sandbox';
 import { Client } from './client';
 import {
-  ADMIN, addMusic, exportInstance, InstanceDump, itemByTitle, login, normalizeDump, seedEverything, titles
+  ADMIN, addMusic, eventually, exportInstance, InstanceDump, itemByTitle, login, normalizeDump, seedEverything, titles
 } from './fixtures';
 
 const source = backendFor('backup_source');
 const target = backendFor('backup_target');
-
-async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean, what: string): Promise<T> {
-  const deadline = Date.now() + 15_000;
-  for (;;) {
-    const value = await read();
-    if (done(value)) return value;
-    if (Date.now() > deadline) assert.fail(`timed out waiting for ${what}`);
-    await new Promise(resolve => setTimeout(resolve, 200));
-  }
-}
 
 describe('instance backup', { skip: !source || !target }, () => {
   let origin: App;
@@ -181,8 +171,8 @@ describe('collection backup', { skip: !source }, () => {
     assert.equal(header, [
       'Type', 'Title', 'Cover (URL)', 'Year', 'Main genre', 'Genres', 'Styles', 'Barcode', 'Location', 'Quantity',
       'Personal notes', 'Date added', 'Artist', 'Media Type / Support', 'Also contains', 'Format (Music)', 'Color / Edition', 'Size', 'Speed', 'Release type', 'Discs', 'Pressing plant', 'Mastering studio', 'Mastering engineer', 'Rights society', 'Cutting method', 'Pressing notes', 'Label',
-      'Catalog', 'Country', 'Purchase price (per copy)', 'Sleeve Condition', 'Personal rating (out of 5)', 'discogs_id', 'Author(s)', 'Publisher', 'Format (Books)', 'Pages',
-      'Language', 'Series', 'Volume', 'Status', 'Rating (out of 5)', 'hardcover_slug', 'ISBN', 'Description', 'Wishlist'
+      'Catalog', 'Country', 'Purchase price (per copy)', 'Personal rating (out of 5)', 'Condition: Disc', 'Condition: Sleeve', 'discogs_id', 'Author(s)', 'Publisher', 'Format (Books)', 'Pages',
+      'Language', 'Series', 'Volume', 'Status', 'Rating (out of 5)', 'Condition: Book', 'Condition: Dust jacket', 'hardcover_slug', 'ISBN', 'Description', 'Wishlist'
     ].join(','));
     assert.equal(rows.length, 4);
     assert.ok(rows.some(row => row.includes('The Wall') && row.includes('Pink Floyd') && row.includes('5099902894225')));

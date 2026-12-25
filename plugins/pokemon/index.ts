@@ -2,7 +2,8 @@ import { PluginDefinition } from '../../core/types';
 import { PermanentRefreshError, splitTagFields } from '../../core/helpers';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, ne, or, Filter } from '../../core/db/query';
-import { TcgdexProvider, fetchTcgdexCard } from './tcgdex';
+import { TcgdexProvider, cardCategory, fetchTcgdexCard, isCardName, tcgdexLanguages } from './tcgdex';
+import { metadataLanguage } from '../../core/metadataLanguage';
 import { pokemonApiRoutes } from './apiRoutes';
 import { CARD_CONDITIONS, CARD_CONDITION_ENUM, POKEMON_FORMATS } from './constants';
 
@@ -15,6 +16,7 @@ export const pokemonPlugin: PluginDefinition = {
   i18nKey: 'pokemon',
   order: 70,
   externalIdField: 'pokemon_card_id',
+  externalIdIsEdition: true,
   creatorField: 'set_name',
   creatorSearchFields: ['set_name'],
   summaryField: { label: 'confirm_pokemon.set_name_label', field: 'set_name' },
@@ -40,14 +42,15 @@ export const pokemonPlugin: PluginDefinition = {
         idsEndpoint: '/api/pokemon/collection/ids',
         estimateEndpoint: '/api/pokemon/estimate',
         idField: 'pokemon_card_id',
+        quotes: { by: 'TCGdex', in: ['USD', 'EUR'] },
         maxMultiplier: 1.3
       }
     }
   ],
 
   imageSearchProvider: {
-    async search(query: string): Promise<string[]> {
-      const results = await tcgdex.search(query, { limit: 12 });
+    async search(query: string, options?: { language?: string }): Promise<string[]> {
+      const results = await tcgdex.search(query, { limit: 12, language: options?.language });
       return results.map(r => r.cover_image).filter(Boolean) as string[];
     }
   },
@@ -65,9 +68,9 @@ export const pokemonPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'pokemon_total', label: 'stats.pokemon_total_label', icon: 'fa-circle-half-stroke', color: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-600', kind: 'count' },
-    { id: 'pokemon_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' },
-    { id: 'pokemon_type', label: 'stats.top_type_label', icon: 'fa-fire', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top' }
+    { id: 'pokemon_total', label: 'stats.pokemon_total_label', icon: 'fa-circle-half-stroke', color: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-600', kind: 'count', link: {} },
+    { id: 'pokemon_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'set_name' } },
+    { id: 'pokemon_type', label: 'stats.top_type_label', icon: 'fa-fire', color: 'bg-emerald-100 dark:bg-emerald-500/20', kind: 'top', link: { field: 'genre' } }
   ],
 
   duplicateCheckFields: ['card_condition'],
@@ -234,16 +237,24 @@ export const pokemonPlugin: PluginDefinition = {
     };
   },
 
-  async refreshItem(item: any): Promise<Record<string, any>> {
+  async refreshItem(item: any, req: any): Promise<Record<string, any>> {
     if (!item.pokemon_card_id) {
       throw new PermanentRefreshError('No Pokemon TCG card id to refresh');
     }
-    const card = await fetchTcgdexCard(item.pokemon_card_id);
+    const card = await fetchTcgdexCard(item.pokemon_card_id, tcgdexLanguages(metadataLanguage(req)));
     const types = card.types || [];
+    // The card's name changes with the language. One its owner rewrote stays: the edit form
+    // marks it (core/keptFields.ts), but a title typed before 4.0 or while adding the card
+    // carries no mark, so it is recognised here and marked from now on.
+    const keptFields: string[] = Array.isArray(item.kept_fields) ? item.kept_fields : [];
+    const title = String(item.title || '').trim();
+    const ownTitle = Boolean(title && card.name) && title !== card.name && !keptFields.includes('title')
+      && !(await isCardName(item.pokemon_card_id, title));
     return {
+      ...(ownTitle ? { kept_fields: [...keptFields, 'title'] } : { title: card.name || item.title }),
       set_name: card.set?.name || item.set_name,
       card_number: card.localId || item.card_number,
-      category: card.category || item.category,
+      category: card.category ? cardCategory(card.category) : item.category,
       rarity: card.rarity || item.rarity,
       artist: card.illustrator || item.artist,
       hp: card.hp || item.hp,

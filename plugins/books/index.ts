@@ -67,7 +67,12 @@ export const booksPlugin: PluginDefinition = {
   routePrefix: '/book',
   collectionType: 'books',
   creatorField: 'author',
-  extraSearchFields: ['isbn', 'publisher', 'series'],
+  // The parts of a copy, rated apart (core/copyCondition.ts).
+  conditionParts: [
+    { id: 'book', label: 'condition.part_book', icon: 'book' },
+    { id: 'jacket', label: 'condition.part_jacket', icon: 'jacket' }
+  ],
+  extraSearchFields: ['isbn', 'publisher', 'series', 'contents.title', 'contents.author'],
   sortOptions: [{ key: 'series', label: 'confirm_book.field_series', fields: ['series', 'volume'] }],
   supportsBarcodeSearch: false,
   sources: [hardcover, openLibrary],
@@ -99,14 +104,14 @@ export const booksPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'book_total', label: 'stats.books_total_label', icon: 'fa-book', color: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-600', kind: 'count' },
-    { id: 'book_hardcover', label: 'media.hardcover_pl', icon: 'fa-book-atlas', color: 'bg-violet-100 dark:bg-violet-900/30', text: 'text-violet-600', kind: 'count' },
-    { id: 'book_paperback', label: 'media.paperback_pl', icon: 'fa-book-journal-whills', color: 'bg-fuchsia-100 dark:bg-fuchsia-900/30', text: 'text-fuchsia-600', kind: 'count' },
-    { id: 'book_manga', label: 'media.mangas', icon: 'fa-book-open', color: 'bg-pink-100 dark:bg-pink-900/30', text: 'text-pink-600', kind: 'count' },
-    { id: 'book_comic', label: 'media.comics', icon: 'fa-mask', color: 'bg-indigo-100 dark:bg-indigo-900/30', text: 'text-indigo-600', kind: 'count' },
-    { id: 'book_digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count' },
-    { id: 'author', label: 'stats.top_author_label', icon: 'fa-pen-nib', color: 'bg-amber-100 dark:bg-amber-500/20', kind: 'top' },
-    { id: 'publisher', label: 'stats.top_publisher_label', icon: 'fa-book-open', color: 'bg-orange-100 dark:bg-orange-500/20', kind: 'top' }
+    { id: 'book_total', label: 'stats.books_total_label', icon: 'fa-book', color: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-600', kind: 'count', link: {} },
+    { id: 'book_hardcover', label: 'media.hardcover_pl', icon: 'fa-book-atlas', color: 'bg-violet-100 dark:bg-violet-900/30', text: 'text-violet-600', kind: 'count', link: { format: 'hardcover' } },
+    { id: 'book_paperback', label: 'media.paperback_pl', icon: 'fa-book-journal-whills', color: 'bg-fuchsia-100 dark:bg-fuchsia-900/30', text: 'text-fuchsia-600', kind: 'count', link: { format: 'paperback' } },
+    { id: 'book_manga', label: 'media.mangas', icon: 'fa-book-open', color: 'bg-pink-100 dark:bg-pink-900/30', text: 'text-pink-600', kind: 'count', link: { format: 'manga' } },
+    { id: 'book_comic', label: 'media.comics', icon: 'fa-mask', color: 'bg-indigo-100 dark:bg-indigo-900/30', text: 'text-indigo-600', kind: 'count', link: { format: 'comic' } },
+    { id: 'book_digital', label: 'media.digital', icon: 'fa-cloud', color: 'bg-cyan-100 dark:bg-cyan-900/30', text: 'text-cyan-600', kind: 'count', link: { format: 'digital' } },
+    { id: 'author', label: 'stats.top_author_label', icon: 'fa-pen-nib', color: 'bg-amber-100 dark:bg-amber-500/20', kind: 'top', link: { field: 'author' } },
+    { id: 'publisher', label: 'stats.top_publisher_label', icon: 'fa-book-open', color: 'bg-orange-100 dark:bg-orange-500/20', kind: 'top', link: { field: 'publisher' } }
   ],
 
   defaultCardFields: ['author'],
@@ -130,7 +135,12 @@ export const booksPlugin: PluginDefinition = {
     genre: { type: 'text', default: '' },
     genres: { type: 'texts', default: [] },
     styles: { type: 'texts', default: [] },
-    description: { type: 'text', default: '' }
+    description: { type: 'text', default: '' },
+    // The stories of a collection or an anthology, typed in by hand: no source lists them.
+    contents: {
+      type: 'records',
+      fields: { title: { type: 'text' }, author: { type: 'text' }, pages: { type: 'text' } }
+    }
   },
 
   formats: [
@@ -278,6 +288,18 @@ export const booksPlugin: PluginDefinition = {
       showIn: ['edit', 'confirm', 'manual'],
       group: 'metadata',
       placeholder: 'Ex: 4'
+    },
+    {
+      name: 'contents',
+      label: 'confirm_book.field_contents',
+      type: 'rows',
+      columns: [
+        { name: 'title', label: 'confirm_book.contents_title' },
+        { name: 'author', label: 'confirm_book.contents_author' },
+        { name: 'pages', label: 'confirm_book.contents_pages' }
+      ],
+      showIn: ['edit', 'confirm', 'detail', 'manual'],
+      group: 'metadata'
     },
     {
       name: 'comments',

@@ -1,5 +1,5 @@
 import { db } from './db';
-import { and, eq, idOf, notIn } from './db/query';
+import { and, eq, Filter, idOf, notIn } from './db/query';
 import { PluginDefinition } from './types';
 import { shelfChoices } from './shelfStore';
 
@@ -13,11 +13,13 @@ import { shelfChoices } from './shelfStore';
  * Deliberately not a fixed list. Consoles, editions and shelves keep being invented, so
  * a literal written today is wrong next year and leaves the user unable to enter what
  * they own. Suggestions guide without constraining, and the set grows on its own: the
- * first item carrying a new value makes it available to the whole collection.
+ * first item carrying a new value makes it available to the whole collection. `visible`
+ * keeps out what only items hidden from this member hold (visibilityFilter).
  */
 export async function buildFieldSuggestions(
   plugin: PluginDefinition,
   collectionId: any,
+  visible: Filter,
   item?: any
 ): Promise<Record<string, string[]>> {
   // 'location' is a core path every module carries, so it is always offered.
@@ -32,7 +34,7 @@ export async function buildFieldSuggestions(
       return;
     }
 
-    const stored = await db.items.distinct(name, and(eq('collection', idOf(collectionId)), notIn(name, ['', null])));
+    const stored = await db.items.distinct(name, and(eq('collection', idOf(collectionId)), visible, notIn(name, ['', null])));
     const fromPlugin = item && plugin.suggestionsFor ? plugin.suggestionsFor(name, item) : [];
     const merged = [...stored, ...fromPlugin].map(v => String(v ?? '').trim()).filter(Boolean);
     suggestions[name] = Array.from(new Set(merged)).sort((a, b) => a.localeCompare(b));

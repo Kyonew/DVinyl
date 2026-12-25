@@ -7,7 +7,7 @@ import { promises as fs } from 'fs';
 import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
 import { invalidateInstanceSettingsCache } from '../utils/instanceSettings';
-import { invalidateAiConfigCache } from '../core/ai/instance';
+import { invalidateAiConfigCache, replaceRetiredAiModels } from '../core/ai/instance';
 import { invalidateVapidCache } from '../core/push';
 import { requireAuth, requireAdmin, requireCollectionRole } from '../middleware/authMiddleware';
 import { registry } from '../core/registry';
@@ -15,12 +15,15 @@ import { buildSortTitle, csvLine, getPublicProtocol } from '../core/helpers';
 import { sortCreatorOf } from '../core/sortCreators';
 import { DEFAULT_SORT_ARTICLES } from '../core/sortArticles';
 import { reconcileSortTitles } from '../core/sortTitles';
+import { duringRestore } from '../core/itemEvents';
+import { hasCopyCondition, isConditionValue } from '../core/copyCondition';
 import { importableFields, fieldValue, ImportTargetField } from '../core/csvMapping';
 
 // Stamped into every dump so a restore log says which build produced the file.
 // Read from package.json rather than copied, which is how it came to say 3.1.0 on 3.1.1.
 const pkg = require('../package.json');
 import { liftLegacyAccountFields, migrateDatabase, migratePluginItems, normalizeThemePresets } from '../utils/migrate';
+import { settingsWithRenamedFields } from '../utils/migrateReservedFieldNames';
 import { migrateExtraFieldIdentities } from '../utils/migrateExtraFieldIdentities';
 import { seedFurnitureFromLocations } from '../core/shelfStore';
 import { findDuplicateCellKey } from '../utils/shelfHelpers';
@@ -234,7 +237,7 @@ function restorableSettings(data: any, keepCollection: boolean): any[] {
  *    fields are stripped and the boot migration is re-run to rebuild a default
  *    collection and re-stamp everything.
  */
-const importInstanceBackup = async (req: any, res: any) => {
+const restoreInstance = async (req: any, res: any) => {
     try {
         // Setup
         let data = req.body;
@@ -470,6 +473,13 @@ const importInstanceBackup = async (req: any, res: any) => {
             await db.instanceSettings.updateOne(eq('key', 'instance'), { set: { ...values, key: 'instance' } }, { upsert: true });
             invalidateInstanceSettingsCache();
             invalidateAiConfigCache();
+            // A dump made before a model was retired still names it: moved as at boot, and
+            // never a reason to fail the restore (the next boot tries again).
+            try {
+                await replaceRetiredAiModels();
+            } catch (err: any) {
+                console.error('[BACKUP] Retired AI model swap failed:', err?.message || err);
+            }
         }
 
         // Rebuild the multi-collection invariants (default collection, item/user/settings
@@ -512,6 +522,9 @@ const importInstanceBackup = async (req: any, res: any) => {
         res.status(500).json({ error: err.message });
     }
 };
+
+// Told to the plugins that listen as one event (core/itemEvents.ts).
+const importInstanceBackup = (req: any, res: any) => duringRestore(null, () => restoreInstance(req, res));
 
 router.post('/import', requireInstanceImportAccess, importInstanceBackup);
 router.post(
@@ -854,7 +867,7 @@ function restorableLists(lists: unknown, place: (list: any) => any): any[] {
  * when present in the file) with the backup's content. Accepts both per-collection
  * dumps (albums pre-stripped) and whole-instance dumps (albums re-stamped here).
  */
-const importCollectionBackup = async (req: any, res: any) => {
+const restoreCollection = async (req: any, res: any) => {
     try {
         const activeCollectionId = res.locals.activeCollectionId;
 
@@ -931,6 +944,15 @@ const importCollectionBackup = async (req: any, res: any) => {
                 fixed.purchase_currency_field = fixed.purchase_currency;
                 delete fixed.purchase_currency;
             }
+            // The same for a plugin field named "Condition", from before copies had one. When
+            // the plugin no longer has that field, its value has nowhere to go and is left
+            // out: kept, it would get the whole file refused by the check below.
+            if (fixed.condition !== undefined && fixed.condition !== null && !isConditionValue(fixed.condition)) {
+                const itemType = registry.getByKind(fixed.kind);
+                const renamed = itemType?.formFields?.some(field => field.name === 'condition_field');
+                if (renamed && fixed.condition_field === undefined) fixed.condition_field = fixed.condition;
+                if (renamed || hasCopyCondition(itemType)) delete fixed.condition;
+            }
             if (fixed.extra) fixed.extra = { ...fixed.extra };
             reviveExtraDates(fixed, extraDateFields);
             return fixed;
@@ -957,9 +979,12 @@ const importCollectionBackup = async (req: any, res: any) => {
         // The collection's settings, when the dump carries them, are replaced after the
         // wipe too: put in shape and checked now, so a record the rules refuse leaves the
         // collection as it was instead of without settings.
+        const customPlugins = (await db.customPlugins.find(all())).map((plugin: any) => plugin.config);
         const settingsToRestore = restorableSettings(
             { settings: Array.isArray(data.settings) ? data.settings[0] : data.settings }, true
-        ).map(({ _id, __v, ...clean }: any) => ({ ...clean, collection: activeCollectionId }))[0] || null;
+        ).map(({ _id, __v, ...clean }: any) => settingsWithRenamedFields(
+            { ...clean, collection: activeCollectionId }, data.metadata?.version, customPlugins
+        ))[0] || null;
         const invalidSettings = settingsToRestore ? db.settings.validate(settingsToRestore) : null;
         if (invalidSettings) {
             await cleanupImportedImages(req);
@@ -1082,11 +1107,11 @@ const importCollectionBackup = async (req: any, res: any) => {
         // Collection restores do not run the whole boot migration. Apply the same
         // custom-field identity upgrade explicitly before the restored data is used.
         await upgradeRestoredExtraFields({ collectionId: activeCollectionId });
+        // Nor the plugins' own item upgrades, which an older dump needs as much.
+        await migratePluginItems();
         // The items were filed with the articles the collection ignored before its
         // settings came back with the dump, which may name others.
         await reconcileSortTitles(activeCollectionId);
-        // Nor the plugins' own item upgrades, which an older dump needs as much.
-        await migratePluginItems();
 
         try {
             await deleteUnusedManagedItemImages(replacedImagePaths);
@@ -1101,6 +1126,9 @@ const importCollectionBackup = async (req: any, res: any) => {
         res.status(500).json({ error: err.message });
     }
 };
+
+const importCollectionBackup = (req: any, res: any) =>
+    duringRestore(String(res.locals.activeCollectionId || ''), () => restoreCollection(req, res));
 
 router.post('/collection/import', requireAuth, requireCollectionRole('admin'), importCollectionBackup);
 router.post(

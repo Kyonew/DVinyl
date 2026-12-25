@@ -1,6 +1,6 @@
 import express from 'express';
 import { db } from '../core/db';
-import { eq, idOf } from '../core/db/query';
+import { eq, idOf, ne } from '../core/db/query';
 import { requireAuth, requireCollectionRole } from '../middleware/authMiddleware';
 import { registry } from '../core/registry';
 import {
@@ -14,10 +14,11 @@ import {
 } from '../core/customPluginStore';
 import { sanitizeExtraFields, getExtraFields, nativeLookalikesByPlugin, findNativeLookalikes } from '../core/pluginExtraFields';
 import { planTransfer, runTransfer } from '../core/extraFieldTransfer';
-import { and, filled } from '../core/db/filter';
+import { all, and, filled } from '../core/db/filter';
 import { SUPPORTED_LANGUAGES } from '../config/constants';
 import { placeholderUrl } from '../core/placeholderImage';
 import { defaultPlacement, detailCandidates, placementOf, sanitizeDetailPlacement } from '../core/detailPlacement';
+import { CONDITION_FIELD, conditionPartsFor, partsFromSubmission, sanitizeConditionParts } from '../core/copyCondition';
 import { cardFieldCandidates, isTranslationKey, getCardLines, MAX_CARD_LINES, CORNER_POSITIONS, DEFAULT_CORNER_POSITION, defaultTableColumnNames, sanitizeTableColumns, tableColumnNames } from '../core/cardFields';
 import { filterCandidates, filterOverrides, activeFilters, sanitizeFilterSelection } from '../core/filterFields';
 import { registerPluginDirAtRuntime, unregisterPluginAtRuntime } from '../core/pluginRuntime';
@@ -32,6 +33,9 @@ import { isAiConfigured } from '../core/ai/config';
  * Collection admins design a manual-only item type (fields, formats, image shape...)
  * with a live preview; saving writes plugins/<id>/{plugin.json,index.ts} and
  * hot-registers the plugin without restarting the server.
+ *
+ * A custom plugin is shared by the whole instance, so changing or deleting one that another
+ * collection uses is left to the instance admin (mayManage).
  */
 const router = express.Router();
 
@@ -40,14 +44,30 @@ router.use(requireAuth, requireCollectionRole('admin'));
 /** A description is a sentence, not a pasted list: generous but not import-sized. */
 const MAX_DESCRIPTION_CHARS = 2000;
 
-async function listCustomPlugins() {
-  const out: { config: any; itemCount: number }[] = [];
+/** Whether a collection other than this one has the type turned on, or holds items of it. */
+async function usedElsewhere(config: any, collectionId: any): Promise<boolean> {
+  const elsewhere = ne('collection', idOf(collectionId));
+  return await db.settings.exists(and(elsewhere, eq(`modules.${config.id}`, true)))
+    || await db.items.exists(and(elsewhere, eq('kind', config.kind)));
+}
+
+/** Whether whoever is asking may edit or delete this custom plugin. */
+async function mayManage(config: any, res: any): Promise<boolean> {
+  return res.locals.isAdmin === true || !await usedElsewhere(config, res.locals.activeCollectionId);
+}
+
+async function listCustomPlugins(res: any) {
+  const out: { config: any; itemCount: number; manageable: boolean }[] = [];
   for (const p of registry.getAll()) {
     const config = getCustomConfig(p);
     if (!config) continue;
-    // Instance-wide count: the plugin folder is global, not per-collection
-    const itemCount = await db.items.count(eq('kind', p.kind));
-    out.push({ config, itemCount });
+    // Instance-wide for the instance admin, since the plugin is. What other collections
+    // hold is not a collection admin's to know.
+    const itemCount = await db.items.count(and(
+      eq('kind', p.kind),
+      res.locals.isAdmin === true ? null : eq('collection', idOf(res.locals.activeCollectionId))
+    ));
+    out.push({ config, itemCount, manageable: await mayManage(config, res) });
   }
   return out;
 }
@@ -55,10 +75,10 @@ async function listCustomPlugins() {
 // GET /create-plugin[?edit=<id>] -> plugin editor page
 router.get('/', async (req: any, res: any) => {
   try {
-    const customPlugins = await listCustomPlugins();
+    const customPlugins = await listCustomPlugins(res);
     const editId = typeof req.query.edit === 'string' ? req.query.edit : '';
     const edited = editId
-      ? (customPlugins.find(c => c.config.id === editId)?.config || null)
+      ? (customPlugins.find(c => c.config.id === editId && c.manageable)?.config || null)
       : null;
 
     // An uploaded default cover is a few hundred kB of base64 and the config is inlined
@@ -98,8 +118,24 @@ router.get('/', async (req: any, res: any) => {
       lookalikes: Object.fromEntries((lookalikes[p.id] || []).map(l => [l.name, req.t(l.nativeLabel)])),
       // ...and the key of that field, which "keep both" records.
       lookalikeNames: Object.fromEntries((lookalikes[p.id] || []).map(l => [l.name, l.nativeName])),
+      // The parts a copy's condition is told by, as this collection has them, the type's
+      // own to go back to, and the kinds of item a part may belong to (core/copyCondition.ts).
+      conditionParts: (() => {
+        const bare = registry.get(p.id);
+        return bare ? conditionPartsFor(settings, bare).map(part => ({ ...part, shown: isTranslationKey(part.label) ? req.t(part.label) : part.label })) : [];
+      })(),
+      conditionDefaults: (() => {
+        const bare = registry.get(p.id);
+        return bare ? sanitizeConditionParts(bare.conditionParts || []).map(part => ({ ...part, shown: req.t(part.label, { defaultValue: part.label }) })) : [];
+      })(),
+      conditionKinds: (() => {
+        const bare = registry.get(p.id);
+        const kindField = bare?.conditionKindField && (bare.formFields || []).find(f => f.name === bare.conditionKindField);
+        return kindField ? (kindField.options || []).filter(o => o.value).map(o => ({ value: o.value, label: req.t(o.label, { defaultValue: o.label }) })) : [];
+      })(),
       cardFieldChoices: cardFieldCandidates(p).map(f => ({
         name: f.name,
+        isIcons: f.type === 'condition',
         label: req.t(f.label, { defaultValue: f.label })
       })),
       // What the cards show today, so an untouched plugin opens on its real state
@@ -116,11 +152,13 @@ router.get('/', async (req: any, res: any) => {
       filterChoices: (() => {
         const bare = registry.get(p.id);
         if (!bare) return [];
-        const candidates = filterCandidates(bare, getExtraFields(settings, p.id));
+        const candidates = filterCandidates(bare, getExtraFields(settings, p.id), conditionPartsFor(settings, bare));
         const on = new Set(activeFilters(candidates, filterOverrides(customization, p.id)).map(c => c.id));
         return candidates.map(c => ({
           id: c.id,
-          label: isTranslationKey(c.label) ? req.t(c.label, { defaultValue: c.label }) : c.label,
+          label: c.labelPart
+            ? req.t(c.label, { part: isTranslationKey(c.labelPart) ? req.t(c.labelPart) : c.labelPart, interpolation: { escapeValue: false } })
+            : isTranslationKey(c.label) ? req.t(c.label, { defaultValue: c.label }) : c.label,
           on: on.has(c.id)
         }));
       })()
@@ -198,9 +236,12 @@ router.post('/customize/:pluginId', async (req: any, res: any) => {
       const decorated = res.locals.registry.get(plugin.id) || plugin;
       const picked = new Set(req.body.cardFields.filter((n: any) => typeof n === 'string'));
       cosmetics.cardFields = cardFieldCandidates(decorated)
-        .map(f => f.name)
-        .filter(name => picked.has(name))
-        .slice(0, MAX_CARD_LINES);
+        .filter(f => picked.has(f.name))
+        .filter(f => f.type !== 'condition')
+        .slice(0, MAX_CARD_LINES)
+        .map(f => f.name);
+      // The condition's icons come on top of the lines of text, and are there unless unticked.
+      if (!picked.has(CONDITION_FIELD) && cardFieldCandidates(decorated).some(f => f.name === CONDITION_FIELD)) cosmetics.hideConditionIcons = true;
     }
 
     // Table columns, after the card fields, which an untouched table follows.
@@ -226,9 +267,19 @@ router.post('/customize/:pluginId', async (req: any, res: any) => {
     // came stores nothing. Read against the fields declared before this save: one added
     // in the same submission has no box yet and simply keeps its default.
     if (Array.isArray(req.body.filters)) {
-      const candidates = filterCandidates(plugin, getExtraFields(res.locals.settings, plugin.id));
+      const candidates = filterCandidates(plugin, getExtraFields(res.locals.settings, plugin.id), conditionPartsFor(res.locals.settings, plugin));
       const filters = sanitizeFilterSelection(candidates, req.body.filters);
       if (Object.keys(filters).length > 0) cosmetics.filters = filters;
+    }
+
+    // The parts of a copy's condition. Kept as they were when the submission does not
+    // carry them (a reset), and stored only when they differ from the type's own.
+    const existingCosmetics = res.locals.settings?.pluginCustomization?.[plugin.id] || {};
+    if (req.body.conditionParts !== undefined) {
+      const parts = partsFromSubmission(req.body.conditionParts, plugin);
+      if (parts) cosmetics.conditionParts = parts;
+    } else if (Array.isArray(existingCosmetics.conditionParts)) {
+      cosmetics.conditionParts = existingCosmetics.conditionParts;
     }
 
     // User-defined fields. Only validated and written when the submission carries the
@@ -247,7 +298,7 @@ router.post('/customize/:pluginId', async (req: any, res: any) => {
     const cosmeticsPath = `pluginCustomization.${plugin.id}`;
     const set: Record<string, any> = {};
     const unset: string[] = [];
-    if (cosmetics.icon || cosmetics.formatColors || cosmetics.cardFields || cosmetics.sortFormats || cosmetics.cornerField || cosmetics.filters || cosmetics.tableColumns || cosmetics.detailFields) set[cosmeticsPath] = cosmetics;
+    if (cosmetics.icon || cosmetics.formatColors || cosmetics.cardFields || cosmetics.sortFormats || cosmetics.cornerField || cosmetics.filters || cosmetics.tableColumns || cosmetics.detailFields || cosmetics.conditionParts || cosmetics.hideConditionIcons) set[cosmeticsPath] = cosmetics;
     else unset.push(cosmeticsPath);
     if (extraUpdate?.set) Object.assign(set, extraUpdate.set);
     if (extraUpdate?.unset) unset.push(extraUpdate.unset);
@@ -378,10 +429,20 @@ router.post('/save', async (req: any, res: any) => {
     if (editId && !existing) {
       return res.status(404).json({ success: false, errors: [req.t('errors.not_found')] });
     }
+    if (existing && !await mayManage(existing, res)) {
+      return res.status(403).json({ success: false, errors: [req.t('create_plugin.shared_locked')] });
+    }
 
     const { config, errors } = buildConfigFromSubmission(req.body, existing);
     if (!config) {
       return res.status(400).json({ success: false, errors: errors.map((k: string) => req.t(k)) });
+    }
+
+    const renamed = !!existing && existing.id !== config.id;
+    // A new id may be one a deleted type left behind, still on in another collection or
+    // held by its items there: they would come back under this definition.
+    if ((!existing || renamed) && !await mayManage(config, res)) {
+      return res.status(400).json({ success: false, errors: [req.t('create_plugin.err_id_taken')] });
     }
 
     writeCustomPluginDir(config);
@@ -394,7 +455,7 @@ router.post('/save', async (req: any, res: any) => {
     }
 
     // Rename: drop the old folder once the new registration is live
-    if (existing && existing.id !== config.id) {
+    if (existing && renamed) {
       try { deleteCustomPluginDir(existing.id); } catch (err: any) {
         console.warn(`[PluginBuilder] could not remove old folder plugins/${existing.id}: ${err.message}`);
       }
@@ -404,13 +465,15 @@ router.post('/save', async (req: any, res: any) => {
     // so this is what makes the plugin survive rebuilds and travel with backups.
     await saveCustomPluginToDB(config, existing?.id);
 
-    // Enable the module right away for the admin's active collection
     const activeCollectionId = res.locals.activeCollectionId;
-    if (activeCollectionId) {
-      await db.settings.updateOne(eq('collection', idOf(activeCollectionId)), {
-        set: { [`modules.${config.id}`]: true },
-        unset: existing && existing.id !== config.id ? [`modules.${existing.id}`] : []
-      });
+    if (existing && renamed) {
+      // Every collection that had it on keeps it, under its new id
+      await db.settings.updateMany(eq(`modules.${existing.id}`, true), { set: { [`modules.${config.id}`]: true } });
+      await db.settings.updateMany(all(), { unset: [`modules.${existing.id}`] });
+    } else if (!existing && activeCollectionId) {
+      // A new type is on right away where it was made. An edit turns nothing on: the
+      // instance admin may be fixing the type of another collection from their own.
+      await db.settings.updateOne(eq('collection', idOf(activeCollectionId)), { set: { [`modules.${config.id}`]: true } });
     }
 
     res.json({ success: true, id: config.id });
@@ -428,10 +491,15 @@ router.post('/delete/:id', async (req: any, res: any) => {
     if (!plugin || !config) {
       return res.status(404).json({ success: false, error: req.t('errors.not_found') });
     }
+    if (!await mayManage(config, res)) {
+      return res.status(403).json({ success: false, error: req.t('create_plugin.shared_locked') });
+    }
 
     deleteCustomPluginDir(config.id);
     unregisterPluginAtRuntime(config.id);
     await deleteCustomPluginFromDB(config.id);
+    // Left on, it would turn a later type of the same id on in collections that never asked
+    await db.settings.updateMany(all(), { unset: [`modules.${config.id}`] });
 
     res.json({ success: true });
   } catch (err: any) {

@@ -5,7 +5,10 @@ import QRCode from 'qrcode';
 import { PluginDefinition } from '../types';
 import { BASE_URL } from '../../config/constants';
 import { requireAuth, requireAuthOrShareView, requireCollectionRole } from '../../middleware/authMiddleware';
-import { parseGenresAndStyles, isBarcodeQuery, lookupBarcodeTitle, searchWithTitleFallback, searchWithGuess, editStamp, syncStamp, safeReturnPath, confirmPathFor, getPublicProtocol, generateBarcodeDataUrl, isItemSubPage, buildCopySeed } from '../helpers';
+import { quickAddChoice } from '../quickAdd';
+import { parseGenresAndStyles, isBarcodeQuery, lookupBarcodeTitle, searchWithTitleFallback, searchWithGuess, editStamp, syncStamp, safeReturnPath, confirmPathFor, getPublicProtocol, generateBarcodeDataUrl, isItemSubPage, buildCopySeed, NotFoundActionError } from '../helpers';
+import { listingNeighbors } from './collectionRoute';
+import { anyEditionPatch, namesEdition } from '../anyEdition';
 import { DEFAULT_PLACEHOLDER_IMAGE } from '../placeholderImage';
 import { alignImagesAfterRefresh, imagesForItem, imagesFromForm, ItemImageValidationError, MAX_ITEM_IMAGES, MAX_ITEM_IMAGE_BYTES } from '../itemImages';
 import { deleteUnusedManagedItemImages } from '../itemImageStorage';
@@ -15,9 +18,9 @@ import { resolveShelfLocation } from '../shelfStore';
 import { findWishlistDuplicate } from '../wishlistDuplicate';
 import { requestCardData } from '../requests';
 import { deleteItemsAndContents, moveContentsToWishlist } from '../../utils/itemHelpers';
-import { visibilityFilter, shareScopeFilter, pluginKindFilter, isWithinShareScope } from '../../utils/visibilityHelper';
+import { visibilityFilter, shareScopeFilter, pluginKindFilter, isWithinShareScope, wishlistHiddenFromViewer } from '../../utils/visibilityHelper';
 import { db } from '../db';
-import { and, eq, Filter, isIn, missing, ne, or } from '../db/filter';
+import { and, eq, Filter, isIn, missing, not, ne, or } from '../db/filter';
 import { idOf, isId } from '../db/ids';
 import { isValidationError, validationMessages } from '../db/errors';
 import { hasSearch, searchableSources, resolveSource, canRefresh, refreshPatchFor, sourceForItem, legacySource, isLinkedToSource } from '../sources';
@@ -32,7 +35,11 @@ import { noticeWish } from '../wishlistNotices';
 import { metadataLanguage } from '../metadataLanguage';
 import { offeredSourceValues, trackOwnerEdits } from '../keptFields';
 import { memberWishesFor } from '../memberWishes';
+import { ownedCopiesFor } from '../ownedCopies';
 import { parseRows, rowColumns } from '../rowsField';
+import { cleanCondition, conditionPartsFor, conditionScale, kindOf, partsForKind, sameCondition } from '../copyCondition';
+import { copyInSameState } from '../sameStateCopy';
+import { areOtherEditions } from '../editionId';
 import { EXTRA_FORMATS_FIELD, parseExtraFormats } from '../extraFormats';
 import { contentsOf, itemHref } from '../insideItems';
 import { copyItemImagesSoon } from '../imageDownload';
@@ -48,11 +55,12 @@ import { trackImport } from '../importJobs';
  * `qty` rides along only when the add landed on an item already there, which while working
  * through a stack is the thing worth noticing.
  */
-function withAddedNotice(path: string, title: string, mergedQuantity: number | null): string {
+function withAddedNotice(path: string, title: string, mergedQuantity: number | null, toWishlist = false): string {
   const [base, existingQuery] = path.split('?');
   const params = new URLSearchParams(existingQuery || '');
   params.set('added', title || '');
   if (mergedQuantity && mergedQuantity > 1) params.set('qty', String(mergedQuantity));
+  if (toWishlist) params.set('wish', '1');
   return `${base}?${params.toString()}`;
 }
 
@@ -79,6 +87,9 @@ function consumeInstantAddToken(req: any, pluginId: string, token: unknown): boo
   delete req.session.instantAdd;
   return issued.token === token && issued.pluginId === pluginId && Date.now() <= issued.expires;
 }
+
+/** What the person asking may see of the active collection. */
+const visibleTo = (res: any): Filter => visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings);
 
 export function createItemRoutes(plugin: PluginDefinition): Router {
   const router = express.Router();
@@ -234,13 +245,18 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           results = await runSearch(searchQuery);
         }
 
+        // Whether the source the person asked missed an exact identifier, before any
+        // fallback source gets to answer for it.
+        const primaryIdentifierMissed = results.length === 0 && !guess && !resolvedTitle
+          && !!source.exactQuery?.(searchQuery);
+
         // A code the chosen source does not know may well be known elsewhere: Hardcover
         // misses many books printed outside the US that Open Library has. The plugin's other
         // sources that read the same code are asked in turn, and the page says where the
         // results came from. Never for a text query: an empty list there is an answer, not a
         // gap.
         let answering = source;
-        if (results.length === 0 && !guess && !resolvedTitle && source.exactQuery?.(searchQuery)) {
+        if (primaryIdentifierMissed) {
           for (const other of sources.filter(s => s.id !== source.id && s.exactQuery?.(searchQuery))) {
             try {
               const found = await other.search(searchQuery, { type: type || plugin.id, language: metadataLanguage(req), pluginSettings: settings?.pluginSettings?.[plugin.id] || {} });
@@ -286,7 +302,39 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           return res.redirect(`${path}${path.includes('?') ? '&' : '?'}instant=${token}`);
         }
 
+        // What the collection being added to already holds of each result.
+        const owned = await ownedCopiesFor(plugin, {
+          id: res.locals.activeCollectionId,
+          isAdmin: res.locals.collectionRole === 'admin',
+          settings: res.locals.settings
+        }, results);
+        results.forEach((result: any, index: number) => { result.owned = owned[index]; });
+
+        // No source knows this exact identifier. The one that was asked may offer a way out,
+        // its not-found action, with no source-specific logic here. Not when another source
+        // found the item: there is nothing left to recover from then.
+        const missedIdentifier = primaryIdentifierMissed && results.length === 0 ? searchQuery.replace(/[- ]/g, '') : null;
+        let notFoundAction: { id: string; label: string; description?: string; source: string; identifier: string } | null = null;
+        const action = source.notFoundAction;
+        if (missedIdentifier && action) {
+          try {
+            const isAvailable = !action.available || await action.available({ identifier: missedIdentifier, settings, req, t: req.t.bind(req) });
+            if (isAvailable) {
+              notFoundAction = {
+                id: action.id,
+                label: action.label,
+                ...(action.description ? { description: action.description } : {}),
+                source: source.id,
+                identifier: missedIdentifier
+              };
+            }
+          } catch (err: any) {
+            console.warn(`[SEARCH] Not-found action "${action.id}" availability failed for ${plugin.id}:`, err?.message || err);
+          }
+        }
+
         res.render('add', {
+          notFoundAction,
           results,
           // Nothing matched a product name the user never got to see: show it instead of
           // the digits so it can be corrected, the barcode rides along with the form. A
@@ -328,6 +376,49 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           activeSource: source?.id || '',
           plugin
         });
+      }
+    });
+
+    // POST /add-{type}/not-found-action -> run the missed source's declared not-found
+    // action. The body names the action, the missed source/identifier and optional action
+    // params; the action is resolved on that source and its availability is checked again
+    // here before its handler runs.
+    router.post(`/add-${plugin.id}/not-found-action`, requireAuth, requireCollectionRole('editor'), async (req: any, res: any) => {
+      let provider = req.t(plugin.label);
+      try {
+        const { action: actionId, source: sourceId, identifier: rawIdentifier, params } = req.body || {};
+        const known = searchableSources(plugin, res.locals.settings).find(s => s.id === sourceId);
+        provider = known?.name || provider;
+        const action = known?.notFoundAction;
+        if (!known || !action || action.id !== actionId) {
+          return res.status(404).json({ success: false, error: req.t('errors.not_found') });
+        }
+        // Held to what the search page offers the action for: an action may write to a public
+        // catalogue, so it never runs on something the source does not read as an identifier.
+        const identifier = typeof rawIdentifier === 'string' ? rawIdentifier.replace(/[- ]/g, '') : '';
+        if (!identifier || !known.exactQuery?.(identifier)) {
+          return res.status(400).json({ success: false, error: req.t('errors.action_unavailable') });
+        }
+        const ctx = {
+          identifier,
+          settings: res.locals.settings,
+          req,
+          t: req.t.bind(req)
+        };
+        if (action.available && !(await action.available(ctx))) {
+          return res.status(403).json({ success: false, error: req.t('errors.action_unavailable') });
+        }
+        const result = await action.handler(
+          ctx,
+          params && typeof params === 'object' && !Array.isArray(params) ? params : {}
+        );
+        res.json({ success: true, ...(result || {}) });
+      } catch (err: any) {
+        if (err instanceof NotFoundActionError) {
+          return res.status(err.status).json({ success: false, error: err.message });
+        }
+        console.error(`Not-found action error for ${plugin.id}:`, err.message);
+        res.status(502).json({ success: false, error: req.t('errors.api_error', { provider }) });
       }
     });
 
@@ -436,8 +527,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           details.barcode = String(req.query.barcode);
         }
 
-        const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, details);
-        const genres = await genresInUse(activeCollectionId);
+        const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, visibleTo(res), details);
+        const genres = await genresInUse(res);
 
         let existingItemsArray: any[];
         if (plugin.findPotentialDuplicates) {
@@ -446,8 +537,18 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           const exactDuplicate = await plugin.findDuplicate(activeCollectionId, details);
           existingItemsArray = exactDuplicate ? [exactDuplicate] : [];
         }
+        // Another pressing of the album gets its own entry: nothing to warn about.
+        existingItemsArray = existingItemsArray.filter(item => !areOtherEditions(plugin, item, details));
+        existingItemsArray = await filterVisible(existingItemsArray, res);
 
         const [memberWishes] = await memberWishesFor(plugin, req.user?._id, [details]);
+
+        // A list the item was picked from (a console's games): back goes there, and so
+        // does an add in scan mode, ready for the next one from the same page. One of the
+        // list's quick-add buttons makes this page save itself and come back there too,
+        // the list told it was a quick add (to say what is left to fill in).
+        const listReturn = safeReturnPath(req.query.from, req.get('host'));
+        const quick = quickAddChoice(req.session, req.query, listReturn);
 
         res.render('confirm', {
           item: details,
@@ -463,8 +564,10 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           // was finished by hand here; `instantAdd` is the search route saying this page was
           // reached by a scan that resolved to one exact item and needs no clicking, which
           // only its own one-time token can say.
-          scanMode: res.locals.settings?.instantAdd === true,
-          instantAdd: res.locals.settings?.instantAdd === true && consumeInstantAddToken(req, plugin.id, req.query.instant)
+          scanMode: res.locals.settings?.instantAdd === true || quick !== null,
+          instantAdd: (res.locals.settings?.instantAdd === true && consumeInstantAddToken(req, plugin.id, req.query.instant)) || quick !== null,
+          quickWish: quick === 'wishlist',
+          listReturn: quick ? `${listReturn}${listReturn.includes('?') ? '&' : '?'}quick=1` : listReturn
         });
       } catch (err: any) {
         console.error(`Details fetch error for ${plugin.id} ID ${externalId}:`, err.message);
@@ -499,18 +602,24 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
    * from the item the id points at, so without the kind an id could be handed to any
    * plugin's route and be answered by the wrong one. Scoped to the active collection so
    * a stale id (a form left open after switching collections) cannot reach another one.
+   * What the collection hides from this member is not theirs to open, edit or move either.
    */
   const ownItem = (id: string, res: any): Filter => and(
     eq('_id', id),
     eq('collection', idOf(res.locals.activeCollectionId)),
-    pluginKindFilter(plugin)
+    pluginKindFilter(plugin),
+    visibleTo(res)
   );
 
   // Edit form of another item of the active collection, by its id, or '' when there is
   // no such item or no plugin left to edit it with.
   const nextEditPath = async (id: any, res: any): Promise<string> => {
     if (typeof id !== 'string' || !isId(id)) return '';
-    const next = await db.items.findOne(and(eq('_id', id), eq('collection', idOf(res.locals.activeCollectionId))));
+    const next = await db.items.findOne(and(
+      eq('_id', id),
+      eq('collection', idOf(res.locals.activeCollectionId)),
+      visibleTo(res)
+    ));
     // An item from before kinds existed belongs to the plugin that claims those.
     const nextPlugin = next
       ? registry.getAll().find(p => (next.kind ? p.kind === next.kind : p.matchesLegacyItems))
@@ -519,8 +628,9 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
   };
 
   // Genres already used in the collection, offered by the item forms.
-  const genresInUse = (collectionId: any) => db.items.distinct('genre', and(
-    eq('collection', idOf(collectionId)),
+  const genresInUse = (res: any) => db.items.distinct('genre', and(
+    eq('collection', idOf(res.locals.activeCollectionId)),
+    visibleTo(res),
     ne('genre', ''),
     or(eq('kind', plugin.kind), missing('kind'))
   ));
@@ -536,7 +646,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
 
     const query = and(
       isIn('_id', items.map((i: any) => idOf(i._id))),
-      visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings),
+      visibleTo(res),
       res.locals.isShareView ? shareScopeFilter(res.locals.shareScope) : null
     );
 
@@ -562,15 +672,29 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
     if (!isId(id)) {
       return res.status(404).send(req.t('errors.not_found'));
     }
-    // Reached only by a share visitor, for whom the wishlist does not exist: the listing
-    // that would show it is behind a login, and its page has to say the same.
+    // Reached only by a share visitor, for whom the wishlist does not exist unless the
+    // link opens it: the listing that would show it is closed to them, and its page has
+    // to say the same.
     const item = await db.items.findOne(and(
       ownItem(id, res),
-      eq('in_wishlist', false),
-      visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings)
+      wishlistHiddenFromViewer(res) ? eq('in_wishlist', false) : null
     ));
     if (!item || !await isWithinShareScope(res, item)) {
       return res.status(404).send(req.t('errors.not_found'));
+    }
+    next();
+  };
+
+  /**
+   * Answers a plugin's route about an item (`:id`) hidden from this member as if there were
+   * none. The plugin looks the item up itself, without knowing who is asking.
+   */
+  const hiddenItemGuard = async (req: any, res: any, next: any) => {
+    const id = req.params.id;
+    const visible = visibleTo(res);
+    if (visible.op === 'all' || !isId(id)) return next();
+    if (await db.items.exists(and(eq('_id', id), eq('collection', idOf(res.locals.activeCollectionId)), not(visible)))) {
+      return res.status(404).json({ success: false, error: req.t('errors.not_found') });
     }
     next();
   };
@@ -584,7 +708,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         : apiRouteDef.allowShareView
           ? [requireAuthOrShareView, shareScopeGuard]
           : [requireAuth];
-    (router as any)[apiRouteDef.method](apiRouteDef.path, ...middlewares, (req: any, res: any) => apiRouteDef.handler(req, res));
+    (router as any)[apiRouteDef.method](apiRouteDef.path, ...middlewares, hiddenItemGuard, (req: any, res: any) => apiRouteDef.handler(req, res));
   }
 
   // MANUAL ADD ENTRY
@@ -608,8 +732,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           defaults.title = req.query.title.trim();
         }
 
-        const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, defaults);
-        const genres = await genresInUse(activeCollectionId);
+        const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, visibleTo(res), defaults);
+        const genres = await genresInUse(res);
 
         res.render('confirm', {
           item: defaults,
@@ -649,6 +773,9 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
       // by a form, and left out of the wishlist and edit cases, which have their own
       // destination and did not come from a scan.
       const afterAdd = safeReturnPath(req.body.after_add, req.get('host'));
+      // Scan mode from a console's list: a wish goes back to that list too, like an add,
+      // and not to the wishlist. Only the confirm page opened from the list sends it.
+      const wishReturn = safeReturnPath(req.body.wish_return, req.get('host'));
       const isBarcodeLocked = barcode_locked === 'on' || barcode_locked === 'true' || barcode_locked === true;
 
       const { genres: parsedGenres, styles: parsedStyles } = parseGenresAndStyles(genres, styles);
@@ -716,6 +843,13 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           // carry the field posts nothing, which leaves the stored rows alone.
           const posted = req.body[`${field.name}_json`];
           value = posted === undefined ? undefined : parseRows(posted, rowColumns(field));
+        } else if (field.type === 'condition') {
+          // Reduced to the parts this collection rates the type by, for the kind of item
+          // the form says it is, and to the grades of the type's scale. A form that does not
+          // carry it posts nothing, which leaves the stored condition alone.
+          const posted = req.body[`${field.name}_json`];
+          const parts = partsForKind(conditionPartsFor(res.locals.settings, plugin), kindOf(plugin, req.body));
+          value = posted === undefined || parts.length === 0 ? undefined : cleanCondition(posted, parts, conditionScale(plugin));
         } else if (field.type === 'number') {
           value = value ? Number(value) : undefined;
         } else if (field.type === 'date') {
@@ -766,10 +900,34 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
 
       // Plugin schema fields without a form field (external ids like discogs_id,
       // tmdb_id, igdb_id, hardcover_slug...) are posted as hidden inputs
-      for (const key of Object.keys(plugin.storedFields || {})) {
+      for (const [key, field] of Object.entries(plugin.storedFields || {})) {
+        if (field.systemOnly) continue;
+        // Read above from their own `_json` input, which checks them: never as posted.
+        if (plugin.formFields.some(f => f.name === key && (f.type === 'rows' || f.type === 'condition'))) continue;
         if (updateData[key] === undefined && req.body[key] !== undefined && req.body[key] !== '') {
           updateData[key] = req.body[key];
         }
+      }
+
+      // An id the field cannot hold as typed (an IMDB "tt..." in a field of TMDB numbers)
+      // is turned into the plugin's own by the plugin when it knows how. One nothing
+      // matches is said plainly, instead of failing the save on the field's type.
+      const idField = plugin.externalIdField;
+      const typedId = idField && typeof updateData[idField] === 'string' ? updateData[idField].trim() : '';
+      if (idField && typedId && plugin.storedFields?.[idField]?.type === 'number' && !/^\d+$/.test(typedId)) {
+        let patch: Record<string, any> | null = null;
+        if (typeof plugin.resolveExternalId === 'function') {
+          try {
+            patch = await plugin.resolveExternalId(typedId, { language: metadataLanguage(req) });
+          } catch (err: any) {
+            // The lookup never ran: saying no entry matches would send the owner hunting
+            // for a better id when theirs may be right.
+            console.error(`[ERR] Resolving the id typed for ${plugin.id}:`, err?.message || err);
+            return res.status(502).send(req.t('errors.external_id_lookup_failed', { id: typedId }));
+          }
+        }
+        if (!patch) return res.status(400).send(req.t('errors.external_id_not_found', { id: typedId }));
+        Object.assign(updateData, patch);
       }
 
       // Which database this save came from. Not a plugin schema path (every item carries
@@ -794,6 +952,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           body: req.body,
           ownerId: adminId,
           collectionId: activeCollectionId,
+          visible: visibleTo(res),
           language: metadataLanguage(req)
         });
         if (handled) {
@@ -804,7 +963,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           }
           if (isWishlist) {
             void noticeWish({ collection: res.locals.activeCollection, actor: req.user, item: { title: updateData.title, cover_image: updateData.cover_image }, itemPath: plugin.routePrefix });
-            return res.redirect('/wishlist');
+            return res.redirect(wishReturn ? withAddedNotice(wishReturn, updateData.title, null, true) : '/wishlist');
           }
           return res.redirect(afterAdd
             ? withAddedNotice(afterAdd, updateData.title, null)
@@ -838,6 +997,14 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         existingItem = isWishlist
           ? await findWishlistDuplicate(plugin, activeCollectionId, req.body)
           : await plugin.findDuplicate(activeCollectionId, req.body);
+        // Two copies in different conditions are two things on the shelf: one more of the
+        // same only when it is in the same state, an add rated nothing on one rated nothing.
+        if (existingItem && !isWishlist) {
+          const parts = partsForKind(conditionPartsFor(res.locals.settings, plugin), kindOf(plugin, req.body));
+          existingItem = await copyInSameState(plugin, existingItem, copy => sameCondition(copy.condition, updateData.condition, parts));
+        }
+        // A copy hidden from this member is not theirs to add to: theirs is a new entry.
+        if (existingItem) [existingItem] = await filterVisible([existingItem], res);
       }
 
       let savedItemId: any = existingItem?._id;
@@ -1008,7 +1175,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         const nextPath = await nextEditPath(req.body.next_id, res);
         res.redirect(`${nextPath || `${plugin.routePrefix}/${existingItem._id}`}${origin}`);
       } else if (isWishlist) {
-        res.redirect('/wishlist');
+        res.redirect(wishReturn ? withAddedNotice(wishReturn, updateData.title, null, true) : '/wishlist');
       } else if (afterAdd) {
         // Scan mode: back to the add page, which is where the next item is going in, with
         // what just landed named in the query string since this page shows no list.
@@ -1023,6 +1190,13 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           max: MAX_ITEM_IMAGES,
           maxMb: Math.floor(MAX_ITEM_IMAGE_BYTES / (1024 * 1024))
         }));
+      }
+      if (err?.name === 'CastError' && typeof err.path === 'string') {
+        // A value of the wrong type in a field the form does not show by label (a hand-typed
+        // id): named all the same, rather than failing as a server error.
+        const field = plugin.formFields.find(f => f.name === err.path);
+        const label = field ? req.t(field.label) : err.path === plugin.externalIdField ? req.t('common.external_id_label') : err.path;
+        return res.status(400).send(req.t('errors.invalid_fields', { fields: label }));
       }
       if (isValidationError(err)) {
         // A required field left empty or a value of the wrong type: named for the person
@@ -1052,8 +1226,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         return res.status(404).send(req.t('errors.not_found'));
       }
 
-      const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, item);
-      const genres = await genresInUse(activeCollectionId);
+      const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, visibleTo(res), item);
+      const genres = await genresInUse(res);
 
       // The source a refresh asks, named on the offer to take its values back.
       const refreshSource = sourceForItem(plugin, item) || legacySource(plugin);
@@ -1106,8 +1280,8 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
       const existingItems = [{ ...formatted }, ...variants.map(v => plugin.formatForView(v))];
       const seed: any = buildCopySeed(formatted, plugin);
 
-      const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, seed);
-      const genres = await genresInUse(activeCollectionId);
+      const suggestions = await buildFieldSuggestions(plugin, activeCollectionId, visibleTo(res), seed);
+      const genres = await genresInUse(res);
 
       res.render('confirm', {
         item: seed,
@@ -1136,13 +1310,13 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
       // An item the collection hides from its viewers is hidden from its page too, not just
       // from the grid: the id is the only thing standing between the two, and a share link
       // hands it to whoever wants to try one.
-      const visible = visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings);
+      const visible = visibleTo(res);
       const item = await db.items.findOne(and(
         ownItem(req.params.id, res),
-        visible,
         // What someone merely wants is not part of what a public link was opened to show,
-        // and every listing a share visitor can reach already says so.
-        res.locals.isShareView ? eq('in_wishlist', false) : null
+        // unless the link opens the wishlist, and every listing a share visitor can reach
+        // already says so.
+        wishlistHiddenFromViewer(res) ? eq('in_wishlist', false) : null
       ), { defaults: true });
       if (!item) {
         return res.status(404).send(req.t('errors.not_found'));
@@ -1212,6 +1386,10 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
       const backUrl = safeReturnPath(req.query.from, req.get('host'))
         || (isItemSubPage(refererPath, plugin.routePrefix) ? '' : refererPath);
 
+      // The items around this one in that listing, to step through it without going back.
+      // Not for a contained item, which no listing shows.
+      const neighbors = backUrl && !item.parent ? await listingNeighbors(req, res, backUrl, String(item._id)) : null;
+
       // And what holds this one, if anything: a season is absent from every listing, so
       // "back to the collection" would send its page nowhere useful. The show it belongs
       // to is the place to go back to.
@@ -1245,6 +1423,9 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         insideBox: insideBox ? asLink(insideBox) : null,
         boxContents: boxContents.map(asLink).filter(Boolean),
         backUrl,
+        neighbors,
+        // Not for an item held by another (a season): it stands for its holder's release.
+        canAnyEdition: !item.parent && namesEdition(plugin, item),
         containsLabel: plugin.cardContains ? plugin.cardContains(item, contained) : null,
         user: res.locals.user
       });
@@ -1264,10 +1445,7 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         return res.status(404).send(req.t('errors.not_found'));
       }
 
-      const item = await db.items.findOne(and(
-        ownItem(req.params.id, res),
-        visibilityFilter(res.locals.isCollectionAdmin, res.locals.settings)
-      ), { defaults: true });
+      const item = await db.items.findOne(ownItem(req.params.id, res), { defaults: true });
       if (!item) {
         return res.status(404).send(req.t('errors.not_found'));
       }
@@ -1410,6 +1588,25 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
     } catch (err: any) {
       console.error(`Move to wishlist error for ${plugin.id}:`, err.message);
       res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // POST /api/{prefix}/:id/any-edition -> the item stops naming one release and stands
+  // for any edition of its work (core/anyEdition.ts). Owned or wished for alike.
+  router.post(`/api${plugin.routePrefix}/:id/any-edition`, requireAuth, requireCollectionRole('editor'), async (req: any, res: any) => {
+    try {
+      const filter = isId(req.params.id) ? ownItem(req.params.id, res) : null;
+      const item = filter ? await db.items.findOne(filter, { defaults: true }) : null;
+      // An item held by another (a season) stands for its holder's release, as on the page.
+      if (!item || item.parent) return res.status(404).json({ success: false, error: req.t('errors.not_found') });
+      const patch = anyEditionPatch(plugin, item);
+      if (patch) {
+        await db.items.updateOne(filter!, { set: { ...patch.set, ...editStamp(req.user._id) }, unset: patch.unset }, { kind: plugin.kind, allowUndeclared: true });
+      }
+      res.json({ success: true, changed: !!patch });
+    } catch (err: any) {
+      console.error(`Any edition error for ${plugin.id}:`, err.message);
+      res.status(500).json({ success: false, error: req.t('errors.generic_server_error') });
     }
   });
 

@@ -14,6 +14,7 @@ export const fabPlugin: PluginDefinition = {
   i18nKey: 'fab',
   order: 140,
   externalIdField: 'fab_card_id',
+  externalIdIsEdition: true,
   creatorField: 'set_name',
   creatorSearchFields: ['set_name'],
   summaryField: { label: 'confirm_fab.set_name_label', field: 'set_name' },
@@ -48,9 +49,9 @@ export const fabPlugin: PluginDefinition = {
   ],
 
   statsWidgets: [
-    { id: 'fab_total', label: 'stats.fab_total_label', icon: 'fa-khanda', color: 'bg-rose-100 dark:bg-rose-900/30', text: 'text-rose-600', kind: 'count' },
-    { id: 'fab_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top' },
-    { id: 'fab_color', label: 'stats.top_color_label', icon: 'fa-palette', color: 'bg-amber-100 dark:bg-amber-500/20', kind: 'top' }
+    { id: 'fab_total', label: 'stats.fab_total_label', icon: 'fa-khanda', color: 'bg-rose-100 dark:bg-rose-900/30', text: 'text-rose-600', kind: 'count', link: {} },
+    { id: 'fab_set', label: 'stats.top_set_label', icon: 'fa-layer-group', color: 'bg-sky-100 dark:bg-sky-500/20', kind: 'top', link: { field: 'set_name' } },
+    { id: 'fab_color', label: 'stats.top_color_label', icon: 'fa-palette', color: 'bg-amber-100 dark:bg-amber-500/20', kind: 'top', link: { field: 'card_color' } }
   ],
 
   duplicateCheckFields: ['card_condition'],

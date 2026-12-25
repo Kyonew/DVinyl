@@ -140,6 +140,11 @@
       interface is a Font Awesome glyph while every dropdown and modal is driven by Flowbite.
       See public/vendor/README.md for how to update them. %>
   <link rel="stylesheet" href="<%= baseUrl %>/vendor/font-awesome-6.7.2/css/all.min.css">
+  <%# What the plugins draw with stylesheets of their own (PluginDefinition.stylesheets). %>
+  <% const pluginSheets = (typeof registry !== 'undefined' && registry) ? [...new Set(registry.getAll().flatMap(p => p.stylesheets || []))] : []; %>
+  <% pluginSheets.forEach(sheet => { %>
+  <link rel="stylesheet" href="<%= baseUrl %><%= assetUrl(sheet) %>">
+  <% }) %>
   <script src="<%= baseUrl %>/vendor/flowbite-1.6.5.min.js"></script>
   <% if (shellAmbience.logo) { %>
   <link rel="icon" type="image/jpeg" href="<%= itemImageUrl(shellAmbience.logo) %>">

@@ -5,6 +5,7 @@ import {
   filterOverrides,
   activeFilters,
   sanitizeFilterSelection,
+  statLinkQuery,
   CORE_FILTER_IDS
 } from '../core/filterFields';
 import { buildExtraFieldConditions, extraSearchConditions, filterParam } from '../core/pluginExtraFields';
@@ -149,4 +150,37 @@ test('a plugin text field is a filter over the values held, off unless the plugi
   assert.equal(filterParam(native[0]!.field!), 'nf_label');
   const [condition] = buildExtraFieldConditions([native[1]!.field!], { nf_country: 'Germany' });
   assert.equal(JSON.stringify(condition).includes('"country"'), true);
+});
+
+test('a stats widget opens what it counts, through filters the collection shows', () => {
+  const widget = (link: any): any => ({ id: 'w', label: 'w', icon: '', color: '', kind: 'top', link });
+  const withStatus = { pluginCustomization: { books: { filters: { readingStatus: true } } } };
+
+  assert.equal(statLinkQuery(books, { ...widget(undefined), kind: 'count' }, {}), null);
+  assert.deepEqual(statLinkQuery(books, { ...widget({ format: 'paperback' }), kind: 'count' }, {}), { type: 'books', format: 'paperback' });
+  // The top value goes through the creator control, or the field's own filter when shown.
+  assert.deepEqual(statLinkQuery(books, widget({ field: 'author' }), {}, 'Ursula K. Le Guin'), { type: 'books', artist: 'Ursula K. Le Guin' });
+  assert.deepEqual(statLinkQuery(books, widget({ field: 'readingStatus' }), withStatus, 'read'), { type: 'books', nf_readingStatus: 'read' });
+  assert.deepEqual(
+    statLinkQuery(books, { ...widget({ where: { readingStatus: 'read' } }), kind: 'count' }, withStatus),
+    { type: 'books', nf_readingStatus: 'read' }
+  );
+  // A filter switched off would leave the page wider than the count: no link then.
+  assert.equal(statLinkQuery(books, widget({ field: 'readingStatus' }), {}, 'read'), null);
+  assert.equal(statLinkQuery(books, { ...widget({ where: { readingStatus: 'read' } }), kind: 'count' }, {}), null);
+  const noCreator = { pluginCustomization: { books: { filters: { [CORE_FILTER_IDS.creator]: false } } } };
+  assert.equal(statLinkQuery(books, widget({ field: 'author' }), noCreator, 'Ursula K. Le Guin'), null);
+  assert.equal(statLinkQuery(books, widget({ field: 'author' }), {}, ''), null);
+});
+
+test('a plugin written by hand keeps the filter on its own "condition" field, beside those of the parts', () => {
+  const own: any = {
+    id: 'shelf', kind: 'Shelf', creatorField: 'maker', defaultFilters: ['condition'],
+    storedFields: { condition: { type: 'text' } },
+    formFields: [{ name: 'condition', label: 'State', type: 'select', showIn: ['edit'], options: [{ value: 'worn', label: 'Worn' }] }]
+  };
+  const filter = filterCandidates(own, []).find(c => c.id === 'condition');
+  assert.deepEqual([filter?.label, filter?.defaultOn, filterParam(filter!.field!)], ['State', true, 'nf_condition']);
+  const core: any = { ...own, conditionParts: [{ id: 'box', label: 'Box' }], formFields: [{ name: 'condition', label: 'c', type: 'condition' }] };
+  assert.deepEqual(filterCandidates(core, []).map(c => c.id).filter(id => id.startsWith('condition')), ['condition:box']);
 });

@@ -13,6 +13,7 @@ export const BOOK_GENRES_WHITELIST: string[] = [
 // the same print of a book the same way.
 const EDITION_FIELDS = `
   id
+  title
   isbn_13
   isbn_10
   publisher { name }
@@ -145,6 +146,7 @@ export class HardcoverProvider implements SearchProvider {
       graphqlQuery = `
         query SearchByIsbn($isbn: String!) {
           editions(where: { _or: [{ isbn_13: { _eq: $isbn } }, { isbn_10: { _eq: $isbn } }] }, limit: 5) {
+            ${EDITION_FIELDS}
             book {
               id
               title
@@ -184,7 +186,15 @@ export class HardcoverProvider implements SearchProvider {
     let rawResults: any[] = [];
 
     if (isIsbn) {
-      const books = data?.editions?.map((e: any) => e.book).filter(Boolean) || [];
+      // The ISBN names one print: shown under that print's own title, cover, year and page
+      // count ("Cartas en el asunto", not "Going Postal"), the book's standing in where the
+      // print has none. As the book's only edition, formatHardcoverBook() reads it first.
+      const books = data?.editions?.filter((e: any) => e?.book).map((e: any) => ({
+        ...e.book,
+        title: e.title || e.book.title,
+        image: e.image?.url ? e.image : e.book.image,
+        editions: [e]
+      })) || [];
       rawResults = Array.from(new Map(books.map((b: any) => [b.id, b])).values());
     } else {
       const hits = data?.search?.results?.hits || [];
@@ -205,7 +215,7 @@ export class HardcoverProvider implements SearchProvider {
   // differs between prints of the "same" book (publisher, format, page count, ISBN),
   // in the order Hardcover considers most likely to be the one someone owns. Index 0
   // is also what formatHardcoverBook() falls back to when nobody picks one.
-  private formatEditionOptions(editions: any[]): any[] {
+  private formatEditionOptions(editions: any[], bookTitle = ''): any[] {
     return (editions || []).map((e: any) => ({
       id: e.id,
       isbn: e.isbn_13 || e.isbn_10 || '',
@@ -215,6 +225,8 @@ export class HardcoverProvider implements SearchProvider {
       year: (e.release_date || '').slice(0, 4) || '',
       physical_format: e.physical_format || '',
       edition_format: e.edition_format || '',
+      // A translation carries its own title; the book's when the print has none.
+      title: e.title || bookTitle,
       // Not every edition has its own cover on Hardcover; left empty rather than falling
       // back to the book's, so the picker knows not to touch the gallery when there's
       // nothing edition-specific to show.
@@ -268,16 +280,19 @@ export class HardcoverProvider implements SearchProvider {
     if (!formatted) {
       throw new Error("Formatting failed");
     }
-    // The edition searched by its ISBN shows its own cover when it has one: it is the
-    // print being added, not the work in general.
+    // The edition searched by its ISBN shows its own cover and title when it has them: it
+    // is the print being added, not the work in general.
     if (matchedIsbn && book.editions[0]?.image?.url) {
       formatted.cover_image = book.editions[0].image.url;
+    }
+    if (matchedIsbn && book.editions[0]?.title) {
+      formatted.title = book.editions[0].title;
     }
 
     // Offered on the confirm page only when there is an actual choice to make; a
     // single-edition book (or one Hardcover has no edition rows for at all) picks
     // nothing different by showing a picker with one option in it.
-    const editionOptions = this.formatEditionOptions(book.editions);
+    const editionOptions = this.formatEditionOptions(book.editions, book.title || '');
     if (editionOptions.length > 1) {
       formatted.editions = editionOptions;
     }

@@ -72,6 +72,9 @@
                     <div class="min-w-0 flex-1">
                         <div class="font-bold text-sm truncate"><%= cp.config.label %></div>
                         <div class="text-[11px] opacity-50 font-mono">/<%= cp.config.id %> · <%= cp.itemCount %> <%= t('common.items') %></div>
+                        <% if (!cp.manageable) { %>
+                            <div class="text-[11px] opacity-70 mt-0.5"><i class="fa-solid fa-lock mr-1"></i><%= t('create_plugin.shared_locked') %></div>
+                        <% } %>
                         <% const cpLookalikes = Object.keys((customizablePlugins.find(c => c.id === cp.config.id) || {}).lookalikes || {}).length; %>
                         <% if (cpLookalikes > 0) { %>
                             <div class="text-[11px] font-bold text-yellow-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i><%= t('create_plugin.fields_to_review', { count: cpLookalikes }) %></div>
@@ -82,6 +85,7 @@
                             class="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-primary-theme hover:text-white transition-all">
                             <i class="fa-solid fa-palette text-xs"></i>
                         </button>
+                        <% if (cp.manageable) { %>
                         <a href="<%= baseUrl %>/create-plugin?edit=<%= cp.config.id %>" title="<%= t('common.edit') %>"
                             class="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-primary-theme hover:text-white transition-all">
                             <i class="fa-solid fa-pen text-xs"></i>
@@ -91,6 +95,7 @@
                             class="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-red-500 hover:text-white transition-all">
                             <i class="fa-solid fa-trash text-xs"></i>
                         </button>
+                        <% } %>
                     </div>
                 </div>
             <% }) %>
@@ -553,6 +558,23 @@
                             class="w-full border-2 border-dashed border-black/10 dark:border-white/10 rounded-xl py-3 text-sm font-bold opacity-70 hover:opacity-100 hover:border-primary-theme transition-all">
                             <i class="fa-solid fa-plus"></i> <%= t('create_plugin.add_field') %>
                         </button>
+                        <%# The parts a copy's condition is rated by (core/copyCondition.ts): the
+                            type's own to start with, renamed, dropped or added to here. %>
+                        <div id="czCondWrap" class="pt-2">
+                            <span class="<%= czLabelClass %>"><%= t('create_plugin.cz_condition_title') %></span>
+                            <p class="text-xs opacity-50 -mt-1 mb-3"><%= t('create_plugin.cz_condition_hint') %></p>
+                            <div id="czCondParts" class="space-y-2"></div>
+                            <div class="flex flex-wrap gap-2 mt-2">
+                                <button type="button" id="czCondAdd"
+                                    class="flex-1 border-2 border-dashed border-black/10 dark:border-white/10 rounded-xl py-2.5 text-sm font-bold opacity-70 hover:opacity-100 hover:border-primary-theme transition-all">
+                                    <i class="fa-solid fa-plus"></i> <%= t('create_plugin.cz_condition_add') %>
+                                </button>
+                                <button type="button" id="czCondRestore"
+                                    class="px-4 py-2.5 rounded-xl bg-black/5 dark:bg-white/10 text-sm font-bold opacity-70 hover:opacity-100 transition-all">
+                                    <%= t('create_plugin.cz_condition_restore') %>
+                                </button>
+                            </div>
+                        </div>
                     </section>
                 </div>
 
@@ -637,6 +659,9 @@
         czDetailMore: t('create_plugin.cz_detail_more'),
         czDetailHidden: t('create_plugin.cz_detail_hidden'),
         czDetailDefault: t('create_plugin.cz_detail_default'),
+        czCondPart: t('create_plugin.cz_condition_part'),
+        czCondAllKinds: t('create_plugin.cz_condition_all_kinds'),
+        czCondRemove: t('common.delete'),
         deleteConfirm: t('create_plugin.delete_confirm'),
         saving: t('create_plugin.saving'),
         aiGenerating: t('create_plugin.ai_generating'),
@@ -1501,7 +1526,8 @@
     const MAX_CARD_LINES = <%= maxCardLines %>;
 
     function czSyncCardFieldLimit() {
-        const boxes = Array.from(document.querySelectorAll('.cz-card-field'));
+        // The condition's icons are not a line of text, so they neither count nor get blocked.
+        const boxes = Array.from(document.querySelectorAll('.cz-card-field:not([data-icons])'));
         const reached = boxes.filter(b => b.checked).length >= MAX_CARD_LINES;
         boxes.forEach(b => {
             b.disabled = reached && !b.checked;
@@ -1565,7 +1591,8 @@
         const choices = data.cardFieldChoices || [];
         $('czCardFieldsWrap').classList.toggle('hidden', choices.length === 0);
 
-        const selected = new Set(data.current.cardFields || data.cardFields || []);
+        // What the cards show now, the collection's own choice included, as the server resolved it.
+        const selected = new Set(data.cardFields || []);
         choices.forEach(choice => {
             const label = document.createElement('label');
             label.className = CZ_TOGGLE_CLASSES;
@@ -1573,6 +1600,7 @@
             const box = document.createElement('input');
             box.type = 'checkbox';
             box.className = 'cz-card-field accent-primary-theme w-4 h-4 shrink-0';
+            if (choice.isIcons) box.dataset.icons = '';
             box.value = choice.name;
             box.checked = selected.has(choice.name);
             box.addEventListener('change', czSyncCardFieldLimit);
@@ -1611,6 +1639,76 @@
             label.append(box, text);
             wrap.appendChild(label);
         });
+    }
+
+    // ---- Parts of a copy's condition (core/copyCondition.ts) -------------------------
+    // A part keeps its id and, while its name is left as it came, its translation key, so
+    // it still reads in every language. One the admin renames or adds is plain words.
+    let czCondData = null;
+    function czCondRow(part, kinds) {
+        const row = document.createElement('div');
+        row.className = 'cz-cond-row flex max-sm:flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-black/5 dark:bg-white/5';
+        row.dataset.id = part.id || '';
+        row.dataset.key = part.label || '';
+        row.dataset.shown = part.shown || '';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 40;
+        input.className = 'czc-label flex-1 min-w-0 bg-transparent border-b border-black/10 dark:border-white/10 px-1 py-1 text-sm outline-none focus:border-primary-theme';
+        input.placeholder = i18n.czCondPart;
+        input.setAttribute('aria-label', i18n.czCondPart);
+        input.value = part.shown || '';
+        row.appendChild(input);
+        if (kinds.length > 0) {
+            const select = document.createElement('select');
+            select.className = 'czc-kind bg-black/5 dark:bg-white/10 rounded-lg px-2 py-1.5 text-xs';
+            [{ value: '', label: i18n.czCondAllKinds }, ...kinds].forEach(k => {
+                const option = document.createElement('option');
+                option.value = k.value;
+                option.textContent = k.label;
+                select.appendChild(option);
+            });
+            select.value = (part.kinds && part.kinds.length === 1) ? part.kinds[0] : '';
+            row.appendChild(select);
+        }
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'w-8 h-8 shrink-0 rounded-lg opacity-60 hover:opacity-100 hover:text-red-500';
+        remove.title = i18n.czCondRemove;
+        remove.setAttribute('aria-label', i18n.czCondRemove);
+        remove.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+        remove.addEventListener('click', () => { row.remove(); czRefresh(); });
+        row.appendChild(remove);
+        return row;
+    }
+    function czRenderConditionParts(data, parts) {
+        czCondData = data;
+        const wrap = $('czCondParts');
+        wrap.innerHTML = '';
+        (parts || data.conditionParts || []).forEach(part => wrap.appendChild(czCondRow(part, data.conditionKinds || [])));
+    }
+    $('czCondAdd').addEventListener('click', () => {
+        if (!czCondData) return;
+        const row = czCondRow({}, czCondData.conditionKinds || []);
+        $('czCondParts').appendChild(row);
+        row.querySelector('.czc-label').focus();
+        czRefresh();
+    });
+    $('czCondRestore').addEventListener('click', () => {
+        if (!czCondData) return;
+        czRenderConditionParts(czCondData, czCondData.conditionDefaults || []);
+        czRefresh();
+    });
+    function czCollectConditionParts() {
+        return Array.from(document.querySelectorAll('.cz-cond-row')).map(row => {
+            const typed = row.querySelector('.czc-label').value.trim();
+            const kind = row.querySelector('.czc-kind');
+            return {
+                id: row.dataset.id || undefined,
+                label: (typed && typed === row.dataset.shown && row.dataset.key) ? row.dataset.key : typed,
+                kinds: kind && kind.value ? [kind.value] : undefined
+            };
+        }).filter(part => part.label);
     }
 
     // ---- Item page (each field shown, folded into "More details", or hidden) ----------
@@ -1707,6 +1805,7 @@
         czRenderTableColumns(data);
         czRenderFilters(data);
         czRenderDetailFields(data);
+        czRenderConditionParts(data);
 
         const wrap = $('czFormats');
         wrap.innerHTML = '';
@@ -1867,7 +1966,7 @@
         const data = customizable.find(p => p.id === czPluginId);
         if (!data) return;
         const checked = selector => Array.from(document.querySelectorAll(selector)).filter(b => b.checked);
-        const cardBoxes = checked('.cz-card-field');
+        const cardBoxes = checked('.cz-card-field:not([data-icons])');
         const columns = checked('.cz-table-column');
         const rows = Array.from(document.querySelectorAll('.cz-field-row'));
         const counts = {
@@ -1949,6 +2048,7 @@
             .filter(b => b.checked).map(b => b.value);
         body.detailFields = {};
         document.querySelectorAll('.cz-detail:checked').forEach(input => { body.detailFields[input.dataset.field] = input.value; });
+        body.conditionParts = czCollectConditionParts();
         body.extraFields = Array.from(document.querySelectorAll('.cz-field-row')).map(r => ({
             name: r.dataset.name || undefined,
             keepBeside: r.dataset.keepBeside || undefined,

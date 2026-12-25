@@ -21,6 +21,7 @@ import { isAiReady } from '../core/ai/instance';
  *   - res.locals.shareScope         : that link's scope (see models/Collection.ts
  *                                     `shareLinks`) - empty array means the whole
  *                                     collection; only meaningful when isShareView
+ *   - res.locals.shareWishlist      : whether that link opens the wishlist too
  *
  * The active collection belongs to the browser session (see setActiveCollection), so
  * each device browses its own. The user's lastActiveCollectionId seeds a session that
@@ -38,6 +39,7 @@ async function collectionMiddleware(req: any, res: any, next: any) {
     res.locals.canCreateCollection = false;
     res.locals.isShareView = false;
     res.locals.shareScope = [];
+    res.locals.shareWishlist = false;
 
     if (!req.user) {
         // No session at all: the only other way in is one of a collection's public
@@ -59,6 +61,7 @@ async function collectionMiddleware(req: any, res: any, next: any) {
                     res.locals.canEditCollection = false;
                     res.locals.isShareView = true;
                     res.locals.shareScope = link.scope || [];
+                    res.locals.shareWishlist = link.wishlist === true;
                     req.activeCollectionId = shared._id;
                 }
             } catch (err) {

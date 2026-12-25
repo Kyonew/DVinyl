@@ -106,6 +106,27 @@ describe('built-in item types', { skip: !backend }, () => {
     assert.deepEqual(copies(dump, 'Millennium Falcon'), [1, 2]);
     assert.deepEqual(copies(dump, 'Catan'), [2]);
   });
+
+  it('hands only the board games it can price to the estimate', async () => {
+    // Added by hand: no BGG id, so nothing to look up on the marketplace. Nor is there
+    // with an id that is not one, which must not reach the address the page calls.
+    await save(admin, 'boardgames', { title: 'Family prototype', designer: 'Us', format: 'boxed' });
+    await save(admin, 'boardgames', { title: 'Mistyped', designer: 'Us', bgg_id: '../../../logout', format: 'boxed' });
+    await save(admin, 'boardgames', { title: 'Imported', designer: 'Us', bgg_id: ' 42 ', format: 'boxed' });
+
+    const page = await admin.get('/collection?type=boardgames');
+    assert.match(page.text, /\/api\/boardgames\/estimate/);
+
+    const { success, albums } = (await admin.get('/api/boardgames/collection/ids')).json();
+    assert.equal(success, true);
+    assert.deepEqual(albums.map((a: any) => [a.bgg_id, a.quantity]), [['13', 2], ['42', 1]]);
+
+    // Neither an id that is not a BGG number nor a game the collection does not hold
+    // is looked up on BGG.
+    for (const id of ['catan', '174430']) {
+      assert.deepEqual((await admin.get(`/api/boardgames/estimate/${id}`)).json(), { success: false, error: 'Unavailable' });
+    }
+  });
 });
 
 describe('custom fields', { skip: !backend }, () => {
@@ -185,6 +206,33 @@ describe('custom fields', { skip: !backend }, () => {
     assert.deepEqual(await shown({ search: 'Stereo' }), ['Beta'], 'a select field is searched by its label');
   });
 
+  it('finds the same values from the search across collections', async () => {
+    const found = async (q: string) => {
+      const html = (await admin.get(`/search?q=${encodeURIComponent(q)}`)).text;
+      const dump = await exportInstance(admin);
+      return dump.albums.filter(item => html.includes(`/album/${item._id}"`)).map(item => item.title).sort();
+    };
+    assert.deepEqual(await found('hayes'), ['Alpha']);
+    assert.deepEqual(await found('Stereo'), ['Beta'], 'a select field is searched by its label');
+    assert.deepEqual(await found('nowhere'), []);
+
+    // A contents list: one row per piece, as a collection of short stories would be typed in.
+    const [settings] = (await exportInstance(admin)).settings;
+    const saved = await admin.postJson('/create-plugin/customize/music', {
+      extraFields: [...settings.pluginExtraFields.music, { label: 'Contents', type: 'rows', options: ['Title', 'Author'] }]
+    });
+    assert.deepEqual(saved.json(), { success: true });
+    const contents = (await exportInstance(admin)).settings[0].pluginExtraFields.music.find((f: any) => f.label === 'Contents');
+    const [titleColumn, authorColumn] = contents.options.map((o: any) => o.value);
+    await addMusic(admin, {
+      title: 'Delta', artist: 'D',
+      [`${contents.name}_json`]: JSON.stringify([{ [titleColumn]: 'The Nightingale', [authorColumn]: 'Andersen' }])
+    });
+    assert.deepEqual(await found('nightingale'), ['Delta']);
+    assert.deepEqual(await found('andersen'), ['Delta']);
+    assert.deepEqual(await shown({ search: 'nightingale' }), ['Delta'], 'as on the collection page');
+  });
+
   it('removes the declaration but keeps the stored values when fields are cleared', async () => {
     const reply = await admin.postJson('/create-plugin/customize/music', { extraFields: [] });
     assert.deepEqual(reply.json(), { success: true });
@@ -260,15 +308,31 @@ describe('custom plugins', { skip: !backend }, () => {
     assert.notEqual(reply.json().success, true, reply.text);
   });
 
+  it('keeps a new "Condition" field beside the condition of a copy', async () => {
+    const reply = await admin.postJson('/create-plugin/save', {
+      label: 'Watches', creatorLabel: 'Brand', fields: [{ label: 'Condition', type: 'select', options: ['Mint', 'Worn'] }]
+    });
+    assert.equal(reply.json().success, true, reply.text);
+    const watches = (await exportInstance(admin)).customPlugins.find((p: any) => p.id === 'watches');
+    assert.deepEqual(watches.config.fields.map((f: any) => [f.name, f.label]), [['condition_field', 'Condition']]);
+    assert.equal((await admin.postJson('/create-plugin/delete/watches', {})).status, 200);
+  });
+
   it('renames a field of an older plugin that a core path took, values and settings along', async () => {
     const dump: any = await exportInstance(admin);
     const comics = dump.customPlugins.find((p: any) => p.id === 'comics');
     comics.config.fields.push({ name: 'inside', label: 'Inside', type: 'text', group: 'metadata' });
     comics.config.fields.push({ name: 'purchase_currency', label: 'Paid in', type: 'text', group: 'metadata' });
+    comics.config.fields.push({ name: 'condition', label: 'Condition', type: 'date', group: 'metadata' });
     const item = itemByTitle(dump, 'Watchmen');
+    item.condition = '2020-05-04T00:00:00.000Z';
     item.inside = 'Top shelf';
     item.purchase_currency = 'Shells';
-    dump.settings[0].pluginCustomization = { comics: { cardFields: ['inside', 'issue'], detailFields: { inside: 'more' } } };
+    dump.settings[0].pluginCustomization = { comics: { cardFields: ['inside', 'issue', 'condition'], detailFields: { inside: 'more' } } };
+    dump.settings[0].savedFilters = [
+      { id: 'a1', name: 'Bought in 2020', query: 'nf_condition_from=2020-01-01&nf_condition_to=2020-12-31&type=comics' },
+      { id: 'a2', name: 'Another type', query: 'nf_condition=x&type=music' }
+    ];
     const reply = await admin.postJson('/backup/import', dump);
     assert.equal(reply.status, 200, reply.text);
     admin = await login(app, ADMIN.email, ADMIN.password);
@@ -280,10 +344,16 @@ describe('custom plugins', { skip: !backend }, () => {
     assert.equal(restored.purchase_currency, undefined, 'the core currency path is free again');
     assert.equal(restored.purchase_currency_field, 'Shells', 'and the value the field held went with it');
     const fields = after.customPlugins.find((p: any) => p.id === 'comics').config.fields.map((f: any) => f.name);
-    assert.deepEqual(fields, ['issue', 'publisher', 'inside_field', 'purchase_currency_field']);
+    assert.deepEqual(fields, ['issue', 'publisher', 'inside_field', 'purchase_currency_field', 'condition_field']);
+    assert.equal(restored.condition, undefined, 'the condition of the copy has the path to itself');
+    assert.equal(String(restored.condition_field).slice(0, 10), '2020-05-04');
     const cosmetics = after.settings[0].pluginCustomization.comics;
-    assert.deepEqual(cosmetics.cardFields, ['inside_field', 'issue']);
+    assert.deepEqual(cosmetics.cardFields, ['inside_field', 'issue', 'condition_field']);
+    assert.match((await admin.get(`/comics/edit/${restored._id}`)).text, /name="condition_field"/, 'the field is on the form');
     assert.deepEqual(cosmetics.detailFields, { inside_field: 'more' });
+    assert.deepEqual(after.settings[0].savedFilters.map((v: any) => v.query),
+      ['nf_condition_field_from=2020-01-01&nf_condition_field_to=2020-12-31&type=comics', 'nf_condition=x&type=music'],
+      'a saved view follows the field of its own type');
     assert.deepEqual(listedTitles((await admin.get('/collection?type=comics&limit=200')).text, after), ['Watchmen'],
       'the item is no longer taken as stored in a box');
   });
@@ -295,6 +365,8 @@ describe('custom plugins', { skip: !backend }, () => {
     delete item.inside_field;
     item.purchase_currency = item.purchase_currency_field;
     delete item.purchase_currency_field;
+    item.condition = item.condition_field;
+    delete item.condition_field;
     backup.metadata.version = '3.3.0';
     const reply = await admin.postJson('/backup/collection/import', backup);
     assert.equal(reply.status, 200, reply.text);
@@ -303,5 +375,43 @@ describe('custom plugins', { skip: !backend }, () => {
     assert.equal(restored.inside_field, 'Top shelf');
     assert.equal(restored.purchase_currency, undefined);
     assert.equal(restored.purchase_currency_field, 'Shells');
+    assert.deepEqual(restored.condition || [], []);
+    assert.equal(String(restored.condition_field).slice(0, 10), '2020-05-04');
+  });
+
+  it('reads the settings of a collection dump by the names of the release that wrote it', async () => {
+    const restore = async (version: string) => {
+      const backup = (await admin.get('/backup/collection/export')).json();
+      const settings = Array.isArray(backup.settings) ? backup.settings[0] : backup.settings;
+      settings.pluginCustomization = { comics: { cardFields: ['issue', 'condition'], cornerField: 'condition', filters: { condition: true } } };
+      settings.savedFilters = [{ id: 'b1', name: 'View', query: 'nf_condition_from=2020-01-01&type=comics' }];
+      backup.metadata.version = version;
+      const reply = await admin.postJson('/backup/collection/import', backup);
+      assert.equal(reply.status, 200, reply.text);
+      const { pluginCustomization, savedFilters } = (await exportInstance(admin)).settings[0];
+      const { cardFields, cornerField, filters } = pluginCustomization.comics;
+      return [cardFields, cornerField, filters, savedFilters[0].query];
+    };
+    assert.deepEqual(await restore('4.0.1'),
+      [['issue', 'condition_field'], 'condition_field', { condition_field: true }, 'nf_condition_field_from=2020-01-01&type=comics']);
+    assert.deepEqual(await restore('4.1.0'),
+      [['issue', 'condition'], 'condition', { condition: true }, 'nf_condition_from=2020-01-01&type=comics'],
+      'since 4.1.0 that name is the condition of the copy');
+  });
+
+  it('restores a collection whose items kept the value of a "Condition" field taken out of their plugin', async () => {
+    const made = await admin.postJson('/create-plugin/save', { label: 'Coins', creatorLabel: 'Mint', fields: [{ label: 'Ref', type: 'text' }] });
+    assert.equal(made.json().success, true, made.text);
+    await enableModules(admin, ['music', 'comics', 'coins']);
+    await save(admin, 'coins', { title: 'Drachma', creator: 'Athens', ref: '7' });
+    for (const left of ['worn', ['worn', 'torn'], '2020-05-04T00:00:00.000Z']) {
+      const backup = (await admin.get('/backup/collection/export')).json();
+      backup.albums.find((a: any) => a.title === 'Drachma').condition = left;
+      const reply = await admin.postJson('/backup/collection/import', backup);
+      assert.equal(reply.status, 200, reply.text);
+      const after = await exportInstance(admin);
+      const coin = itemByTitle(after, 'Drachma');
+      assert.deepEqual([after.albums.length, coin.ref, coin.condition || []], [backup.albums.length, '7', []]);
+    }
   });
 });

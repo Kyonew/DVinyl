@@ -8,6 +8,7 @@
 docker-compose.override.yml
 dvinyl_collection-*.csv
 .vscode/
+.idea/
 .claude/
 .agents/
 dist/

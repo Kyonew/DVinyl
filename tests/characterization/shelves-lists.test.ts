@@ -231,6 +231,58 @@ describe('lists', { skip: !backend }, () => {
     assert.deepEqual(items.json().lists.map((l: any) => l.name), ['Favourites']);
   });
 
+  it('finds a compilation and its track by the artist of that track alone', async () => {
+    await addMusic(admin, {
+      title: 'Sampler', artist: 'Various',
+      tracklist_json: JSON.stringify([{ position: 'A1', title: 'First', artist: 'Wim Mertens' }, { position: 'A2', title: 'Second', artist: 'Philip Glass' }, { position: 'A3', title: 'Third' }])
+    });
+    const sampler = (await exportInstance(admin)).albums.find(item => item.title === 'Sampler');
+    assert.deepEqual(sampler.tracklist.map((t: any) => t.artist), ['Wim Mertens', 'Philip Glass', undefined]);
+
+    assert.match((await admin.get('/collection?search=mertens')).text, /Sampler/);
+    assert.doesNotMatch((await admin.get('/collection?search=mertens')).text, /With Tracks/);
+    assert.match((await admin.get(`/album/${sampler._id}`)).text, /Philip Glass/);
+
+    const list = await listNamed('Mixtape');
+    const found = (await admin.get(`/api/lists/${list._id}/candidates?q=glass`)).json().results;
+    assert.deepEqual(found.map((r: any) => [r.trackTitle, r.creator, r.title]), [['Second', 'Philip Glass', 'Sampler']]);
+  });
+
+  it('sorts the page of lists, and remembers the order picked', async () => {
+    for (const name of ['Sort 10', 'sort 2', 'Sort 1']) await admin.postForm('/lists', { name, kind: 'items' });
+    const order = async (query = '') => {
+      const page = await admin.get(`/lists${query}`);
+      assert.equal(page.status, 200);
+      return [...page.text.matchAll(/>\s*(sort \d+)\s*</gi)].map(match => match[1]);
+    };
+    assert.deepEqual(await order('?sort=name'), ['Sort 1', 'sort 2', 'Sort 10']);
+    assert.deepEqual(await order(), ['Sort 1', 'sort 2', 'Sort 10']);
+    assert.deepEqual(await order('?sort=created'), ['Sort 1', 'sort 2', 'Sort 10']);
+    assert.deepEqual(await order('?sort=nonsense'), ['Sort 1', 'sort 2', 'Sort 10']);
+
+    const first = await listNamed('Sort 10');
+    await admin.postForm(`/lists/${first._id}/edit`, { name: 'Sort 10', description: 'touched' });
+    assert.deepEqual(await order('?sort=updated'), ['Sort 10', 'Sort 1', 'sort 2']);
+
+    // Arranged by hand: every list named once, and moving one is not a change to it.
+    const all = (await exportInstance(admin)).lists;
+    const wanted = ['sort 2', 'Sort 10', 'Sort 1'].map(name => all.find((l: any) => l.name === name));
+    const ids = [...wanted, ...all.filter((l: any) => !wanted.includes(l))].map((l: any) => String(l._id));
+    assert.equal((await admin.postJson('/api/lists/reorder', { order: ids.slice(1) })).status, 409);
+    assert.equal((await admin.postJson('/api/lists/reorder', { order: [ids[0], ...ids.slice(0, -1)] })).status, 409);
+    assert.equal((await admin.postJson('/api/lists/reorder', { order: ids })).status, 200);
+    assert.deepEqual(await order('?sort=custom'), ['sort 2', 'Sort 10', 'Sort 1']);
+    assert.deepEqual(await order('?sort=updated'), ['Sort 10', 'Sort 1', 'sort 2']);
+    assert.equal((await listNamed('Sort 1')).position, 2);
+    // A list made since comes first.
+    await admin.postForm('/lists', { name: 'Sort 7', kind: 'items' });
+    assert.deepEqual(await order('?sort=custom'), ['Sort 7', 'sort 2', 'Sort 10', 'Sort 1']);
+
+    for (const name of ['Sort 10', 'sort 2', 'Sort 1', 'Sort 7']) {
+      await admin.postForm(`/lists/${(await listNamed(name))._id}/delete`, {});
+    }
+  });
+
   it('deletes a list', async () => {
     const stored = await listNamed('Mixtape');
     const reply = await admin.postForm(`/lists/${stored._id}/delete`, {});

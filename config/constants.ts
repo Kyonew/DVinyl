@@ -29,6 +29,12 @@ export type SupportedLanguage = typeof SUPPORTED_LANGUAGES[number];
 export const DEFAULT_LANGUAGE: SupportedLanguage = 'en';
 
 /**
+ * How many navigation shortcuts a collection can pick. A new one starts with seven: home,
+ * music and its formats, and the wishlist (registry.getDefaultNavbarShortcuts).
+ */
+export const MAX_NAVBAR_SHORTCUTS = 8;
+
+/**
  * Each language under its own name, the way someone looking for theirs recognises it.
  */
 export const LANGUAGE_NAMES: Record<SupportedLanguage, string> = {
@@ -46,11 +52,10 @@ export const LANGUAGE_NAMES: Record<SupportedLanguage, string> = {
  * Currencies a user can pick for prices, which the User schema also accepts. Each one is
  * labelled by currencyLabel, in the reader's language.
  */
-// The currencies Discogs prices records in (its curr_abbr), so a music estimate always
-// comes back in the one picked. The card sources only answer in US dollars or euros: an
-// amount in any other currency is left out of a total rather than converted or mislabeled.
-// Not the ruble, which Discogs refuses.
-export const SUPPORTED_CURRENCIES = ['EUR', 'USD', 'GBP', 'AUD', 'BRL', 'CAD', 'CHF', 'JPY', 'MXN', 'NZD', 'SEK', 'ZAR'] as const;
+// The ones Discogs prices records in (DISCOGS_CURRENCIES), and the ruble, which it refuses.
+// An amount is never converted, so a price source that does not quote in the one picked
+// says so instead of showing a total (`quotes` on a plugin's estimate action).
+export const SUPPORTED_CURRENCIES = ['EUR', 'USD', 'GBP', 'AUD', 'BRL', 'CAD', 'CHF', 'JPY', 'MXN', 'NZD', 'SEK', 'ZAR', 'RUB'] as const;
 
 /** A currency as the reader's language names it, with its symbol: "Australian Dollar (A$)". */
 export function currencyLabel(code: string, language: string): string {

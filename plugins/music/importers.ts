@@ -11,7 +11,8 @@ import { db } from '../../core/db';
 import { and, ci, eq, idOf, ne } from '../../core/db/query';
 import { mediaOfFormat, mediaTypeOfFormat, physicalFromDiscogs } from './formatDetails';
 import { STANDARD_FORMAT_TERMS } from './constants';
-import { cleanName } from './pressing';
+import { artistsOf, cleanName } from './pressing';
+import { tracklistOf } from './tracks';
 import { getExtraFields } from '../../core/pluginExtraFields';
 import { DiscogsFieldMapper, addedDate, asNewItemFields, missingValues, ratingValues } from './discogsFields';
 
@@ -115,7 +116,7 @@ async function importDiscogs(req: any, res: any) {
               const detailData = await fetchJson(`https://api.discogs.com/releases/${info.id}`, {
                 headers: { 'Authorization': `Discogs token=${token}`, 'User-Agent': 'DVinylApp/2.0' }
               });
-              const fetchedTracklist = detailData.tracklist || [];
+              const fetchedTracklist = tracklistOf(detailData);
 
               if (fetchedTracklist.length > 0) {
                 await db.items.updateOne(
@@ -141,7 +142,7 @@ async function importDiscogs(req: any, res: any) {
             const detailData = await fetchJson(`https://api.discogs.com/releases/${info.id}`, {
               headers: { 'Authorization': `Discogs token=${token}`, 'User-Agent': 'DVinylApp/1.0' }
             });
-            tracklist = detailData.tracklist || [];
+            tracklist = tracklistOf(detailData);
             await new Promise(resolve => setTimeout(resolve, 1000));
           } catch (e) { console.error(`Tracklist error ID ${info.id}`); }
         }
@@ -174,7 +175,7 @@ async function importDiscogs(req: any, res: any) {
 
         albumsToInsert.push({
           title: info.title,
-          artist: info.artists.map((a: any) => a.name).join(', '),
+          artist: artistsOf(info) || 'Unknown',
           year: info.year || 0,
           label: cleanName(info.labels?.[0]?.name) || 'Unknown',
           catalog_number: info.labels?.[0]?.catno || '',

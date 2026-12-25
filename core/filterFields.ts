@@ -1,6 +1,7 @@
-import { PluginDefinition } from './types';
+import { PluginDefinition, StatWidget } from './types';
 import { RESERVED_FIELD_NAMES } from './customPluginStore';
-import { ExtraFieldConfig, FilterableField, isFilterable } from './pluginExtraFields';
+import { CONDITION_FIELD, ConditionPart, conditionPartField, conditionPartsFor, conditionScale, gradeOptions } from './copyCondition';
+import { ExtraFieldConfig, FilterableField, filterParam, getExtraFields, isFilterable } from './pluginExtraFields';
 
 /**
  * Which filters the collection page offers once a type is selected.
@@ -29,6 +30,8 @@ export interface FilterCandidate {
   defaultOn: boolean;
   // The field behind a native or user-defined filter, ready for the query builder.
   field?: FilterableField;
+  // The part a condition filter is about, which its label names ("Condition: {{part}}").
+  labelPart?: string;
 }
 
 // Namespaced, so a plugin field that happens to be called "style" or "decade" cannot
@@ -58,7 +61,9 @@ function nativeFilterFields(plugin: PluginDefinition): FilterableField[] {
   const out: FilterableField[] = [];
   for (const f of plugin.formFields || []) {
     if (f.extraField || !NATIVE_FILTER_TYPES.has(f.type)) continue;
-    if (RESERVED_FIELD_NAMES.has(f.name) || CORE_COVERED_FIELDS.has(f.name)) continue;
+    // A plain field named "condition" is one a plugin written by hand had first: the core's
+    // is of a type of its own, and gets a filter per part below.
+    if ((RESERVED_FIELD_NAMES.has(f.name) && f.name !== CONDITION_FIELD) || CORE_COVERED_FIELDS.has(f.name)) continue;
     if (f.name === plugin.creatorField || f.name === plugin.externalIdField) continue;
     if (f.type === 'select' && !(f.options || []).some(o => o.value !== '')) continue;
     out.push({
@@ -78,9 +83,10 @@ function nativeFilterFields(plugin: PluginDefinition): FilterableField[] {
 /**
  * Every filter a plugin could show, in the order the bar lays them out. `plugin` must
  * be the bare registry entry: the decorated one already lists the user-defined fields
- * among its own, and they come in through `extraDefs` instead.
+ * among its own, and they come in through `extraDefs` instead. `parts` are those the
+ * collection rates a copy by (conditionPartsFor), each a filter of its own.
  */
-export function filterCandidates(plugin: PluginDefinition, extraDefs: ExtraFieldConfig[]): FilterCandidate[] {
+export function filterCandidates(plugin: PluginDefinition, extraDefs: ExtraFieldConfig[], parts: ConditionPart[] = conditionPartsFor(null, plugin)): FilterCandidate[] {
   const stored = plugin.storedFields || {};
   const creatorDef = (plugin.formFields || []).find(f => f.name === plugin.creatorField);
 
@@ -103,6 +109,14 @@ export function filterCandidates(plugin: PluginDefinition, extraDefs: ExtraField
 
   for (const field of nativeFilterFields(plugin)) {
     out.push({ id: field.name, label: field.label, source: 'native', defaultOn: (plugin.defaultFilters || []).includes(field.name), field });
+  }
+  const grades = parts.length > 0 ? gradeOptions(conditionScale(plugin), key => key) : [];
+  for (const part of parts) {
+    const id = conditionPartField(part.id);
+    out.push({
+      id, label: 'condition.csv_column', labelPart: part.label, source: 'native', defaultOn: false,
+      field: { name: id, label: 'condition.csv_column', labelPart: part.label, type: 'select', options: grades, native: true, conditionPart: part.id }
+    });
   }
   for (const field of extraDefs.filter(isFilterable)) {
     out.push({ id: field.name, label: field.label, source: 'extra', defaultOn: true, field });
@@ -134,4 +148,68 @@ export function sanitizeFilterSelection(candidates: FilterCandidate[], enabledId
     if (on !== c.defaultOn) out[c.id] = on;
   }
   return out;
+}
+
+/**
+ * The values of a filter that matches without regard to case or surrounding spaces, one
+ * entry per value it would tell apart: "Xbox One" and "xbox one " are one console there,
+ * so they are one line in the menu, under the first tidy spelling met.
+ */
+export function oneSpellingEach(values: any[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const value of values) {
+    if (typeof value !== 'string') continue;
+    const tidy = value.replace(/\s+/g, ' ').trim();
+    const key = tidy.toLowerCase();
+    if (tidy && !byKey.has(key)) byKey.set(key, tidy);
+  }
+  return [...byKey.values()];
+}
+
+/**
+ * The query of the collection page a stats widget opens (see StatWidget.link), or null
+ * when the widget is not a link. Every narrowing goes through a filter this collection
+ * shows for the plugin, since the page drops a parameter whose filter is switched off
+ * and would then list more than the widget counted. `topValue` is the name a 'top'
+ * widget shows.
+ */
+export function statLinkQuery(
+  plugin: PluginDefinition,
+  widget: StatWidget,
+  settings: any,
+  topValue?: string
+): Record<string, string> | null {
+  const link = widget.link;
+  if (!link) return null;
+  const shown = activeFilters(
+    filterCandidates(plugin, getExtraFields(settings, plugin.id), conditionPartsFor(settings, plugin)),
+    filterOverrides(settings?.pluginCustomization, plugin.id)
+  );
+  const isShown = (id: string) => shown.some(c => c.id === id);
+
+  // The URL parameter that filters on an item field: the field's own filter first, as
+  // it matches the exact value, then the core control covering it.
+  const paramFor = (field: string): string | null => {
+    const own = shown.find(c => c.field?.name === field);
+    if (own?.field) return filterParam(own.field);
+    if ((field === plugin.creatorField || (plugin.creatorSearchFields || []).includes(field)) && isShown(CORE_FILTER_IDS.creator)) return 'artist';
+    if (field === 'genre' && isShown(CORE_FILTER_IDS.genre)) return 'genre';
+    if (field === 'platform' && isShown(CORE_FILTER_IDS.platform)) return 'platform';
+    return null;
+  };
+
+  const query: Record<string, string> = { type: plugin.id };
+  if (link.format) query.format = link.format;
+  for (const [field, value] of Object.entries(link.where || {})) {
+    const param = paramFor(field);
+    if (!param) return null;
+    query[param] = value;
+  }
+  if (link.field) {
+    if (typeof topValue !== 'string' || !topValue) return null;
+    const param = paramFor(link.field);
+    if (!param) return null;
+    query[param] = topValue;
+  }
+  return query;
 }

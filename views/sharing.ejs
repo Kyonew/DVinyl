@@ -134,6 +134,13 @@
                     <span class="text-xs font-bold uppercase tracking-widest opacity-60 px-1"><%= t('admin.sharing.scope_title') %></span>
                     <%- include('partials/share-scope-picker', { sharePlugins, scopeByType, idPrefix: 'scope' + index }) %>
                 </div>
+                <label class="flex items-start gap-3 px-1 cursor-pointer">
+                    <input type="checkbox" name="wishlist" value="1" <%= link.wishlist ? 'checked' : '' %> class="mt-1 w-4 h-4 flex-none accent-primary-theme">
+                    <span>
+                        <span class="block font-semibold"><%= t('admin.sharing.wishlist_label') %></span>
+                        <span class="block text-xs opacity-60"><%= t('admin.sharing.wishlist_hint') %></span>
+                    </span>
+                </label>
                 <button type="submit" class="h-12 rounded-2xl bg-primary-theme hover:brightness-110 font-bold transition">
                     <%= isNew ? t('admin.sharing.create_btn') : t('admin.sharing.scope_save_btn') %>
                 </button>
