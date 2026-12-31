@@ -158,23 +158,8 @@
                 <i class="fa-solid fa-circle-info mt-0.5" aria-hidden="true"></i><%= fallbackNotice %>
             </p>
         <% } %>
-        <% if (locals.notFoundAction) { %>
-            <div id="not-found-action" class="mb-6 flex flex-col items-center gap-3 rounded-2xl bg-primary-theme/5 border border-primary-theme/20 p-5 text-center transition-colors">
-                <% if (notFoundAction.description) { %>
-                    <p class="text-xs opacity-60 max-w-md">
-                        <%= t(notFoundAction.description, { defaultValue: notFoundAction.description }) %>
-                    </p>
-                <% } %>
-                <button type="button" id="not-found-action-btn"
-                    data-action="<%= notFoundAction.id %>"
-                    data-source="<%= notFoundAction.source %>"
-                    data-identifier="<%= notFoundAction.identifier %>"
-                    class="bg-primary-theme hover:brightness-110 text-white font-bold px-5 py-2.5 rounded-xl shadow-lg shadow-primary-theme/20 transition-all active:scale-95 flex items-center justify-center gap-2 text-sm disabled:opacity-70 disabled:cursor-wait">
-                    <i class="fa-solid fa-plus"></i>
-                    <span><%= t(notFoundAction.label, { defaultValue: notFoundAction.label }) %></span>
-                </button>
-                <p id="not-found-action-error" role="alert" class="hidden text-xs font-bold text-red-500 max-w-md"></p>
-            </div>
+        <% if (locals.notFoundAction && results.length === 0) { %>
+            <%- include('partials/not-found-action', { notFoundAction, discreet: false }) %>
         <% } %>
         <% if (results.length === 0) { %>
             <%# An empty list and a failed lookup read the same to the user unless we say so.
@@ -295,6 +280,9 @@
                     </a>
                 <% }) %>
             </div>
+        <% } %>
+        <% if (locals.notFoundAction && results.length > 0) { %>
+            <%- include('partials/not-found-action', { notFoundAction, discreet: true }) %>
         <% } %>
     <% } %>
 </div>

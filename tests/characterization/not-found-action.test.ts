@@ -41,6 +41,8 @@ describe('the action a source offers when nothing is found', { skip: !backend },
   let admin: Client;
   const search = async (query: string) => (await admin.postForm('/search-shelf', { query, source: 'catalogue' })).text;
   const offered = (page: string) => page.includes('id="not-found-action-btn"');
+  const selectedSource = (page: string) =>
+    page.match(/<input type="radio" name="source" value="([^"]+)"[^>]*\bchecked\b/)?.[1];
   const act = (identifier: unknown, body: Record<string, unknown> = {}, client = admin) =>
     client.postJson('/add-shelf/not-found-action', { action: 'add', source: 'catalogue', identifier, ...body });
 
@@ -51,12 +53,17 @@ describe('the action a source offers when nothing is found', { skip: !backend },
   });
   after(async () => { await app?.stop(); });
 
-  it('is offered for an identifier no source knows, and for nothing else', async () => {
-    assert.ok(offered(await search('978-0-00-000000-9')));
+  it('is offered when the picked source misses an identifier, and for nothing else', async () => {
+    const missed = await search('978-0-00-000000-9');
+    assert.ok(offered(missed));
+    assert.equal(selectedSource(missed), 'catalogue');
     assert.ok(!offered(await search('some title')), 'a title is not an identifier');
     const elsewhere = await search('9780000000002');
     assert.ok(elsewhere.includes('Known elsewhere'));
-    assert.ok(!offered(elsewhere), 'another source found it');
+    assert.ok(offered(elsewhere), 'the picked source missed it even though another found it');
+    assert.ok(elsewhere.indexOf('Known elsewhere') < elsewhere.indexOf('id="not-found-action-btn"'),
+      'the action sits below the results from the other source');
+    assert.equal(selectedSource(elsewhere), 'catalogue', 'the picked source stays selected');
     assert.ok(!offered(await search('9790000000009')), 'the source says it is not available');
   });
 

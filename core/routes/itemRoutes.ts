@@ -310,10 +310,10 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
         }, results);
         results.forEach((result: any, index: number) => { result.owned = owned[index]; });
 
-        // No source knows this exact identifier. The one that was asked may offer a way out,
-        // its not-found action, with no source-specific logic here. Not when another source
-        // found the item: there is nothing left to recover from then.
-        const missedIdentifier = primaryIdentifierMissed && results.length === 0 ? searchQuery.replace(/[- ]/g, '') : null;
+        // The source that was asked could not find this exact identifier. Its optional
+        // not-found action gets the chance to offer a recovery, with no source-specific
+        // logic here, even when another source found the item.
+        const missedIdentifier = primaryIdentifierMissed ? searchQuery.replace(/[- ]/g, '') : null;
         let notFoundAction: { id: string; label: string; description?: string; source: string; identifier: string } | null = null;
         const action = source.notFoundAction;
         if (missedIdentifier && action) {
@@ -353,7 +353,9 @@ export function createItemRoutes(plugin: PluginDefinition): Router {
           user: res.locals.user,
           currentType: `add-${plugin.id}`,
           sources,
-          activeSource: answering.id,
+          // Keep the source the person picked selected for the next search, even when
+          // another source had to answer for the identifier.
+          activeSource: source.id,
           // Named on the page when another source answered for the one asked.
           fallbackNotice: answering !== source ? req.t('add.found_elsewhere', { missing: source.name, found: answering.name }) : '',
           plugin

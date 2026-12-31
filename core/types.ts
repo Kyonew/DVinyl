@@ -560,9 +560,10 @@ export interface ExternalSource {
   // looked at. Left unset by any source whose search is fuzzy.
   exactQuery?(query: string): boolean;
 
-  // Optional recovery action offered on the add page when an exact identifier (an ISBN,
-  // say) is found neither by this source nor by the plugin's others. Needs exactQuery,
-  // which says what counts as an identifier. One per source: the add page shows its button and posts to the generic add-{type}/not-found-action endpoint.
+  // Optional recovery action offered on the add page when this source does not know an
+  // exact identifier (an ISBN, say), even if another of the plugin's sources does. Needs
+  // exactQuery, which says what counts as an identifier. One per source: the add page
+  // shows its button and posts to the generic add-{type}/not-found-action endpoint.
   // Availability is checked when rendering and again when the action is called.
   notFoundAction?: NotFoundAction;
 }
