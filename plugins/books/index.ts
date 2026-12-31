@@ -2,6 +2,7 @@ import { PluginDefinition } from '../../core/types';
 import { sourceFromProvider } from '../../core/sources';
 import { OpenLibraryProvider } from './openLibrary';
 import { HardcoverProvider, normalizeIsbn, editionsQuery, preferPickedEdition } from './hardcover';
+import { hardcoverNotFoundAction } from './notFoundAction';
 import { booksImporters } from './importers';
 import { escapeRegExp, fetchJson, PermanentRefreshError } from '../../core/helpers';
 import { db } from '../../core/db';
@@ -24,7 +25,8 @@ const hardcover = sourceFromProvider(hardcoverProvider, {
   legacyIdField: null,
   // A bare ISBN-10 or ISBN-13 is searched as an edition lookup, never as text (see
   // HardcoverProvider.search), so a single hit is that book.
-  exactQuery: (query: string) => normalizeIsbn(query) !== ''
+  exactQuery: (query: string) => normalizeIsbn(query) !== '',
+  notFoundAction: hardcoverNotFoundAction
 });
 
 // Covers, and a search of its own for the books Hardcover does not know (see
@@ -86,6 +88,16 @@ export const booksPlugin: PluginDefinition = {
   detailZones: [
     { id: 'badge', partial: 'reading-status.ejs' },
     { id: 'sidebar', partial: 'status-blocks.ejs' }
+  ],
+
+  settings: [
+    {
+      key: 'hardcoverUpsert',
+      label: 'admin.hardcover_upsert',
+      type: 'boolean',
+      default: false,
+      description: 'admin.hardcover_upsert_desc'
+    }
   ],
 
   fastAddOptions: [

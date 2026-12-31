@@ -424,7 +424,8 @@ else's. A plugin with no image source simply offers none, rather than another pl
 
 **When nothing is found.** Some services let their users add what is missing. A source that reads
 exact identifiers (it declares `exactQuery`) can offer it with `notFoundAction`: the add page shows a
-button when neither this source nor your plugin's others know the identifier, then searches again.
+button when that source does not know the identifier, even when another of your plugin's sources
+does, then searches again.
 
 ```ts
 const catalogue = sourceFromProvider(new CatalogueProvider(), {
