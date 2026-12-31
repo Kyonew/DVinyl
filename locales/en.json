@@ -488,6 +488,8 @@
       "status_processing": "Refreshing: {{current}} / {{total}}",
       "status_finished": "Update complete!",
       "status_error": "Refresh failed.",
+      "refresh_all_done": "{{updated}} items refreshed.",
+      "refresh_all_done_failed": "{{updated}} items refreshed, {{failed}} failed.",
       "refresh_books_title": "Refresh All Metadata (Books)",
       "refresh_books_subtitle": "Relaunch data retrieval (Hardcover/OpenLibrary) for books.",
       "refresh_dvds_title": "Refresh All Metadata (DVDs)",

@@ -488,6 +488,8 @@
       "status_processing": "Odświeżanie: {{current}} / {{total}}",
       "status_finished": "Aktualizacja zakończona!",
       "status_error": "Odświeżanie nie powiodło się.",
+      "refresh_all_done": "Zaktualizowano elementów: {{updated}}.",
+      "refresh_all_done_failed": "Zaktualizowano elementów: {{updated}}, nie udało się: {{failed}}.",
       "refresh_books_title": "Odśwież wszystkie metadane (książki)",
       "refresh_books_subtitle": "Ponownie pobierz dane książek (Hardcover/OpenLibrary).",
       "refresh_dvds_title": "Odśwież wszystkie metadane (DVD)",

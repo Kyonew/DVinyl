@@ -21,6 +21,7 @@ import { registry } from "../core/registry.js";
 import { canRefresh, refreshPatchFor, gatherImages, pluginSources } from "../core/sources.js";
 import { CARD_ASPECT_RATIOS } from "../core/customPlugin";
 import { PermanentRefreshError, syncStamp, getPublicProtocol } from "../core/helpers";
+import { bulkRefreshSummary } from "../core/bulkRefresh";
 import { deleteItemsAndContents } from "../utils/itemHelpers";
 import { cancelRequestsOf } from "../core/requests";
 import { deleteNotificationsOf } from "../core/notify";
@@ -1651,6 +1652,7 @@ router.post(
       (async () => {
         const io = req.app.get("io");
         let current = 0;
+        let failed = 0;
         for (const item of items) {
           current++;
           let success = false;
@@ -1709,11 +1711,15 @@ router.post(
               // Nothing about this item can change between attempts: retrying only
               // stretches the run by 6 seconds per item for the same failure.
               if (err instanceof PermanentRefreshError) break;
-              await new Promise((r) => setTimeout(r, 2000));
+              const waitMs = Number.isFinite(err?.retryAfterMs) && err.retryAfterMs > 0 ? err.retryAfterMs : 2000;
+              await new Promise((r) => setTimeout(r, waitMs));
             }
           }
+          if (!success) failed++;
         }
-        if (io) io.emit("refresh_all_finished", { count: current });
+        const summary = bulkRefreshSummary(current, failed);
+        console.log(`[Bulk refresh] ${plugin.id}: ${summary.updated}/${summary.count} refreshed, ${summary.failed} failed.`);
+        if (io) io.emit("refresh_all_finished", summary);
       })();
 
     } catch (err: any) {

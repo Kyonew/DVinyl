@@ -473,6 +473,8 @@
       "status_processing": "Actualisation : {{current}} / {{total}}",
       "status_finished": "Actualisation terminée !",
       "status_error": "L'actualisation a échoué.",
+      "refresh_all_done": "{{updated}} éléments actualisés.",
+      "refresh_all_done_failed": "{{updated}} éléments actualisés, {{failed}} en échec.",
       "refresh_books_title": "Actualiser toutes les métadonnées (Livres)",
       "refresh_books_subtitle": "Relancer la récupération des données (Hardcover/OpenLibrary) pour les livres.",
       "refresh_dvds_title": "Actualiser toutes les métadonnées (DVDs)",
