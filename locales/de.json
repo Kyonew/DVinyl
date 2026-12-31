@@ -171,6 +171,8 @@
       "refresh_dvds_subtitle": "Starten Sie den Datenabruf (TMDB) für DVDs und Blu-Rays neu.",
       "refresh_dvds_title": "Alle Metadaten aktualisieren (DVDs)",
       "status_error": "Aktualisierung fehlgeschlagen.",
+      "refresh_all_done": "{{updated}} Elemente aktualisiert.",
+      "refresh_all_done_failed": "{{updated}} Elemente aktualisiert, {{failed}} fehlgeschlagen.",
       "status_finished": "Update abgeschlossen!",
       "status_init": "Initialisierung...",
       "status_processing": "Erfrischend: {{current}} / {{total}}",

@@ -1029,7 +1029,9 @@
                 statusProcessing: <%- JSON.stringify(t('admin.maintenance.status_processing')).replace(/</g, '\\u003c') %>,
                 statusFinished: <%- JSON.stringify(t('admin.maintenance.status_finished')).replace(/</g, '\\u003c') %>,
                 statusError: <%- JSON.stringify(t('admin.maintenance.status_error')).replace(/</g, '\\u003c') %>,
-                itemsUpdated: <%- JSON.stringify(t('admin.modal.import_done')).replace(/</g, '\\u003c') %>
+                itemsUpdated: <%- JSON.stringify(t('admin.modal.import_done')).replace(/</g, '\\u003c') %>,
+                refreshDone: <%- JSON.stringify(t('admin.maintenance.refresh_all_done')).replace(/</g, '\\u003c') %>,
+                refreshDoneFailed: <%- JSON.stringify(t('admin.maintenance.refresh_all_done_failed')).replace(/</g, '\\u003c') %>
             };
 
             let activeRefreshKind = null;
@@ -1095,8 +1097,13 @@
                 document.getElementById('textRefresh' + k).innerText = window.translations.statusFinished;
                 document.getElementById('iconRefresh' + k).className = 'fa-solid fa-check text-green-500';
 
+                const failed = Number(data.failed || 0);
+                const updated = Number.isFinite(data.updated) ? data.updated : Math.max(0, Number(data.count || 0) - failed);
+                const template = failed > 0 ? window.translations.refreshDoneFailed : window.translations.refreshDone;
+                const message = template.replace('{{updated}}', updated).replace('{{failed}}', failed);
+
                 setTimeout(() => {
-                    alert(`${data.count} ${window.translations.itemsUpdated}`);
+                    alert(message);
                     window.location.reload();
                 }, 1000);
             });

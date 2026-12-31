@@ -488,6 +488,8 @@
       "status_processing": "Обновляем: {{current}} из {{total}}",
       "status_finished": "Обновление завершено!",
       "status_error": "Обновление не удалось.",
+      "refresh_all_done": "Обновлено элементов: {{updated}}.",
+      "refresh_all_done_failed": "Обновлено элементов: {{updated}}, ошибок: {{failed}}.",
       "refresh_books_title": "Обновить метаданные книг",
       "refresh_books_subtitle": "Заново запросить данные книг в Hardcover и Open Library.",
       "refresh_dvds_title": "Обновить метаданные DVD",

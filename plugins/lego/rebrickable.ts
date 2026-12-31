@@ -18,6 +18,35 @@ interface RbSet {
   set_url: string | null;
 }
 
+// Rebrickable allows about one request per second. A bulk refresh asks for each set
+// and its minifigs, so every request goes through this pacer rather than relying on
+// the gap between items alone.
+export const REBRICKABLE_MIN_REQUEST_INTERVAL_MS = 1100;
+
+export class RequestPacer {
+  private nextStartAt = 0;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    private readonly intervalMs: number,
+    private readonly now: () => number = () => Date.now(),
+    private readonly wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  ) {}
+
+  run<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(async () => {
+      const delay = Math.max(0, this.nextStartAt - this.now());
+      if (delay > 0) await this.wait(delay);
+      this.nextStartAt = this.now() + this.intervalMs;
+      return task();
+    });
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+}
+
+const rebrickablePacer = new RequestPacer(REBRICKABLE_MIN_REQUEST_INTERVAL_MS);
+
 // The themes list is small and stable; fetch it once and cache the whole tree so
 // resolving a theme name for each search result costs no extra API call.
 let themeCache: Map<number, RbTheme> | null = null;
@@ -31,7 +60,8 @@ async function loadThemes(): Promise<Map<number, RbTheme>> {
     const map = new Map<number, RbTheme>();
     let url: string | null = `${REBRICKABLE_BASE}/themes/?page_size=1000`;
     while (url) {
-      const data: any = await fetchJson(url, { headers: rebrickableHeaders() });
+      const pageUrl = url;
+      const data: any = await rebrickablePacer.run(() => fetchJson(pageUrl, { headers: rebrickableHeaders() }));
       for (const t of data.results || []) {
         map.set(t.id, { id: t.id, parent_id: t.parent_id, name: t.name });
       }
@@ -70,7 +100,7 @@ export class RebrickableProvider implements SearchProvider {
     const themes = await loadThemes();
 
     const url = `${REBRICKABLE_BASE}/sets/?search=${encodeURIComponent(query)}&page_size=20&ordering=-year`;
-    const data = await fetchJson(url, { headers: rebrickableHeaders() });
+    const data = await rebrickablePacer.run(() => fetchJson(url, { headers: rebrickableHeaders() }));
 
     return (data.results || []).map((set: RbSet) => {
       const theme = rootThemeName(themes, set.theme_id);
@@ -90,15 +120,19 @@ export class RebrickableProvider implements SearchProvider {
   async getDetails(id: string, options: any): Promise<ConfirmData> {
     const themes = await loadThemes();
 
-    const set: RbSet = await fetchJson(`${REBRICKABLE_BASE}/sets/${encodeURIComponent(id)}/`, {
-      headers: rebrickableHeaders()
-    });
+    const set: RbSet = await rebrickablePacer.run(() =>
+      fetchJson(`${REBRICKABLE_BASE}/sets/${encodeURIComponent(id)}/`, {
+        headers: rebrickableHeaders()
+      })
+    );
 
     let minifigs = 0;
     try {
-      const mf = await fetchJson(
-        `${REBRICKABLE_BASE}/sets/${encodeURIComponent(id)}/minifigs/?page_size=1`,
-        { headers: rebrickableHeaders() }
+      const mf = await rebrickablePacer.run(() =>
+        fetchJson(
+          `${REBRICKABLE_BASE}/sets/${encodeURIComponent(id)}/minifigs/?page_size=1`,
+          { headers: rebrickableHeaders() }
+        )
       );
       minifigs = mf.count || 0;
     } catch {
@@ -123,7 +157,7 @@ export class RebrickableProvider implements SearchProvider {
 
   async searchImages(query: string): Promise<string[]> {
     const url = `${REBRICKABLE_BASE}/sets/?search=${encodeURIComponent(query)}&page_size=20`;
-    const data = await fetchJson(url, { headers: rebrickableHeaders() });
+    const data = await rebrickablePacer.run(() => fetchJson(url, { headers: rebrickableHeaders() }));
     return (data.results || [])
       .map((set: RbSet) => set.set_img_url)
       .filter((u: string | null): u is string => !!u);

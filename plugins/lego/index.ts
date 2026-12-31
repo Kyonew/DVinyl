@@ -45,6 +45,9 @@ export const legoPlugin: PluginDefinition = {
   },
   icon: 'cubes',
   routePrefix: '/lego',
+  // Rebrickable allows about one request per second and each set reads both its
+  // details and minifig count; keep a clear gap between sets as well.
+  bulkRefreshDelayMs: 2000,
   collectionType: 'lego',
   sources: [rebrickableSource],
   imageSearchType: 'lego',
