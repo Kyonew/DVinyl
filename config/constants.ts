@@ -52,10 +52,12 @@ export const LANGUAGE_NAMES: Record<SupportedLanguage, string> = {
  * Currencies a user can pick for prices, which the User schema also accepts. Each one is
  * labelled by currencyLabel, in the reader's language.
  */
-// The ones Discogs prices records in (DISCOGS_CURRENCIES), and the ruble, which it refuses.
-// An amount is never converted, so a price source that does not quote in the one picked
-// says so instead of showing a total (`quotes` on a plugin's estimate action).
-export const SUPPORTED_CURRENCIES = ['EUR', 'USD', 'GBP', 'AUD', 'BRL', 'CAD', 'CHF', 'JPY', 'MXN', 'NZD', 'SEK', 'ZAR', 'RUB'] as const;
+// The ones Discogs prices records in (DISCOGS_CURRENCIES), the ruble and the złoty, which it
+// refuses and does not quote: an estimate for a reader on either comes back in US dollars,
+// labeled as such. An amount is never converted, so a price source that does not quote in
+// the one picked says so instead of showing a total (`quotes` on a plugin's estimate
+// action).
+export const SUPPORTED_CURRENCIES = ['EUR', 'USD', 'GBP', 'AUD', 'BRL', 'CAD', 'CHF', 'JPY', 'MXN', 'NZD', 'SEK', 'ZAR', 'RUB', 'PLN'] as const;
 
 /** A currency as the reader's language names it, with its symbol: "Australian Dollar (A$)". */
 export function currencyLabel(code: string, language: string): string {
